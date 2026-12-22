@@ -46,16 +46,12 @@ from tests.driver import (
 def picture_reader(reader, database, monkeypatch):
     """Reads a screenshot aloud with the real recognition and database. Returns the spoken text."""
     from khazad.app.narrator import NarratorEngine
-    from khazad.screen.echoes import extract_echoes_areas
 
     def read(picture, mode="retail"):
         image = cv2.imread(str(picture)) if isinstance(picture, Path) else picture
         FakeScreen(monkeypatch).show(image)
         engine = NarratorEngine(database, reader.voice, mode=mode)
-        if mode == "retail":
-            engine.process_retail(None, image, "Dori")
-        else:
-            engine.process_capture(*extract_echoes_areas(image))
+        engine.read_aloud(image, "Dori" if mode == "retail" else None)
         return reader.speaker.text
 
     return read
@@ -87,14 +83,6 @@ def test_silence_is_reported(reader, caplog):
     reader.voice.generate = lambda text, voice: np.array([], dtype=np.float32)
     reader.read("One.")
     assert [r for r in caplog.records if r.levelname in ("WARNING", "ERROR")]
-
-
-@fault("A8", "Echoes stops when the screen grab fails")
-def test_echoes_goes_on_after_a_failed_screen_grab(app):
-    app.screen.fail = True
-    app.start("--mode", "echoes")
-    click(Button.middle)
-    assert not wait_until(lambda: not app.running, timeout=1), repr(app.error)
 
 
 @fault("A9", "Reading stops without the NLTK sentence data", raises=LookupError)

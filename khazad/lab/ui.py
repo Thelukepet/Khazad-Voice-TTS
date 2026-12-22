@@ -123,7 +123,7 @@ def create_ui() -> gr.Blocks:
                     if not state or not state.get("narrated_text"):
                         return (
                             "*Run the test first - the preview speaks the "
-                            "matched quest text.*",
+                            "quest text on it.*",
                             None,
                         )
                     from khazad.lab import guided_setup
@@ -596,6 +596,7 @@ def create_ui() -> gr.Blocks:
                     icons = {
                         "OK": "✅",
                         "NO WINDOW": "❌",
+                        "NO TEXT": "❌",
                         "TITLE NOT RECOGNIZED": "⚠️",
                         "BODY NOT MATCHED": "⚠️",
                         "ERROR": "❌",

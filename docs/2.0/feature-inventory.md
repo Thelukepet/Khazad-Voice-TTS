@@ -66,7 +66,7 @@ flags, and that dependency list are contracts, and new code must start with an o
 | L2 | Configuration: volumes, speed, steps, chunk size, narrator voice, Tesseract path, detection threshold | saving only |
 | L3 | OmniVoice tester: library sample or upload, Whisper transcript, preview | no |
 | L4 | Save a custom voice (WAV, at most 20 s, transcript beside it) | yes |
-| L5 | Screenshot Tester for retail and Echoes | no |
+| L5 | Screenshot Tester for retail and Echoes. Since ticket #6 it shows the text that is spoken also when the database has no match | yes, `test_reader.py` |
 | L6 | Calibrate from a screenshot, retail and Echoes | yes |
 
 ## 5. Files that belong to the user

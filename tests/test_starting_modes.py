@@ -249,3 +249,29 @@ def test_other_mouse_buttons_do_nothing(app, mode, button):
     app.start("--mode", mode)
     click(button)
     assert not wait_until(lambda: app.screen.grabs, timeout=0.3)
+
+
+@needs_tesseract
+@pytest.mark.parametrize("mode", ["retail", "echoes", "static"])
+def test_a_failed_screen_grab_gives_a_message_and_the_app_goes_on(app, caplog, mode):
+    def trigger():
+        app.click_npc("Negesúr") if mode == "retail" else click(Button.middle)
+
+    if mode == "static":
+        update_config(LHAN_GARAN_BOX)
+    app.screen.show(DORI if mode == "echoes" else LHAN_GARAN)
+    app.screen.fail = True
+    app.start("--mode", mode)
+    trigger()
+    message = "Could not take a screenshot: screen grab failed"
+    assert wait_until(lambda: message in caplog.text), repr(app.error)
+
+    app.screen.fail = False
+    if mode == "retail":
+        # The rest of the three attempts may still see the window, else a new click does
+        app.click_npc("Dori")
+    else:
+        trigger()
+
+    assert speech_ended(app, caplog)
+    assert app.running

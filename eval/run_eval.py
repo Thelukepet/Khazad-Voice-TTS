@@ -45,54 +45,12 @@ def load_screenshot(path: Path):
     return cv2.cvtColor(arr, cv2.COLOR_RGB2BGR)
 
 
-def run_retail(db, img_np, save_crops, debug_dir, stem):
-    """Mirror the retail pipeline: extract -> title OCR -> body OCR -> match."""
-    from khazad.reading.ocr import run_ocr, run_title_ocr_candidates
-    from khazad.screen.retail import extract_quest_areas
-
-    title_pil, body_pil = extract_quest_areas(img_np)
-    if title_pil is None and body_pil is None:
-        return {"status": "NO WINDOW", "title_ocr": "", "body_ocr": ""}
-    if save_crops and debug_dir:
-        if title_pil is not None:
-            title_pil.save(debug_dir / f"{stem}_title.png")
-        if body_pil is not None:
-            body_pil.save(debug_dir / f"{stem}_body.png")
-
-    candidates = run_title_ocr_candidates(title_pil) if title_pil is not None else []
-    body_sentences = run_ocr(body_pil) if body_pil is not None else []
-    body = " ".join(body_sentences)
-    return {
-        "status": "OK",
-        "title_ocr": candidates[0] if candidates else "",
-        "title_candidates": candidates,
-        "body_ocr": body,
-    }
-
-
-def run_echoes(db, img_np, save_crops, debug_dir, stem):
-    """Mirror the echoes pipeline: title bar + body text + name box."""
-    from khazad.reading.ocr import run_first_title_ocr, run_nameplate_ocr, run_ocr
-    from khazad.screen.echoes import extract_echoes_areas
-
-    quest_pil, name_pil, title_pil = extract_echoes_areas(img_np)
-    if quest_pil is None:
-        return {"status": "NO WINDOW", "title_ocr": "", "body_ocr": ""}
-
-    if save_crops and debug_dir:
-        quest_pil.save(debug_dir / f"{stem}_quest.png")
-        if name_pil is not None:
-            name_pil.save(debug_dir / f"{stem}_name.png")
-        if title_pil is not None:
-            title_pil.save(debug_dir / f"{stem}_title.png")
-
-    body = " ".join(run_ocr(quest_pil))
-    npc = run_nameplate_ocr(name_pil) if name_pil is not None else ""
-
-    # Quest title: read the title bar between the plants; fall back to
-    # the first line of the body image (as in narrator.py).
-    title = run_first_title_ocr([title_pil, quest_pil])
-    return {"status": "OK", "title_ocr": title, "body_ocr": body, "npc_ocr": npc}
+def save_crop_files(reading, debug_dir, stem):
+    """Save the pictures that were read, to look at what was cut out."""
+    for part in ("title", "text", "name"):
+        crop = getattr(reading.crops, part)
+        if crop is not None:
+            crop.save(debug_dir / f"{stem}_{part}.png")
 
 
 def read_ground_truth(gt_path: Path, shots: list, default_mode: str = "retail") -> dict:
@@ -191,6 +149,10 @@ def main():
 
     db = NPCDatabaseSQLite(db_path=args.db_path) if args.db_path else NPCDatabaseSQLite()
 
+    from khazad.reading.reader import Reader
+
+    readers = {mode: Reader(db, mode) for mode in ("retail", "echoes")}
+
     results = []
     for shot in shots:
         entry = gt.get(shot.name, {"expected_title": "", "mode": "retail"})
@@ -198,12 +160,16 @@ def main():
         mode = entry["mode"]
 
         img_np = load_screenshot(shot)
-        runner = run_retail if mode == "retail" else run_echoes
+        reading = None
         try:
-            r = runner(db, img_np, args.save_crops, debug_dir, shot.stem)
+            reading = readers[mode].read(img_np)
+            if debug_dir:
+                save_crop_files(reading, debug_dir, shot.stem)
+            r = {"status": "OK" if reading.window_found else "NO WINDOW"}
         except Exception as e:
-            r = {"status": f"ERROR: {e}", "title_ocr": "", "body_ocr": ""}
+            r = {"status": f"ERROR: {e}"}
 
+        r["title_ocr"] = reading.title_ocr if reading else ""
         r["file"] = shot.name
         r["mode"] = mode
         r["expected"] = expected
@@ -215,39 +181,34 @@ def main():
             results.append(r)
             continue
 
-        if r["status"] != "OK" and not r["status"].startswith("ERROR"):
-            # NO WINDOW: nothing more to compute
+        if r["status"] != "OK":
+            if r["status"] != "NO WINDOW" and expected:
+                r["verdict"] = "NO MATCH"
             results.append(r)
             continue
 
-        # Resolve the OCR title against the database (same call the engine makes)
-        quest_id, canonical = db.resolve_quest_id_best(
-            r.get("title_candidates") or [r["title_ocr"]]
-        )
-        r["quest_id"] = quest_id
-        r["resolved"] = canonical or ""
+        r["resolved"] = reading.title or ""
 
         if expected:
             exp_id, exp_title = db._resolve_quest_id(expected)
             if exp_id is None:
                 r["verdict"] = "BAD GT"
-            elif quest_id is None:
+            elif reading.title is None:
                 r["verdict"] = "NO MATCH"
-            elif quest_id == exp_id:
+            elif reading.title == exp_title:
                 r["verdict"] = "CORRECT"
             else:
                 r["verdict"] = "WRONG QUEST"
         else:
             r["verdict"] = "UNLABELED"
 
-        # Body segment match (what the engine would narrate)
-        if quest_id is not None and r["body_ocr"]:
-            m = db.match_quest_text(r["title_ocr"], r["body_ocr"])
-            if m:
-                r["body_match"] = f"{m['score']:.0%} [{m['text_type']}]"
-                r["narrated"] = m["text"]
-            else:
-                r["body_match"] = "none"
+        # The database text that would be spoken
+        if reading.title and reading.ocr_text:
+            r["body_match"] = (
+                "none" if reading.score is None else f"{reading.score:.0%} [{reading.text_type}]"
+            )
+        if reading.nameplate is not None:
+            r["npc_ocr"] = reading.nameplate
         results.append(r)
 
     # ---- Report ----

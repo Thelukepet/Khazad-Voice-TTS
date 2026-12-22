@@ -81,3 +81,17 @@ Checked here on Linux with real installs of 3.0.1 and 3.1.0, and with the update
     - Calibrate in Voice Lab as such a user and start Retail. Expected: the quest window is found.
 19. **Own voices with OmniVoice on your graphics card.** Only the choice of the recording was checked.
     - Save a voice in Voice Lab, choose it as narrator, and start with engine 2. Expected: the narrator has that voice.
+
+## Ticket #6: one reader
+
+Checked here on all 38 screenshots: the same text is spoken as before, and Voice Lab shows that text. Not checked:
+
+20. **A real Echoes title in red or blue.** All screenshots have titles in light colours. The title of one was recoloured for the
+    test.
+    - Open a quest far above or below your level in Echoes, take a screenshot, and run it in the Screenshot Tester.
+    - Expected: `Recognized quest` shows the right title, if that quest is in the database.
+21. **A screen grab that fails on Windows.** Here the failure was imitated.
+    - Start Echoes, lock Windows with Win+L, unlock, and middle click with a quest open.
+    - Expected: it reads. If a grab fails, the log says `Could not take a screenshot` and the next click works.
+22. **The time until Echoes speaks.** Reading the title now takes four OCR passes instead of one, as in retail.
+    - Middle click with a quest open, in 3.x and in 2.0. Expected: no delay that you notice.

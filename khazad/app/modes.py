@@ -9,7 +9,7 @@ from threading import Event
 # > Local Dependencies
 from khazad.app.narrator import NarratorEngine
 from khazad.quests.database import NPCDatabaseSQLite
-from khazad.screen.grab import capture_screen_areas
+from khazad.screen.grab import take_screenshot
 from khazad.settings.config import ConfigManager
 from khazad.settings.logs import setup_logger
 from khazad.speech.engines import get_tts_backend
@@ -105,29 +105,26 @@ class EngineStartup:
 
             # Retry screen capture up to 3 times to give the game
             # time to render the quest window after the NPC click.
-            # NOTE: capture_screen_areas(mode_prefix="retail") always
-            # returns the full screenshot; window detection happens
-            # inside process_retail via extract_quest_areas. So the
-            # retry loop must re-run the whole extraction each attempt,
-            # and only a SUCCESSFUL playback may stamp _last_played —
+            # Every attempt takes a new screenshot and reads it, and
+            # only a SUCCESSFUL playback may stamp _last_played —
             # stamping on failure made the stale-skip eat the real
             # follow-up triggers for that NPC (phantom "played 0.0s ago").
             played = False
             for attempt in range(3):
                 time.sleep(0.5 + attempt * 0.5)
-                _, full_img = capture_screen_areas(mode_prefix="retail")
-                if full_img is None:
+                screenshot = take_screenshot()
+                if screenshot is None:
                     if attempt < 2:
                         log.info(f"Screen grab failed, retrying ({attempt + 2}/3)...")
                     continue
-                if self.engine.process_retail(None, full_img, npc_name):
+                if self.engine.read_aloud(screenshot, npc_name).text:
                     played = True
                     break
                 if attempt < 2:
                     log.info(f"Quest window not found, retrying ({attempt + 2}/3)...")
 
             if played:
-                # process_retail blocked until playback finished —
+                # read_aloud blocked until playback finished —
                 # only now is the timestamp valid for stale-skip
                 _last_played["name"] = npc_name
                 _last_played["time"] = time.time()
@@ -179,13 +176,11 @@ class EngineStartup:
                     print("Capturing...")
                     time.sleep(0.25)
 
-                    q_img, n_img, t_img = capture_screen_areas(
-                        mode_prefix="echoes"
-                    )
-
-                    if q_img and n_img:
-                        self.engine.process_capture(q_img, n_img, t_img)
-                    else:
+                    screenshot = take_screenshot()
+                    if (
+                        screenshot is not None
+                        and not self.engine.read_aloud(screenshot).window_found
+                    ):
                         print("Capture failed. Check calibration.")
 
                     print("Ready.")
@@ -240,9 +235,8 @@ class EngineStartup:
                     print("Manual capture triggered...")
                     time.sleep(0.25)
 
-                    q_img, full_img = capture_screen_areas(mode_prefix="retail")
-
-                    if full_img is not None:
+                    screenshot = take_screenshot()
+                    if screenshot is not None:
                         # Resolve NPC name from the log (with staleness check)
                         if (
                             npc_tracking["name"] != "[MANUAL]"
@@ -259,7 +253,7 @@ class EngineStartup:
                                     "falling back to narrator",
                                     time.time() - npc_tracking["time"],
                                 )
-                        self.engine.process_retail(q_img, full_img, npc_name)
+                        self.engine.read_aloud(screenshot, npc_name)
 
                     print("Ready.")
                 time.sleep(0.1)
