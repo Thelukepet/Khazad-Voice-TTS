@@ -16,6 +16,7 @@ def _make_chooser(library):
     """Bare VoiceChooser with a fake TTS backend and empty memory."""
     chooser = VoiceChooser.__new__(VoiceChooser)
     chooser.mode = "retail"
+    chooser.backend_id = "omnivoice"
 
     class FakeTTS:
         backend_id = "omnivoice"
@@ -45,7 +46,7 @@ class TestPruneStaleVoices:
                 "voice_file": "dwarf_male_breeze2_01.wav",
             }
         }
-        with patch("khazad.voices.choosing.save_npc_memory") as save:
+        with patch("khazad.voices.choosing.save_voice_memory") as save:
             chooser._prune_stale_voices()
         assert "thorin" in chooser.memory
         save.assert_not_called()
@@ -59,7 +60,7 @@ class TestPruneStaleVoices:
                 "voice_file": "removed_voice.wav",
             }
         }
-        with patch("khazad.voices.choosing.save_npc_memory") as save:
+        with patch("khazad.voices.choosing.save_voice_memory") as save:
             chooser._prune_stale_voices()
         assert "thorin" not in chooser.memory
         save.assert_called_once()
@@ -73,7 +74,7 @@ class TestPruneStaleVoices:
                 "category": "dwarf_male",
             }
         }
-        with patch("khazad.voices.choosing.save_npc_memory"):
+        with patch("khazad.voices.choosing.save_voice_memory"):
             chooser._prune_stale_voices()
         assert "halli" not in chooser.memory
 
@@ -85,7 +86,7 @@ class TestPruneStaleVoices:
                 "category": "dwarf_male",
             }
         }
-        with patch("khazad.voices.choosing.save_npc_memory") as save:
+        with patch("khazad.voices.choosing.save_voice_memory") as save:
             chooser._prune_stale_voices()
         assert "tindr" in chooser.memory
         save.assert_not_called()
@@ -96,7 +97,7 @@ class TestPruneStaleVoices:
         chooser.memory = {
             "bard": {"voice_id": "am_echo", "category": "narrator"},
         }
-        with patch("khazad.voices.choosing.save_npc_memory") as save:
+        with patch("khazad.voices.choosing.save_voice_memory") as save:
             chooser._prune_stale_voices()
         assert "bard" in chooser.memory
         save.assert_not_called()
@@ -107,7 +108,7 @@ class TestPruneStaleVoices:
         chooser.memory = {
             "bard": {"voice_id": "am_echo", "category": "narrator"},
         }
-        with patch("khazad.voices.choosing.save_npc_memory") as save:
+        with patch("khazad.voices.choosing.save_voice_memory") as save:
             chooser._prune_stale_voices()
         assert "bard" in chooser.memory
         save.assert_not_called()

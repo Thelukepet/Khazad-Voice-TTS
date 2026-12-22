@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from khazad.settings.logs import setup_logger
-from khazad.voices.memory import load_npc_memory, save_npc_memory
+from khazad.voices.memory import load_voice_memory, save_voice_memory
 from khazad.voices.selection import VoiceSelection
 
 log = setup_logger("VOICES")
@@ -23,7 +23,7 @@ class VoiceChooser:
         self.tts = tts_backend
         self.mode = mode
         self.backend_id = getattr(tts_backend, "backend_id", "omnivoice")
-        self.memory = load_npc_memory(mode, self.backend_id)
+        self.memory = load_voice_memory(mode, self.backend_id)
         self._prune_stale_voices()
         log.info(f"Loaded memory for mode: {mode} | Backend: {self.backend_id}")
 
@@ -34,7 +34,7 @@ class VoiceChooser:
         Logic:
         1. Check memory cache.
         2. If new, look up Race/Gender in DB.
-        3. If unknown, default to 'Narrator'.
+        3. If unknown, use the narrator voice and do not remember it.
         4. Select a random consistent voice based on tags.
         5. Save to memory.
 
@@ -49,60 +49,40 @@ class VoiceChooser:
             A VoiceSelection object containing voice_id, category, and metadata.
         """
         key = npc_name.lower()
-        is_default = False
 
         if key in self.memory:
-            voice_id = self.memory[key]["voice_id"]
-            category = self.memory[key].get("category", "")
-
-            # If we are on Kokoro (CPU) but found an OmniVoice ID (contains '|'),
-            # force a re-roll.
-            if self.backend_id == "kokoro" and "|" in voice_id:
-                log.warning(
-                    f"Found invalid OmniVoice ID '{voice_id}' for Kokoro backend. "
-                    f"Re-assigning voice."
-                )
-            elif (
-                self.backend_id == "omnivoice"
-                and "|" not in voice_id
-                and voice_id != "default"
-            ):
-                # If on OmniVoice but found a Kokoro ID (no pipe), allow re-roll.
-                pass
+            entry = self.memory[key]
+            # The voice stays the same, but its id changes when recordings are added or removed
+            current_id = self._current_voice_id(entry)
+            if current_id is None:
+                log.info(f"Voice for '{key}' no longer exists - re-assigning")
             else:
-                # Resolve the remembered voice against the current library:
-                # the assignment is kept (persisting across sessions), but
-                # its id is refreshed when the library changed underneath.
-                current_id = self._current_voice_id(self.memory[key])
-                if current_id is None:
-                    log.info(
-                        f"Voice for '{key}' no longer exists - re-assigning"
-                    )
-                else:
-                    if current_id != voice_id:
-                        self.memory[key]["voice_id"] = current_id
-                        save_npc_memory(self.memory, self.mode)
-                    matched_name = self.memory[key].get("name", npc_name)
-                    race = self.memory[key].get("race", "")
-                    gender = self.memory[key].get("gender", "")
-                    return VoiceSelection(
-                        voice_id=current_id,
-                        category=category,
-                        npc_name=matched_name,
-                        race=race,
-                        gender=gender,
-                        is_default=is_default,
-                    )
+                if current_id != entry["voice_id"]:
+                    entry["voice_id"] = current_id
+                    self._save()
+                return VoiceSelection(
+                    voice_id=current_id,
+                    category=entry.get("category", ""),
+                    npc_name=entry.get("name", npc_name),
+                    race=entry.get("race", ""),
+                    gender=entry.get("gender", ""),
+                )
 
         # New NPC - look up in database
         gender, race, matched_name = self.db.lookup(npc_name)
         if not gender or not race:
-            matched_name = "Narrator"
-            race, gender = "Narrator", "Narrator"
-            is_default = True
+            # Not remembered, so the NPC gets its own voice once the database knows it
             voice_id, category = self.tts.pick_default_voice()
-        else:
-            voice_id, category = self.tts.pick_voice(gender, race)
+            return VoiceSelection(
+                voice_id=voice_id,
+                category=category,
+                npc_name="Narrator",
+                race="Narrator",
+                gender="Narrator",
+                is_default=True,
+            )
+
+        voice_id, category = self.tts.pick_voice(gender, race)
         entry = {
             "name": matched_name,
             "race": race,
@@ -121,7 +101,7 @@ class VoiceChooser:
             except (KeyError, ValueError, IndexError):
                 pass
         self.memory[key] = entry
-        save_npc_memory(self.memory, self.mode)
+        self._save()
 
         return VoiceSelection(
             voice_id=voice_id,
@@ -129,8 +109,10 @@ class VoiceChooser:
             npc_name=matched_name,
             race=race,
             gender=gender,
-            is_default=is_default,
         )
+
+    def _save(self) -> None:
+        save_voice_memory(self.memory, self.mode, self.backend_id)
 
     def _current_voice_id(self, entry: dict):
         """Resolve a memory entry's voice against the current library.
@@ -193,4 +175,4 @@ class VoiceChooser:
             )
             del self.memory[key]
         if stale:
-            save_npc_memory(self.memory, self.mode)
+            self._save()

@@ -18,6 +18,7 @@ from khazad.app.wizard import (  # noqa: E402
     _identity_choice,
     ensure_player_identity,
 )
+from khazad.settings.config import ConfigManager  # noqa: E402
 
 
 class TestAskHelper:
@@ -70,7 +71,7 @@ class TestGameModeChoice:
 
 
 class TestWizardFlow:
-    def test_maybe_run_wizard_first_run(self, tmp_path):
+    def test_maybe_run_wizard_first_run(self):
         """No stored game mode -> wizard launches."""
         from khazad.app import wizard as wz
 
@@ -111,28 +112,12 @@ class TestWizardFlow:
             rw.assert_called_once()
 
 
-class _FakeConfig:
-    """Minimal ConfigManager stand-in backed by a real INI file."""
-
-    def __init__(self, path):
-        import configparser
-
-        self.config = configparser.ConfigParser()
-        self.config_path = str(path)
-
-    def get_str(self, section, key, fallback=""):
-        try:
-            return self.config.get(section, key, fallback=fallback)
-        except Exception:
-            return fallback
-
-
 class TestIdentityChoice:
-    def test_prompts_and_stores(self, tmp_path):
-        cfg = _FakeConfig(tmp_path / "config.ini")
+    def test_prompts_and_stores(self):
+        cfg = ConfigManager()
         answers = iter(["Luke", "2", "3"])  # name, Elf, Hunter
 
-        with patch("khazad.app.wizard.ConfigManager", return_value=cfg), patch(
+        with patch(
             "builtins.input", side_effect=lambda _: next(answers)
         ):
             _identity_choice()
@@ -141,15 +126,15 @@ class TestIdentityChoice:
         assert cfg.get_str("PlayerIdentity", "character_race") == "Elf"
         assert cfg.get_str("PlayerIdentity", "character_class") == "Hunter"
 
-    def test_existing_values_are_defaults(self, tmp_path):
+    def test_existing_values_are_defaults(self):
         """Re-running the wizard keeps stored values on Enter."""
-        cfg = _FakeConfig(tmp_path / "config.ini")
-        cfg.config.add_section("PlayerIdentity")
-        cfg.config.set("PlayerIdentity", "character_name", "Luke")
-        cfg.config.set("PlayerIdentity", "character_race", "Elf")
-        cfg.config.set("PlayerIdentity", "character_class", "Hunter")
+        cfg = ConfigManager()
+        cfg.change(
+            "PlayerIdentity",
+            {"character_name": "Luke", "character_race": "Elf", "character_class": "Hunter"},
+        )
 
-        with patch("khazad.app.wizard.ConfigManager", return_value=cfg), patch(
+        with patch(
             "builtins.input", side_effect=lambda _: ""
         ):
             _identity_choice()
@@ -158,11 +143,11 @@ class TestIdentityChoice:
         assert cfg.get_str("PlayerIdentity", "character_race") == "Elf"
         assert cfg.get_str("PlayerIdentity", "character_class") == "Hunter"
 
-    def test_empty_name_reasks(self, tmp_path):
-        cfg = _FakeConfig(tmp_path / "config.ini")
+    def test_empty_name_reasks(self):
+        cfg = ConfigManager()
         answers = iter(["", "Luke", "1", "1"])
 
-        with patch("khazad.app.wizard.ConfigManager", return_value=cfg), patch(
+        with patch(
             "builtins.input", side_effect=lambda _: next(answers)
         ):
             _identity_choice()
@@ -171,21 +156,18 @@ class TestIdentityChoice:
 
 
 class TestEnsurePlayerIdentity:
-    def test_skips_when_name_configured(self, tmp_path):
-        cfg = _FakeConfig(tmp_path / "config.ini")
-        cfg.config.add_section("PlayerIdentity")
-        cfg.config.set("PlayerIdentity", "character_name", "Luke")
+    def test_skips_when_name_configured(self):
+        cfg = ConfigManager()
+        cfg.change("PlayerIdentity", {"character_name": "Luke"})
 
-        with patch("khazad.app.wizard.ConfigManager", return_value=cfg), patch(
+        with patch(
             "khazad.app.wizard._identity_choice"
         ) as ic:
             ensure_player_identity()
             ic.assert_not_called()
 
-    def test_prompts_when_name_missing(self, tmp_path):
-        cfg = _FakeConfig(tmp_path / "config.ini")
-
-        with patch("khazad.app.wizard.ConfigManager", return_value=cfg), patch(
+    def test_prompts_when_name_missing(self):
+        with patch(
             "khazad.app.wizard._identity_choice"
         ) as ic:
             ensure_player_identity()

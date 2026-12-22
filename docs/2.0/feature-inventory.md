@@ -63,9 +63,9 @@ flags, and that dependency list are contracts, and new code must start with an o
 | ID | Feature | Protected |
 |---|---|---|
 | L1 | Guided Setup: test a retail screenshot, hear the voice, save volume and speed | no |
-| L2 | Configuration: volumes, speed, steps, chunk size, narrator voice, Tesseract path, detection threshold | no |
+| L2 | Configuration: volumes, speed, steps, chunk size, narrator voice, Tesseract path, detection threshold | saving only |
 | L3 | OmniVoice tester: library sample or upload, Whisper transcript, preview | no |
-| L4 | Save a custom voice (WAV, at most 20 s, transcript beside it) | no |
+| L4 | Save a custom voice (WAV, at most 20 s, transcript beside it) | yes |
 | L5 | Screenshot Tester for retail and Echoes | no |
 | L6 | Calibrate from a screenshot, retail and Echoes | yes |
 
@@ -75,7 +75,7 @@ flags, and that dependency list are contracts, and new code must start with an o
 |---|---|---|---|
 | `~/.khazad-voice-tts/` | `config.ini` | every start, wizard, Voice Lab, static calibration | Stores **absolute paths** to `data/`, `templates/` and voices. Moving folders breaks existing users unless migrated |
 | `~/.khazad-voice-tts/` | `layout_retail.json`, `layout_echoes.json` | calibration | Keep format, including `npc_box` |
-| `~/.khazad-voice-tts/` | `npc_memory_<mode>_<engine>.json` | narrator | Kokoro voices are now saved in the `omnivoice` file. Separate them on migration |
+| `~/.khazad-voice-tts/` | `npc_memory_<mode>_<engine>.json` | narrator | Up to 3.x Kokoro voices were saved in the `omnivoice` file. Since ticket #4 they are moved at the first start |
 | `~/.khazad-voice-tts/` | `npc_memory_<mode>.json`, `npc_memory_<mode>_lux.json` | old versions | Migration exists, keep it |
 | `~/.khazad-voice-tts/models/` | Hugging Face and Torch downloads | first start | Do not make users download again |
 | install folder | `templates/user_*.png`, `templates/echoes_*.png` | calibration | Deleted by the installer's Update. Move to the user folder |

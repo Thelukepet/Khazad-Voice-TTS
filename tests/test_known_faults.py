@@ -198,24 +198,6 @@ def test_omnivoice_has_a_voice_for_every_people(omnivoice, race, group):
     assert omnivoice.pick_voice("Male", race)[1] == group
 
 
-@fault("B8", "Kokoro voices are forgotten at the next start")
-def test_kokoro_remembers_voices_after_a_restart(reader):
-    picks = iter(["am_onyx", "am_puck"])
-    reader.voice.pick_voice = lambda gender, race: (next(picks), "elf male")
-    reader.read("One.")
-    reader.engine = None
-    reader.read("Two.")
-    assert reader.speaker.voices == {"am_onyx"}
-
-
-@fault("B10", "An unknown NPC keeps the narrator voice for good")
-def test_an_npc_that_becomes_known_gets_its_own_voice(reader):
-    reader.read("One.", npc="Nobody")
-    reader.npcs.lookup.side_effect = lambda name: ("Female", "Elf", name)
-    reader.read("Two.", npc="Nobody")
-    assert reader.speaker.heard[-1] == ("Two.", "Female Elf")
-
-
 # --- C. Finding the window, and triggers ---
 
 
@@ -356,37 +338,3 @@ def test_echoes_uses_the_sensitivity_setting(monkeypatch, restart):
 def test_a_moved_program_uses_its_new_folder(monkeypatch, tmp_path, restart):
     monkeypatch.setattr(ConfigManager, "_find_project_root", staticmethod(lambda: tmp_path))
     assert Path(restart().get_str("Paths", "templates_dir")) == tmp_path / "templates"
-
-
-@fault("D4", "A crash while saving destroys the voice memory")
-def test_a_crash_while_saving_keeps_the_old_voices():
-    from khazad.voices.memory import load_npc_memory, save_npc_memory
-
-    save_npc_memory({"gimli": {"voice_id": "dwarf_male|1"}}, "retail")
-    with pytest.raises(TypeError):
-        save_npc_memory({"gimli": object()}, "retail")  # Fails halfway through writing
-    assert load_npc_memory("retail") == {"gimli": {"voice_id": "dwarf_male|1"}}
-
-
-@fault("D4", "A broken voice memory is silently treated as empty")
-def test_a_broken_voice_memory_is_kept_as_a_copy(user_folder):
-    from khazad.voices.memory import load_npc_memory, save_npc_memory
-
-    broken = '{"gimli": {"voice_id": "dwarf_ma'
-    (user_folder / "npc_memory_retail_omnivoice.json").write_text(broken)
-    save_npc_memory({**load_npc_memory("retail"), "dori": {}}, "retail")
-    assert broken in [path.read_text() for path in user_folder.iterdir() if path.is_file()]
-
-
-@fault("D6", "Guided Setup puts back the settings from when the page was opened")
-def test_guided_setup_keeps_changes_made_in_the_other_tab(restart):
-    from khazad.lab.settings_page import get_current_settings, save_settings
-    from khazad.lab.ui import create_ui
-
-    handlers = {f.fn.__name__: f.fn for f in create_ui().fns.values() if f.fn}
-    save_settings(0.4, 0.9, 1.1, 32, 0.8, "auto", 1)
-    handlers["gs_save"](0.3, 1.2)
-
-    settings = get_current_settings()
-    assert (settings["volume"], settings["speed"]) == (0.3, 1.2)
-    assert (settings["omnivoice_volume"], settings["steps"]) == (0.9, 32)

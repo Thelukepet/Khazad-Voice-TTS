@@ -51,3 +51,18 @@ On all 38 screenshots the old and the new code gave exactly the same result. The
       longer used. You can delete it.
 13. **Drawing the box on Linux.** `Linux/calibrate_static.sh` could not start at all before, because it ran a file inside
     `src` directly. It now uses `main.py --calibrate static`, like Windows. Here it ran up to the screenshot.
+
+## Ticket #4: safe saving
+
+Checked here with the real 3.x code on Linux: voices from both engines, then an update to 2.0. Not checked:
+
+14. **Saving on Windows while another program has the file open.** A virus scanner or editor can hold a file for a moment.
+    The program then tries again for a second. A broken file that is open elsewhere is copied instead of renamed. Here that refusal was only imitated.
+    - Open `%USERPROFILE%\.khazad-voice-tts\config.ini` in Notepad and save something in Voice Lab.
+    - Expected: `Saved in ...`, and the new value is in the file when you open it again.
+15. **Your own voice memory, in both engines.** Make a copy of `%USERPROFILE%\.khazad-voice-tts` first.
+    - Start Retail with engine 1 and click an NPC you know. Close, start again, click the same NPC.
+    - Expected: the same voice both times. Files `npc_memory_retail_kokoro.json` and `npc_memory_retail_omnivoice.json`.
+    - Start with engine 2. Expected: OmniVoice voices are kept from now on, also after using engine 1.
+16. **A name with accents in settings from 3.x on Windows.** Old files use the Windows character set, new files UTF-8.
+    - Update with a character name such as `Lúthien`. Expected: the name is still right in `config.ini`.

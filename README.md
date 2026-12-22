@@ -271,9 +271,9 @@ Want to add a specific voice to the game? The **Configuration Suite** allows you
 * If that does not work consistently, run configuration and lower the **Detection Sensitivity (Threshold)** slider (e.g., to 0.4).
 * **Alternative:** Try the **Static Quest Window Mode** (`Windows/calibrate_static.bat` or `./Linux/calibrate_static.sh`) to manually define the quest text area.
 
-**Q: How do I reset the NPC Voice Memory?**
+**Q: How do I reset the voice memory?**
 
-* To wipe the saved voice associations for NPCs (resetting who sounds like what), delete the `npc_memory_retail.json` file from your user data folder (`~/.khazad-voice-tts/` on Linux, or `%USERPROFILE%\.khazad-voice-tts\` on Windows).
+* To wipe the saved voice associations for NPCs (resetting who sounds like what), close the program and delete the files whose names start with `npc_memory_` from your user folder (`~/.khazad-voice-tts/` on Linux, or `%USERPROFILE%\.khazad-voice-tts\` on Windows).
 
 **Q: Can I add my own custom voice references?**
 

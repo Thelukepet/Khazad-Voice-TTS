@@ -90,12 +90,7 @@ def _game_mode_choice() -> str:
 
 def _store_mode_choice(mode: str) -> None:
     """Remember the game mode so the launcher can skip the wizard next time."""
-    cfg = ConfigManager()
-    if not cfg.config.has_section("Wizard"):
-        cfg.config.add_section("Wizard")
-    cfg.config.set("Wizard", "game_mode", mode)
-    with open(cfg.config_path, "w") as f:
-        cfg.config.write(f)
+    ConfigManager().change("Wizard", {"game_mode": mode})
 
 
 def _wizard_mode_chosen() -> str | None:
@@ -181,14 +176,10 @@ def _identity_choice() -> None:
 
 def _store_identity(name: str, race: str, char_class: str) -> None:
     """Persist the character identity to the PlayerIdentity config."""
-    cfg = ConfigManager()
-    if not cfg.config.has_section("PlayerIdentity"):
-        cfg.config.add_section("PlayerIdentity")
-    cfg.config.set("PlayerIdentity", "character_name", name)
-    cfg.config.set("PlayerIdentity", "character_race", race)
-    cfg.config.set("PlayerIdentity", "character_class", char_class)
-    with open(cfg.config_path, "w") as f:
-        cfg.config.write(f)
+    ConfigManager().change(
+        "PlayerIdentity",
+        {"character_name": name, "character_race": race, "character_class": char_class},
+    )
 
 
 def ensure_player_identity() -> None:
