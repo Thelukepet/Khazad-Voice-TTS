@@ -11,7 +11,7 @@ pytest.importorskip("tkinter")
 
 NEW_VERSION = {
     "main.py": "new",
-    "src/engine.py": "new",
+    "khazad/app/narrator.py": "new",
     "templates/start_leaf.png": "new",
     "data/npc_data.db": "new",
     "data/reference_audio/elf_male/new_elf.wav": "new",
@@ -19,8 +19,9 @@ NEW_VERSION = {
 }
 INSTALLED = {
     "main.py": "old",
-    "src/engine.py": "old",
-    "src/removed_module.py": "old",
+    "khazad/app/narrator.py": "old",
+    "khazad/removed_module.py": "old",
+    "src/engine.py": "3.x",
     "templates/start_leaf.png": "old",
     "templates/user_start.png": "calibration",
     "data/npc_data.db": "old",
@@ -67,10 +68,15 @@ def updated(monkeypatch, tmp_path):
 
 def test_the_program_is_replaced(updated):
     assert updated("main.py") == "new"
-    assert updated("src/engine.py") == "new"
-    assert updated("src/removed_module.py") is None
+    assert updated("khazad/app/narrator.py") == "new"
+    assert updated("khazad/removed_module.py") is None
     assert updated("templates/start_leaf.png") == "new"
     assert updated("docs/guide.md") == "new"
+
+
+def test_the_code_of_version_3_stays_unused(updated):
+    """The released installer never removes a folder that is gone from the new version."""
+    assert updated("src/engine.py") == "3.x"
 
 
 def test_own_voices_corrections_and_python_are_kept(updated):
@@ -83,7 +89,7 @@ def test_own_voices_corrections_and_python_are_kept(updated):
 
 def test_nothing_temporary_is_left(updated):
     names = {path.name for path in updated.folder.iterdir()}
-    assert names == {"main.py", "src", "templates", "data", "docs", "venv", "_uv", "my_notes.txt"}
+    assert names == {"main.py", "khazad", "src", "templates", "data", "docs", "venv", "_uv", "my_notes.txt"}
 
 
 @fault("D1", "Update deletes the calibration templates")

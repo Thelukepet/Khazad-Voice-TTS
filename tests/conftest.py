@@ -1,8 +1,8 @@
 """
 Shared fixtures, and the walls around the tests.
 
-The program keeps settings, calibration and voice memory in ``~/.khazad-voice-tts`` and opens that
-folder as soon as it is imported. So the home folder is replaced here, before any import of ``src``.
+The program keeps settings, calibration and voice memory in ``~/.khazad-voice-tts``. Where
+that is, is decided when the program is imported. So the home folder is replaced here, before any import of ``khazad``.
 """
 
 import os
@@ -72,7 +72,7 @@ def _sentence_data(request):
 @pytest.fixture(autouse=True)
 def user_folder():
     """An empty user folder with default settings for every test."""
-    from src.config.ConfigManager import ConfigManager
+    from khazad.settings.config import ConfigManager
 
     folder = ConfigManager.USER_DATA_DIR
     assert TEST_HOME in folder.parents, f"Tests would write in {folder}"
@@ -83,7 +83,7 @@ def user_folder():
 
 def restart_settings():
     """Read the settings from disk again, as a new start of the program does."""
-    from src.config.ConfigManager import ConfigManager
+    from khazad.settings.config import ConfigManager
 
     settings = ConfigManager()
     settings.__init__()
@@ -98,7 +98,7 @@ def restart():
 @pytest.fixture(scope="session")
 def database():
     """The shipped NPC and quest database. Loading it takes a second, so it is shared."""
-    from src.db_sqlite import NPCDatabaseSQLite
+    from khazad.quests.database import NPCDatabaseSQLite
 
     return NPCDatabaseSQLite()
 
@@ -129,7 +129,7 @@ class Reader:
         self.voice = driver.FakeVoice()
         self.speaker = driver.FakeSpeaker(monkeypatch, self.voice)
         self.engine = None
-        monkeypatch.setattr("src.engine.time", self.clock)
+        monkeypatch.setattr("khazad.speech.speaker.time", self.clock)
         self.npcs = Mock()
         self.npcs.lookup.side_effect = lambda name: (
             ("Male", "Dwarf", name) if name == "Gimli" else (None, None, name)
@@ -137,14 +137,14 @@ class Reader:
 
     def read(self, *sentences: str, npc: str = "Gimli", voice_mix: bool = False) -> None:
         """Speak the sentences. Returns when the speech has ended."""
-        from src.engine import NarratorEngine
+        from khazad.app.narrator import NarratorEngine
 
         if self.engine is None:
             self.engine = NarratorEngine(
                 self.npcs, self.voice, mode="retail", voice_mix=voice_mix
             )
         self.monkeypatch.setattr(
-            "src.engine.extract_quest_areas", lambda image: (None, "body")
+            "khazad.app.narrator.extract_quest_areas", lambda image: (None, "body")
         )
-        self.monkeypatch.setattr("src.engine.run_ocr", lambda body: list(sentences))
+        self.monkeypatch.setattr("khazad.app.narrator.run_ocr", lambda body: list(sentences))
         self.engine.process_retail(None, None, npc)

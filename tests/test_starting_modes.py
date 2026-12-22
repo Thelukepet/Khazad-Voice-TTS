@@ -7,7 +7,7 @@ import json
 
 import pytest
 
-from src.calibrate_static import update_config
+from khazad.screen.static_calibration import update_config
 from tests.driver import (
     ECHOES_SHOTS,
     LHAN_GARAN,

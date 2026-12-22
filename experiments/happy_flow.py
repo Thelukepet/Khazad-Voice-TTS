@@ -24,14 +24,14 @@ import numpy as np
 BASE = Path(__file__).parent.parent
 sys.path.insert(0, str(BASE))
 
-from src.auto_calibrate import auto_calibrate_retail  # noqa: E402
-from src.config.ConfigManager import ConfigManager  # noqa: E402
-from src.utils import TEMPLATES_DIR, get_layout_file  # noqa: E402
-from src.voice_lab import screenshot_tester  # noqa: E402
+from khazad.lab import screenshot_tester  # noqa: E402
+from khazad.screen.calibration import auto_calibrate_retail  # noqa: E402
+from khazad.screen.layout import get_layout_file  # noqa: E402
+from khazad.screen.templates import user_template_files  # noqa: E402
+from khazad.settings.config import ConfigManager  # noqa: E402
 
 SHOTS = BASE / "experiments" / "test_screenshots"
-USER_TEMPLATES = [TEMPLATES_DIR / f"user_{k}.png" for k in
-                  ("start", "end", "corner", "intersect", "icon")]
+USER_TEMPLATES = list(user_template_files("retail").values())
 LAYOUT = get_layout_file("retail")
 RESULTS = BASE / "experiments" / "happy_flow_results.jsonl"
 

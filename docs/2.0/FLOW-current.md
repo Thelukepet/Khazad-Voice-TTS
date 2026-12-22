@@ -173,13 +173,15 @@ flowchart LR
 
 ## Which file does what
 
-| Step | Files |
-|---|---|
-| Install | `installer/setup.py`, `Windows/install.bat`, `Linux/install.sh` |
-| Start | `main.py`, `src/wizard.py`, `src/engine_startup.py` |
-| Trigger and capture | `src/engine_startup.py`, `src/utils.py`, `plugins/Dt192/` |
-| Find the window | `src/utils.py`, `src/auto_calibrate.py`, `src/calibrate_static.py` |
-| Image to text | `src/ocr.py`, `src/db_sqlite.py`, `src/engine.py` |
-| Voice | `src/engine.py`, `src/tts/` |
-| Speak | `src/engine.py`, `src/audio.py` |
-| Voice Lab | `src/voice_lab/` |
+These are the files of the baseline, on branch `main`. Ticket #3 moved them. The right column shows where the code is now.
+
+| Step | Files | Now |
+|---|---|---|
+| Install | `installer/setup.py`, `Windows/install.bat`, `Linux/install.sh` | the same |
+| Start | `main.py`, `src/wizard.py`, `src/engine_startup.py` | `khazad/app/`, `main.py` |
+| Trigger and capture | `src/engine_startup.py`, `src/utils.py`, `plugins/Dt192/` | `khazad/triggers/`, `khazad/screen/grab.py`, `plugins/Dt192/` |
+| Find the window | `src/utils.py`, `src/auto_calibrate.py`, `src/calibrate_static.py` | `khazad/screen/` |
+| Image to text | `src/ocr.py`, `src/db_sqlite.py`, `src/engine.py` | `khazad/reading/`, `khazad/quests/` |
+| Voice | `src/engine.py`, `src/tts/` | `khazad/voices/` |
+| Speak | `src/engine.py`, `src/audio.py` | `khazad/speech/` |
+| Voice Lab | `src/voice_lab/` | `khazad/lab/` |

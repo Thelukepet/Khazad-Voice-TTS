@@ -4,8 +4,6 @@ import sys
 import types
 from unittest.mock import MagicMock, patch
 
-import pytest
-
 # Stub heavy third-party deps so the backend module imports on machines
 # without torch/omnivoice installed (e.g. CI runners).
 for mod_name in ("torch", "omnivoice"):
@@ -15,8 +13,8 @@ for mod_name in ("torch", "omnivoice"):
             stub.OmniVoice = MagicMock()
         sys.modules[mod_name] = stub
 
-from src.tts.omnivoice import OmniVoiceBackend  # noqa: E402
-from src.ocr import clean_ocr_errors  # noqa: E402
+from khazad.reading.cleanup import clean_ocr_errors  # noqa: E402
+from khazad.speech.omnivoice import OmniVoiceBackend  # noqa: E402
 
 
 def _backend_with_narrators(filenames):
@@ -38,7 +36,7 @@ class TestNarratorSelection:
         )
         cfg = MagicMock()
         cfg.get_str.return_value = "narrator_gandalf_01.wav"
-        with patch("src.tts.omnivoice.ConfigManager", return_value=cfg):
+        with patch("khazad.voices.cloned_voices.ConfigManager", return_value=cfg):
             voice_id, category = backend.pick_narrator_voice()
         assert voice_id == "narrator|2"
         assert category == "narrator"
@@ -50,7 +48,7 @@ class TestNarratorSelection:
         )
         cfg = MagicMock()
         cfg.get_str.return_value = "narrator_female_01.wav"
-        with patch("src.tts.omnivoice.ConfigManager", return_value=cfg):
+        with patch("khazad.voices.cloned_voices.ConfigManager", return_value=cfg):
             first = backend.pick_narrator_voice()
             second = backend.pick_narrator_voice()
             third = backend.pick_narrator_voice()
@@ -60,7 +58,7 @@ class TestNarratorSelection:
         backend = _backend_with_narrators(["quest_narrator.wav"])
         cfg = MagicMock()
         cfg.get_str.return_value = "deleted_voice.wav"
-        with patch("src.tts.omnivoice.ConfigManager", return_value=cfg):
+        with patch("khazad.voices.cloned_voices.ConfigManager", return_value=cfg):
             voice_id, category = backend.pick_narrator_voice()
         assert voice_id == "narrator|0"
         assert category == "narrator"
@@ -74,7 +72,7 @@ class TestNarratorSelection:
         backend.voice_library = {}
         cfg = MagicMock()
         cfg.get_str.return_value = "quest_narrator.wav"
-        with patch("src.tts.omnivoice.ConfigManager", return_value=cfg):
+        with patch("khazad.voices.cloned_voices.ConfigManager", return_value=cfg):
             voice_id, category = backend.pick_narrator_voice()
         assert voice_id == "default"
         assert category == "fallback"

@@ -5,4 +5,6 @@ cd "$(dirname "$0")/.."
 
 echo "Khazad-Voice: Static Quest Window Calibration"
 source venv/bin/activate
-python src/calibrate_static.py
+python main.py --calibrate static
+
+read -p "Press Enter to close this window..."
