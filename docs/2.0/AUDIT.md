@@ -5,7 +5,8 @@ What is wrong today, how it was checked, and what the earlier review in `docs/re
 - **Ran**: reproduced here by running the real code.
 - **Read**: follows from the code, not run.
 
-Line numbers are for `f7072a5`.
+Line numbers are for `f7072a5`. Since ticket #2 most faults have a test that fails until they are fixed: see
+`tests/test_known_faults.py`.
 
 ## A. Users cannot start, or hear nothing
 
@@ -34,7 +35,9 @@ Line numbers are for `f7072a5`.
 | B7 | **35% of NPCs (2,216 of 6,373) get the narrator voice on GPU**, because races like `Men`, `Race of Man`, `Beorning` have no voice folder (`omnivoice.py:92`). Kokoro does map most of them | Ran (counts), not on a GPU | #23 |
 | B8 | Kokoro voices are saved in the OmniVoice file (`engine.py:321,377,417`). They are forgotten at the next start, and they overwrite the OmniVoice voices | Ran | #5 |
 | B9 | One quest window is matched to one text part. **Earlier review overstated this:** all 23 matched retail screenshots showed one part, and only notes such as "This is a repeatable quest" were dropped | Ran | |
-| B10 | An unknown NPC is stored as Narrator for good, so later database fixes never reach it | Read | |
+| B10 | An unknown NPC is stored as Narrator for good, so later database fixes never reach it | Ran | |
+| B11 | **The narrator voice is not used when there is no NPC name.** The stand-in names are looked up as if they were NPCs, and the closest name wins: `[MANUAL]` (static mode) becomes Maendal, a Gondorian man, and `Unknown` (Echoes, nameplate not read) becomes Lunwen, a woman. Found in ticket #2 | Ran | |
+| B12 | The Echoes nameplate "Dori" is read as "Dor", which becomes Dior, a man instead of a dwarf. In 2 of the 12 screenshots with a visible nameplate. Found in ticket #2 | Ran | |
 
 ## C. Detection and triggers
 
@@ -42,24 +45,24 @@ Line numbers are for `f7072a5`.
 |---|---|---|---|
 | C1 | **Ultrawide is not found**: 0 of 8 at 3440x1440. The scale comes from screen width, so templates grow 1.34 times while the game UI does not. README promises ultrawide | Ran, padded screenshots | #46, #1 |
 | C2 | 4K without UI scaling: 0 of 8. 4K with the UI scaled up: 6 of 8. 1080p with the UI scaled down: 5 of 8 | Ran, synthetic | #46, #1, #15 |
-| C3 | `--mode static` does not switch to the fixed box, and after static calibration `start_lotro` keeps using it. README says starting `start_lotro` switches back | Read | #46 |
-| C4 | The trigger key you choose in static calibration is saved and never used | Read | #46 |
-| C5 | The `Script.log` watcher uses 100% of a CPU core while idle (`utils.py:629`) | Ran | #43 possible |
+| C3 | `--mode static` does not switch to the fixed box, and after static calibration `start_lotro` keeps using it. README says starting `start_lotro` switches back | Ran for retail after calibration, read for `--mode static` | #46 |
+| C4 | The trigger key you choose in static calibration is saved and never used | Ran | #46 |
+| C5 | The `Script.log` watcher uses 100% of a CPU core while idle (`utils.py:629`). It also slows down reading: on the 4-core test machine one Tesseract read took 0.7 to 10.7 s instead of 0.2 s. With `OMP_THREAD_LIMIT=1` it stayed 0.2 s | Ran | #43 possible |
 | C6 | If `Script.log` is cleared or replaced by a shorter file, new NPCs are missed | Ran | #7 possible |
 | C7 | Every line in `Script.log` counts as an NPC, and the plugin logs again when a target is lost, using the old name | Read | #12, #6 |
-| C8 | A quest window that opens later than 3 s after the click, or a follow-up quest, never triggers | Read | #31, #1 |
-| C9 | Echoes ignores the sensitivity slider (fixed 0.7) | Read | |
+| C8 | A quest window that opens later than 3 s after the click, or a follow-up quest, never triggers | Ran for the late window, read for the follow-up | #31, #1 |
+| C9 | Echoes ignores the sensitivity slider (fixed 0.7) | Ran | |
 
 ## D. User data at risk
 
 | ID | Problem | Checked |
 |---|---|---|
-| D1 | The installer's Update deletes calibration templates, because they are in the install folder (`setup.py:1481-1488`) | Read |
-| D2 | Update keeps the whole `data/` folder, so users never get new voices or database fixes | Read |
-| D3 | `config.ini` stores absolute install paths. Reinstalling elsewhere keeps pointing at the old folder | Read |
-| D4 | Files are written in place. A crash while saving leaves a broken file, and a broken voice memory is silently treated as empty | Read |
-| D5 | **Running the tests writes in the developer's real `~/.khazad-voice-tts/`**: both layout files, `config.ini` and voice memory | Ran |
-| D6 | Guided Setup saves the values from when the page opened, undoing changes made in the other tab | Read |
+| D1 | The installer's Update deletes calibration templates, because they are in the install folder (`setup.py:1481-1488`) | Ran |
+| D2 | Update keeps the whole `data/` folder, so users never get new voices or database fixes | Ran |
+| D3 | `config.ini` stores absolute install paths. Reinstalling elsewhere keeps pointing at the old folder | Ran |
+| D4 | Files are written in place. A crash while saving leaves a broken file, and a broken voice memory is silently treated as empty | Ran |
+| D5 | **Running the tests writes in the developer's real `~/.khazad-voice-tts/`**: both layout files, `config.ini` and voice memory | Ran. Fixed in ticket #2 |
+| D6 | Guided Setup saves the values from when the page opened, undoing changes made in the other tab | Ran |
 
 ## E. Structure
 
