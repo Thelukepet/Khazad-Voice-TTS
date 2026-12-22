@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Khazad Voice TTS — application flow</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0d1220;
+      --panel: #151e31;
+      --panel-2: #1b2943;
+      --line: #31456a;
+      --text: #e7edf7;
+      --muted: #a9b8d0;
+      --cyan: #65d7e8;
+      --green: #83e6b1;
+      --amber: #f4cf78;
+      --red: #ff9b9b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top, #182943 0, var(--bg) 42rem);
+      color: var(--text);
+      font: 16px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main { max-width: 1180px; margin: 0 auto; padding: 42px 28px 64px; }
+    header { margin-bottom: 28px; }
+    .eyebrow { color: var(--cyan); font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 8px 0 10px; font-size: clamp(30px, 5vw, 48px); line-height: 1.1; }
+    h2 { margin: 38px 0 14px; font-size: 24px; }
+    h3 { margin: 0 0 8px; font-size: 18px; }
+    p { margin: 8px 0; }
+    .subtitle, .muted { color: var(--muted); }
+    .notice, .card, .step, .data-store, .verdict {
+      background: linear-gradient(145deg, var(--panel-2), var(--panel));
+      border: 1px solid var(--line);
+      border-radius: 14px;
+    }
+    .notice { padding: 16px 18px; border-left: 4px solid var(--amber); }
+    .notice strong { color: var(--amber); }
+    .meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+    .pill { padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 13px; }
+    .flow { display: grid; gap: 0; margin-top: 18px; }
+    .step { position: relative; padding: 18px 20px; }
+    .step .num { display: inline-grid; place-items: center; width: 30px; height: 30px; margin-right: 10px; border-radius: 50%; background: var(--cyan); color: #07121d; font-weight: 800; }
+    .step h3 { display: inline; vertical-align: middle; }
+    .step p { margin: 8px 0 0 42px; color: var(--muted); }
+    .step code, code { color: #b9eaf2; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .92em; }
+    .arrow { height: 25px; margin-left: 34px; border-left: 2px solid var(--cyan); position: relative; }
+    .arrow::after { content: ""; position: absolute; bottom: -1px; left: -6px; border: 5px solid transparent; border-top-color: var(--cyan); }
+    .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+    .card { padding: 18px; }
+    .card p { color: var(--muted); }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { padding: 11px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+    th { color: var(--cyan); font-size: 13px; letter-spacing: .04em; text-transform: uppercase; }
+    td { color: var(--muted); }
+    td:first-child { color: var(--text); }
+    .data-store { padding: 14px 16px; }
+    .data-store h3 { font-size: 16px; }
+    .data-store p { margin: 4px 0; font-size: 14px; }
+    .status { display: inline-block; padding: 2px 8px; border-radius: 5px; font-size: 12px; font-weight: 700; }
+    .ok { color: var(--green); background: #173c35; }
+    .warn { color: var(--amber); background: #403722; }
+    .bad { color: var(--red); background: #422831; }
+    .issue { border-left: 4px solid var(--cyan); }
+    .issue h3 { color: var(--cyan); }
+    .issue p { color: var(--muted); }
+    a { color: var(--cyan); }
+    footer { margin-top: 38px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+    @media (max-width: 650px) {
+      main { padding: 26px 16px 44px; }
+      .step p { margin-left: 0; }
+      th, td { padding: 9px 7px; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="eyebrow">Source-derived review artifact</div>
+    <h1>Khazad Voice TTS<br>application flow</h1>
+    <p class="subtitle">A compact map of the narrator pipeline, its data stores, and the review evidence behind it.</p>
+    <div class="meta">
+      <span class="pill">branch main</span>
+      <span class="pill">commit 72752f4</span>
+      <span class="pill">offline HTML</span>
+      <span class="pill">no narrator run</span>
+    </div>
+  </header>
+
+  <section class="notice">
+    <strong>Evidence boundary.</strong> This page visualizes the application flow from source inspection. It is not a recording of a successful game session. The narrator, Windows installer, GPU inference, live OCR, and Windows Defender were not run. The detailed findings and unverified claims are in <a href="full-project-review.md">full-project-review.md</a>.
+  </section>
+
+  <section>
+    <h2>End-to-end flow <span class="muted">(six stages)</span></h2>
+    <div class="flow">
+      <article class="step">
+        <span class="num">1</span><h3>Bootstrap and configure</h3>
+        <p><code>installer/setup.py</code> or a platform launcher → <code>main.py</code> → <code>ConfigManager</code> / first-run wizard. Modes: retail, Echoes, static; device: Kokoro CPU or OmniVoice GPU.</p>
+      </article>
+      <div class="arrow" aria-hidden="true"></div>
+      <article class="step">
+        <span class="num">2</span><h3>Trigger a capture</h3>
+        <p><strong>Retail:</strong> the LOTRO plugin writes the target NPC to <code>Script.log</code>, and <code>watch_npc_file()</code> starts capture. <strong>Echoes/static:</strong> the middle-mouse listener sets a capture event. F12 is the separate stop control.</p>
+      </article>
+      <div class="arrow" aria-hidden="true"></div>
+      <article class="step">
+        <span class="num">3</span><h3>Capture and locate text</h3>
+        <p><code>ImageGrab</code> → BGR image → <code>src/utils.py</code> template/layout extraction → title, body, and (Echoes) NPC-name crops. Static mode uses the saved fixed rectangle.</p>
+      </article>
+      <div class="arrow" aria-hidden="true"></div>
+      <article class="step">
+        <span class="num">4</span><h3>Recognize and match</h3>
+        <p><code>src/ocr.py</code> runs Tesseract and NLTK → title candidates and body text → <code>NPCDatabaseSQLite</code> resolves NPC/quest data → <code>QuestText</code>. Raw OCR remains the fallback.</p>
+      </article>
+      <div class="arrow" aria-hidden="true"></div>
+      <article class="step">
+        <span class="num">5</span><h3>Select a voice and synthesize</h3>
+        <p><code>NarratorEngine</code> resolves persistent voice memory and NPC race/gender → <code>src/tts/</code> selects Kokoro or OmniVoice → reference audio + transcript produces a waveform.</p>
+      </article>
+      <div class="arrow" aria-hidden="true"></div>
+      <article class="step">
+        <span class="num">6</span><h3>Stream, play, and persist</h3>
+        <p>The producer queues chunks → the consumer calls <code>play_audio()</code> / <code>sounddevice</code> → configuration and NPC memory are written under <code>~/.khazad-voice-tts/</code>. F12 requests queue/audio stop.</p>
+      </article>
+    </div>
+  </section>
+
+  <section>
+    <h2>Supporting paths</h2>
+    <div class="two-col">
+      <article class="card">
+        <h3>Voice Lab and calibration</h3>
+        <p><code>src/voice_lab/ui.py</code> provides settings, screenshot tests, previews, Whisper transcription, and voice management. <code>src/auto_calibrate.py</code> and <code>src/calibrate_static.py</code> write detection settings.</p>
+        <p class="muted">These paths share OCR, database, and TTS code but have separate path/dependency assumptions; see F7 and F11 in the report.</p>
+      </article>
+      <article class="card">
+        <h3>Installer and updater</h3>
+        <p>The Windows bootstrapper downloads <code>uv</code> and source, creates a venv, installs PyTorch/dependencies, downloads NLTK data, and creates shortcuts. Linux and Windows also have manual installers.</p>
+        <p class="muted">Required dependency failures and mutable download verification are review findings F4 and F5.</p>
+      </article>
+    </div>
+  </section>
+
+  <section>
+    <h2>Data stores and external inputs</h2>
+    <div class="two-col">
+      <article class="data-store"><h3>Embedded resources</h3><p><code>data/npc_data.db</code>, <code>data/npc_data.csv</code>, <code>data/npc_manual.csv</code></p><p><code>data/reference_audio/</code>, <code>templates/</code>, LOTRO plugin under <code>plugins/Dt192/</code></p></article>
+      <article class="data-store"><h3>Per-user state</h3><p><code>~/.khazad-voice-tts/config.ini</code></p><p>layout JSON, calibrated templates, NPC memory JSON, downloaded models</p></article>
+      <article class="data-store"><h3>Game input</h3><p><code>Script.log</code> for retail NPC triggers</p><p>screen pixels for OCR; middle mouse / F12 for manual control</p></article>
+      <article class="data-store"><h3>Observed database</h3><p>6,373 NPC rows · 14,974 quests · 106,011 quest-text segments</p><p class="muted">Read-only inspection; not a measure of narration accuracy.</p></article>
+    </div>
+  </section>
+
+  <section>
+    <h2>What the review actually verified</h2>
+    <table>
+      <thead><tr><th>Check</th><th>Observed result</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>Unit suite</td><td>151 tests passed in an isolated temporary home</td><td><span class="status ok">passed</span></td></tr>
+        <tr><td>Coverage</td><td>34% combined statement/branch coverage; several critical modules at 0%</td><td><span class="status warn">gap</span></td></tr>
+        <tr><td>Quest DB reproduction</td><td>Four-segment quest returned only one 954-character segment from 1,560 characters</td><td><span class="status bad">F1</span></td></tr>
+        <tr><td>TTS reproduction</td><td>Empty waveform caused zero playback calls; raised generation error blocked until explicit stop</td><td><span class="status bad">F2</span></td></tr>
+        <tr><td>Memory reproduction</td><td>Kokoro save created only the OmniVoice memory filename</td><td><span class="status bad">F3</span></td></tr>
+        <tr><td>Wheel smoke test</td><td>Built wheel omitted <code>main.py</code> and resources; <code>import main</code> failed</td><td><span class="status bad">F8</span></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Open-issue watchouts</h2>
+    <div class="two-col">
+      <article class="card issue">
+        <h3>#47 — missing Kokoro / silent OmniVoice</h3>
+        <p><strong>Confirmed mechanisms:</strong> installers can ignore dependency failures; OmniVoice can return an empty waveform; the engine can skip it silently.</p>
+        <p><strong>Not confirmed:</strong> the reporter's exact environment or model behavior. Wrong venv, invalid voice IDs, reference transcripts, and model/network failures remain hypotheses.</p>
+      </article>
+      <article class="card issue">
+        <h3>#48 — Defender detection on setup EXE</h3>
+        <p><strong>Static facts:</strong> the bootstrapper downloads and executes mutable content and CI has no signing step. No EXE or Defender log was available here.</p>
+        <p><strong>Not confirmed:</strong> malicious payload or the reason for the detection. Obtain the exact artifact and analyze it in an isolated Windows environment.</p>
+      </article>
+    </div>
+  </section>
+
+  <footer>
+    <p><strong>Review artifacts:</strong> <a href="full-project-review.md">full-project-review.md</a> · <a href="application-flow.html">application-flow.html</a></p>
+    <p>Static source review and safe local reproductions only. No commit or push was performed.</p>
+  </footer>
+</main>
+</body>
+</html>
