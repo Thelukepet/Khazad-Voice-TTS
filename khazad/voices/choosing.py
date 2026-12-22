@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from khazad.settings.logs import setup_logger
+from khazad.voices.library import is_library_complete
 from khazad.voices.memory import load_voice_memory, save_voice_memory
 from khazad.voices.selection import VoiceSelection
 
@@ -158,7 +159,7 @@ class VoiceChooser:
         the memory persists across play sessions.
         """
         library = getattr(self.tts, "voice_library", None)
-        if not library:
+        if not library or not is_library_complete():
             return
 
         stale = [

@@ -4,8 +4,12 @@ import csv
 import re
 import sqlite3
 import xml.etree.ElementTree as ET
+from contextlib import closing
+from pathlib import Path
 from typing import Dict
+from urllib.parse import quote
 
+from khazad.settings.folders import ASSETS
 from khazad.settings.logs import setup_logger
 
 log = setup_logger("DATABASE")
@@ -45,31 +49,48 @@ def _clean_xml_text(text: str) -> str:
     return text
 
 
-def open_database(npc_csv_path: str) -> sqlite3.Connection:
-    """
-    Connect to the SQLite database and ensure the schema exists.
+def open_database(npc_csv_path: str, quests_xml: Path, labels_xml: Path) -> sqlite3.Connection:
+    """Open the database next to the CSV file for reading only.
 
-    Creates the database file (with a ``.db`` extension) if it does not
-    exist, and creates the ``npcs`` table and index if they are missing.
-
-    Parameters
-    ----------
-    npc_csv_path : str
-        Path to the source CSV file. The database file is derived by
-        replacing the ``.csv`` extension with ``.db``.
-
-    Returns
-    -------
-    sqlite3.Connection
-        An active connection to the database.
+    Without contents it is built first. Not in the package: shipped files are never changed. To make a new database to
+    ship, choose another folder with ``npc_data_path`` in config.ini.
     """
     log.info("Connecting to local database...")
+    path = Path(npc_csv_path).with_suffix(".db").absolute()
+    if not _is_filled(path):
+        if ASSETS in path.parents:
+            raise FileNotFoundError(f"The shipped database is missing or empty: {path}. Install the program again.")
+        _build(path, npc_csv_path, quests_xml, labels_xml)
+    return _open_read_only(path)
 
-    conn = sqlite3.connect(
-        npc_csv_path.replace(".csv", ".db"),
-        check_same_thread=False,
-    )
 
+def _open_read_only(path: Path) -> sqlite3.Connection:
+    place = quote(path.as_posix(), safe="/:")
+    # Three slashes, also before C:/ on Windows
+    return sqlite3.connect(f"file:///{place.removeprefix('/')}?mode=ro", uri=True, check_same_thread=False)
+
+
+def _is_filled(path: Path) -> bool:
+    if not path.exists():
+        return False
+    with closing(_open_read_only(path)) as conn:
+        try:
+            return all(conn.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone() for table in ("npcs", "quests"))
+        except sqlite3.OperationalError:  # A table is missing
+            return False
+
+
+def _build(path: Path, npc_csv_path: str, quests_xml: Path, labels_xml: Path) -> None:
+    with closing(sqlite3.connect(path)) as conn:
+        _create_tables(conn)
+        add_npcs(conn, npc_csv_path)
+        if quests_xml.exists() and labels_xml.exists():
+            add_quests(conn, str(quests_xml), str(labels_xml))
+        else:
+            log.warning(f"Quest XML files not found. Checked: {quests_xml}, {labels_xml}")
+
+
+def _create_tables(conn: sqlite3.Connection) -> None:
     conn.execute("""
         CREATE TABLE IF NOT EXISTS npcs (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -115,8 +136,6 @@ def open_database(npc_csv_path: str) -> sqlite3.Connection:
     conn.execute("""
         CREATE INDEX IF NOT EXISTS idx_qt_quest_id ON quest_text(quest_id)
     """)
-
-    return conn
 
 
 def add_npcs(conn: sqlite3.Connection, csv_path: str) -> None:

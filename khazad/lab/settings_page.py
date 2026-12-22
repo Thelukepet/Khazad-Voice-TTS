@@ -6,7 +6,6 @@ from typing import Dict, Tuple, Union
 # > Local Dependencies
 from khazad.settings.config import ConfigManager
 
-
 Settings = Dict[str, Union[float, int, str]]
 
 

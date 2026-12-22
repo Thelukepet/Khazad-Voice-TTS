@@ -5,7 +5,11 @@ import os
 
 import pytest
 
-from khazad.voices.memory import get_memory_file_path, load_voice_memory, save_voice_memory
+from khazad.voices.memory import (
+    get_memory_file_path,
+    load_voice_memory,
+    save_voice_memory,
+)
 
 ELF = {"name": "Thranduil", "race": "Elf", "gender": "Male", "voice_id": "elf_male|1", "category": "elf_male"}
 DWARF = {"name": "Gimli", "race": "Dwarf", "gender": "Male", "voice_id": "am_santa", "category": "dwarf male"}

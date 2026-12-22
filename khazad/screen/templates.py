@@ -31,17 +31,21 @@ DEFAULT_FILES = {
 _USER_PREFIX = {"retail": "user", "echoes": "echoes"}
 
 
-def templates_dir() -> Path:
-    """The folder with the shipped templates and those of the user."""
-    return Path(ConfigManager().get_str("Paths", "templates_dir"))
-
-
 def user_template_files(mode: str) -> Dict[str, Path]:
     """Where calibration saves the user's own templates for ``mode``."""
+    folder = ConfigManager.USER_DATA_DIR / "templates"
     return {
-        key: templates_dir() / f"{_USER_PREFIX[mode]}_{key}.png"
+        key: folder / f"{_USER_PREFIX[mode]}_{key}.png"
         for key in DEFAULT_FILES[mode]
     }
+
+
+def _read_picture(path: Path) -> Optional[np.ndarray]:
+    """The picture in grayscale, or None. On Windows cv2.imread cannot open a path with a letter such as ë."""
+    try:
+        return cv2.imdecode(np.frombuffer(path.read_bytes(), np.uint8), cv2.IMREAD_GRAYSCALE)
+    except (OSError, cv2.error):  # No file, or an empty one
+        return None
 
 
 def load_scaled_template(
@@ -66,7 +70,7 @@ def load_scaled_template(
     if target_resolution is None:
         target_resolution = get_screen_resolution()
 
-    template = cv2.imread(str(template_path), cv2.IMREAD_GRAYSCALE)
+    template = _read_picture(template_path)
     if template is None:
         raise FileNotFoundError(f"Template not found: {template_path}")
 
@@ -108,11 +112,12 @@ def load_default_templates(
     dict or None
         ``{key: grayscale image}``, or None when a file is missing.
     """
+    folder = ConfigManager().get_path("templates_dir")
     templates = {}
     for key, name in DEFAULT_FILES[mode].items():
         try:
             templates[key] = load_scaled_template(
-                templates_dir() / name, target_resolution
+                folder / name, target_resolution
             )
         except FileNotFoundError:
             log.warning(f"⚠️ Default template missing: {name}")
@@ -127,12 +132,10 @@ def load_user_templates(mode: str = "retail") -> Optional[Dict[str, np.ndarray]]
     screen. The shipped ones are scaled to the detected screen resolution.
     """
     files = user_template_files(mode)
-    if all(path.exists() for path in files.values()):
+    own = {key: _read_picture(path) for key, path in files.items()}
+    if all(picture is not None for picture in own.values()):
         log.debug(f"📐 Using user-calibrated templates for {mode}")
-        return {
-            key: cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
-            for key, path in files.items()
-        }
+        return own
 
     log.info(
         f"📐 User templates missing for {mode} — "

@@ -83,8 +83,8 @@ Required for converting screen captures into text.
 
 ### 2. getNPCNames Plugin (Retail Mode Only)
 Required for Retail mode to identify NPC metadata (Race/Gender) for accurate voice selection.
-* **Included:** The plugin is located in the `plugins/Dt192` directory of this repository *(Credit: dt192)*.
-* **Installation:** Copy the `Dt192` folder from `plugins/` into your LOTRO Plugins folder.
+* **Included:** The plugin is located in the `khazad/assets/plugins/Dt192` directory of this repository *(Credit: dt192)*.
+* **Installation:** Copy the `Dt192` folder from `khazad/assets/plugins/` into your LOTRO Plugins folder.
 * **Guide:** [LotroInterface Plugin Installation Guide](https://www.lotrointerface.com/wiki/Install_plugins)
 
 ---
@@ -138,7 +138,7 @@ After installation, launch the Configuration Suite to tune the engine for your h
 ### 1. System Configuration
 Use this tab to adjust volume, speed, and quality settings.
 
-![Configuration Suite Screenshot](data/screenshots/configuration_suite.png)
+![Configuration Suite Screenshot](docs/images/configuration_suite.png)
 
 * **CPU Users (Kokoro):**
     * Stick to the **CPU Mode** panel.
@@ -152,7 +152,7 @@ Use this tab to adjust volume, speed, and quality settings.
 ### 2. Performance Check (OmniVoice)
 If you are using the GPU model, switch to the **TTS Tester** tab to verify your system speed.
 
-![OmniVoice Tester Screenshot](data/screenshots/tts_tester.png)
+![OmniVoice Tester Screenshot](docs/images/tts_tester.png)
 
 1.  Select a sample text and click **Generate Preview**.
 2.  **Check Speed:** The first generation may take a moment to load the model. Subsequent generations should take **1-3 seconds**.
@@ -278,6 +278,16 @@ Want to add a specific voice to the game? The **Configuration Suite** allows you
 **Q: Can I add my own custom voice references?**
 
 * Yes! Use the **TTS Tester & Voice Adder** in the configuration suite. It handles the file placement and transcription for you.
+* Your voices are saved in `voices` in your user folder, with one folder per group, such as `elf_male`. Next to each recording is a `.txt` file with what is said in it.
+
+**Q: An NPC has the voice of the wrong race or gender. Can I correct that?**
+
+* Yes. Make a file `npc_manual.csv` in your user folder with one line per NPC, for example `Golodir,Male,Man`. The race is Dwarf, Elf, Hobbit or Man. Then remove the NPC from the files whose names start with `npc_memory_`, so it gets a new voice.
+
+**Q: What happens to my own files when I update?**
+
+* Everything of yours is in the user folder: settings, calibration, voices, NPC corrections and voice memory. Updates never touch it.
+* Did you use version 3? The first start copies your files from the old install folder. Nothing is deleted there. The old folders `src`, `data`, `templates` and `plugins` are no longer used after that.
 
 **Q: I'm a Windows user and installed via the .exe, where are my files?**
 

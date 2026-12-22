@@ -104,16 +104,15 @@ def test_a_broken_calibration_is_kept_and_the_default_is_used(user_folder, caplo
     assert "layout_retail.json.broken-1" in caplog.text
 
 
-def test_an_own_voice_is_saved_with_its_transcript(tmp_path, monkeypatch):
+def test_an_own_voice_is_saved_with_its_transcript(tmp_path, user_folder):
     from khazad.lab import library
 
-    monkeypatch.setattr(library, "AUDIO_DIR", tmp_path / "voices")
     sf.write(tmp_path / "mine.flac", np.zeros(22 * 8000), 8000)
 
     assert library.save_voice(str(tmp_path / "mine.flac"), "elf_male", "My Elf", "Mae govannen") == (
         "Saved to elf_male/my_elf"
     )
 
-    assert sf.info(tmp_path / "voices" / "elf_male" / "my_elf.wav").duration == 20
-    assert names(tmp_path / "voices" / "elf_male") == ["my_elf.txt", "my_elf.wav"]
-    assert library.get_samples_for_category("elf_male") == ["my_elf.wav"]
+    assert sf.info(user_folder / "voices" / "elf_male" / "my_elf.wav").duration == 20
+    assert names(user_folder / "voices" / "elf_male") == ["my_elf.txt", "my_elf.wav"]
+    assert "my_elf.wav" in library.get_samples_for_category("elf_male")
