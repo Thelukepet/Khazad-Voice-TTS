@@ -5,16 +5,16 @@ import zipfile
 
 import pytest
 
-from tests.driver import PROJECT_ROOT, fault
+from tests.driver import PROJECT_ROOT
 
 pytest.importorskip("tkinter")
 
 NEW_VERSION = {
     "main.py": "new",
     "khazad/app/narrator.py": "new",
-    "templates/start_leaf.png": "new",
-    "data/npc_data.db": "new",
-    "data/reference_audio/elf_male/new_elf.wav": "new",
+    "khazad/assets/templates/start_leaf.png": "new",
+    "khazad/assets/database/npc_data.db": "new",
+    "khazad/assets/voices/elf_male/new_elf.wav": "new",
     "docs/guide.md": "new",
 }
 INSTALLED = {
@@ -70,7 +70,6 @@ def test_the_program_is_replaced(updated):
     assert updated("main.py") == "new"
     assert updated("khazad/app/narrator.py") == "new"
     assert updated("khazad/removed_module.py") is None
-    assert updated("templates/start_leaf.png") == "new"
     assert updated("docs/guide.md") == "new"
 
 
@@ -92,13 +91,13 @@ def test_nothing_temporary_is_left(updated):
     assert names == {"main.py", "khazad", "src", "templates", "data", "docs", "venv", "_uv", "my_notes.txt"}
 
 
-@fault("D1", "Update deletes the calibration templates")
 def test_calibration_is_kept(updated):
+    """D1: only a folder that the new version also has is replaced, and templates/ is gone from it."""
     assert updated("templates/user_start.png") == "calibration"
 
 
-@fault("D2", "Update never brings new voices or database fixes")
 def test_new_voices_and_database_arrive(updated):
-    # Ticket #5 gives shipped files a folder of their own. Then change the paths here too.
-    assert updated("data/reference_audio/elf_male/new_elf.wav") == "new"
-    assert updated("data/npc_data.db") == "new"
+    """D2: they are in khazad/ now. The folder data/ is never updated."""
+    assert updated("khazad/assets/templates/start_leaf.png") == "new"
+    assert updated("khazad/assets/voices/elf_male/new_elf.wav") == "new"
+    assert updated("khazad/assets/database/npc_data.db") == "new"

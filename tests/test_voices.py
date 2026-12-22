@@ -8,8 +8,8 @@ import pytest
 import soundfile as sf
 
 from khazad.speech.engines import get_tts_backend
-from khazad.voices.library import load_voice_library
-from tests.driver import PROJECT_ROOT
+from khazad.settings.folders import ASSETS
+from khazad.voices.library import load_all_voices, load_voice_library
 
 
 @pytest.fixture
@@ -113,7 +113,7 @@ class TestLibrary:
         assert load_voice_library(tmp_path / "missing") == {}
 
     def test_the_shipped_voices(self):
-        library = load_voice_library(PROJECT_ROOT / "data" / "reference_audio")
+        library = load_voice_library(ASSETS / "voices")
         races = ("dwarf", "elf", "hobbit", "man")
         assert set(library) == {"narrator"} | {
             f"{race}_{gender}" for race in races for gender in ("female", "male")
@@ -124,12 +124,43 @@ class TestLibrary:
         ]
 
 
+class TestOwnVoices:
+    @pytest.fixture
+    def add(self, user_folder):
+        def add(category, name):
+            folder = user_folder / "voices" / category
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / name).write_bytes(b"")
+            (folder / name).with_suffix(".txt").write_text("Mine")
+
+        return add
+
+    def test_they_come_after_the_shipped_ones(self, add):
+        shipped = load_all_voices()["elf_male"]
+        add("elf_male", "a_first_name.wav")
+        add("high_elf_male", "mine.wav")
+
+        library = load_all_voices()
+
+        assert library["elf_male"][:-1] == shipped
+        assert (library["elf_male"][-1]["id"], library["elf_male"][-1]["text"]) == (len(shipped), "Mine")
+        assert [voice["id"] for voice in library["high_elf_male"]] == [0]
+
+    def test_an_own_voice_replaces_a_shipped_one_with_the_same_name(self, add):
+        shipped = load_all_voices()["narrator"]
+        add("narrator", "narrator_1.flac")
+
+        voices = load_all_voices()["narrator"]
+
+        assert [voice["id"] for voice in voices] == [voice["id"] for voice in shipped]
+        assert [voice["text"] for voice in voices if voice["audio"].endswith("narrator_1.flac")] == ["Mine"]
+
+
 class TestSaveVoice:
     @pytest.fixture
-    def library(self, monkeypatch, tmp_path):
+    def library(self, monkeypatch):
         from khazad.lab import library
 
-        monkeypatch.setattr(library, "AUDIO_DIR", tmp_path / "voices")
         monkeypatch.setattr(library, "VOICE_LIBRARY", {})
         return library
 
@@ -140,12 +171,14 @@ class TestSaveVoice:
         message = library.save_voice(str(recording), "elf_male", "My Elf! 1", "Well met")
 
         assert message == "Saved to elf_male/my_elf_1"
-        assert library.get_samples_for_category("elf_male") == ["my_elf_1.wav"]
+        assert "my_elf_1.wav" in library.get_samples_for_category("elf_male")
         path, text = library.load_library_sample("elf_male", "my_elf_1.wav")
         assert text == "Well met"
         assert sf.info(path).duration == 20
 
-    def test_a_voice_needs_a_recording_and_a_name(self, library, tmp_path):
+    def test_a_voice_needs_a_recording_a_group_a_name_and_a_text(self, library, user_folder):
         assert library.save_voice("", "elf_male", "name", "text") == "Missing info."
         assert library.save_voice("a.wav", "elf_male", "", "text") == "Missing info."
-        assert not (tmp_path / "voices").exists()
+        assert library.save_voice("a.wav", None, "name", "text") == "Missing info."
+        assert library.save_voice("a.wav", "elf_male", "name", " ").startswith("Missing transcript")
+        assert not (user_folder / "voices").exists()

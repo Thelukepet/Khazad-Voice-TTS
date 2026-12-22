@@ -1,14 +1,27 @@
-"""
-Shared voice library loading logic.
-
-Used by OmniVoice and Voice Lab so that
-the directory-scanning + transcript-resolution algorithm is defined once.
-"""
+"""The recordings that OmniVoice can imitate: the shipped ones and the user's own. Also used by Voice Lab."""
 
 # > Standard Library
 import re
 from pathlib import Path
 from typing import Dict, List
+
+# > Local Dependencies
+from khazad.settings.config import ConfigManager
+
+
+def user_voices_dir() -> Path:
+    """The folder with the user's own voices, with one folder per voice group."""
+    return ConfigManager.USER_DATA_DIR / "voices"
+
+
+def load_all_voices() -> Dict[str, List[Dict]]:
+    """The shipped voices and the user's own. With the same group and file name, the user's own counts."""
+    library = load_voice_library(ConfigManager().get_path("ref_audio_dir"))
+    for category, own_voices in load_voice_library(user_voices_dir()).items():
+        voices = {Path(voice["audio"]).name: voice for voice in library.get(category, [])}
+        voices.update({Path(voice["audio"]).name: voice for voice in own_voices})
+        library[category] = [{**voice, "id": number} for number, voice in enumerate(voices.values())]
+    return library
 
 
 def _read_clean_lines(txt_path: Path) -> List[str]:

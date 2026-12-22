@@ -14,7 +14,7 @@ from khazad.settings.config import ConfigManager
 from khazad.settings.logs import setup_logger
 from khazad.speech.base import TTSBackend
 from khazad.voices.cloned_voices import ClonedVoices
-from khazad.voices.library import load_voice_library
+from khazad.voices.library import load_all_voices
 
 log = setup_logger("OMNIVOICE")
 
@@ -39,12 +39,11 @@ class OmniVoiceBackend(ClonedVoices, TTSBackend):
             dtype=torch.float16,
         )
         self.samplerate = 24000
-        ref_audio_dir = Path(_cfg.get_str("Paths", "ref_audio_dir"))
         self._tts_speed = _cfg.get_float("TTSSettings", "tts_speed", fallback=1.1)
         self._tts_wave_steps = _cfg.get_int(
             "TTSSettings", "tts_wave_steps", fallback=16
         )
-        self.voice_library = load_voice_library(ref_audio_dir)
+        self.voice_library = load_all_voices()
 
         total_voices = sum(len(v) for v in self.voice_library.values())
         log.info(f"OmniVoice ready. Loaded {total_voices} reference voices.")

@@ -18,21 +18,9 @@ import numpy as np
 import pytest
 
 from khazad.screen import calibration
-from khazad.settings.config import ConfigManager
+from khazad.settings.folders import ASSETS
 
-PROJECT_ROOT = Path(__file__).parent.parent
-TEMPLATES_DIR = PROJECT_ROOT / "templates"
-
-
-@pytest.fixture(autouse=True)
-def _own_templates_folder(tmp_path):
-    """Calibration writes next to the shipped templates, so give it a copy of that folder."""
-    # Copy the shipped default templates in: auto-calibration reads its
-    # bootstrap templates from TEMPLATES_DIR and writes user templates there.
-    import shutil
-
-    shutil.copytree(TEMPLATES_DIR, tmp_path / "templates")
-    ConfigManager().config.set("Paths", "templates_dir", str(tmp_path / "templates"))
+TEMPLATES_DIR = ASSETS / "templates"
 
 
 def _load_default(name: str) -> np.ndarray:

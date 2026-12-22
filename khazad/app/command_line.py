@@ -8,13 +8,16 @@ from pathlib import Path
 # > Local Dependencies
 from khazad.app.modes import EngineStartup
 from khazad.settings.config import ConfigManager
+from khazad.settings.folders import ASSETS
 from khazad.settings.logs import set_log_level
+from khazad.settings.migration import take_over_files_of_3
 
 
 def _prepare_settings() -> None:
     """Apply the settings that must be known before the first step runs."""
     cfg = ConfigManager()
     set_log_level(cfg.get_str("LogSettings", "log_level", fallback="INFO"))
+    take_over_files_of_3()
     # Force AI models to download into the user data directory
     models = cfg.USER_DATA_DIR / "models"
     os.environ["HF_HOME"] = str(models / "huggingface")
@@ -35,17 +38,19 @@ def _run_calibration(mode: str):
 def _run_voice_lab():
     """Launch the Voice Lab configuration suite."""
     from khazad.lab.ui import create_ui
+    from khazad.voices.library import user_voices_dir
 
+    # Gradio only plays recordings from folders that are named here
+    voices = [ConfigManager().get_path("ref_audio_dir"), user_voices_dir()]
     demo = create_ui()
-    demo.launch(inbrowser=True)
+    demo.launch(inbrowser=True, allowed_paths=[str(folder) for folder in voices])
 
 
 def _run_install_plugin():
     """Install the getNPCNames LOTRO plugin to the user's Documents folder."""
     import shutil
 
-    base_dir = ConfigManager._find_project_root()
-    src_plugin = base_dir / "plugins" / "Dt192"
+    src_plugin = ASSETS / "plugins" / "Dt192"
     if not src_plugin.exists():
         print(f"ERROR: Plugin source not found at {src_plugin}")
         return

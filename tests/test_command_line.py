@@ -28,7 +28,7 @@ def started(monkeypatch, restart):
     monkeypatch.setattr("khazad.app.wizard.run_wizard", lambda: started.append("wizard"))
     lab = types.ModuleType("khazad.lab.ui")
     lab.create_ui = lambda: types.SimpleNamespace(
-        launch=lambda inbrowser: started.append(f"voice lab, browser={inbrowser}")
+        launch=lambda inbrowser, allowed_paths: started.append(f"voice lab, browser={inbrowser}")
     )
     monkeypatch.setitem(sys.modules, "khazad.lab.ui", lab)
     return started

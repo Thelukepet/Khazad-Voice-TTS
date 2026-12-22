@@ -12,24 +12,21 @@ import soundfile as sf
 
 # > Local Dependencies
 from khazad.settings.files import save_file
-from khazad.voices.library import load_voice_library
+from khazad.voices.library import load_all_voices, user_voices_dir
 
-# --- CONFIGURATION ---
-AUDIO_DIR = Path("data/reference_audio")
 VOICE_LIBRARY: Dict[str, List[Dict]] = {}
 
 
 def refresh_library() -> None:
     """
-    Scans the Reference Audio directory and builds the library cache
-    using the shared ``load_voice_library`` from ``khazad.voices.library``.
+    Reads the shipped voices and the user's own again.
 
     Populates the global VOICE_LIBRARY dictionary with structure:
     { 'category': [ {'name': filename, 'path': fullpath, 'text': transcript}, ... ] }
     """
     global VOICE_LIBRARY
 
-    raw = load_voice_library(AUDIO_DIR)
+    raw = load_all_voices()
 
     # Convert from shared format {cat: [{id, text, audio, type}]} to
     # the Voice Lab format {cat: [{name, path, text}]}
@@ -139,7 +136,7 @@ def save_voice(
     ref_audio: str, folder_name: str, voice_name: str, transcript: str
 ) -> str:
     """
-    Saves a new voice sample to the library.
+    Saves a new voice sample in the user folder.
 
     Processing steps:
     1. Trims the audio to 20 seconds.
@@ -163,8 +160,11 @@ def save_voice(
     str
         Status message indicating success or failure.
     """
-    if not ref_audio or not voice_name:
+    if not ref_audio or not voice_name or not (folder_name or "").strip():
         return "Missing info."
+    if not (transcript or "").strip():
+        # OmniVoice cannot use a recording without its text, so the voice would never be heard
+        return "Missing transcript: type or transcribe what is said in the recording."
 
     clean_name = (
         "".join(c for c in voice_name if c.isalnum() or c in (" ", "_"))
@@ -172,7 +172,7 @@ def save_voice(
         .replace(" ", "_")
         .lower()
     )
-    target_dir = AUDIO_DIR / folder_name
+    target_dir = user_voices_dir() / folder_name.strip().lower()
 
     try:
         target_wav = target_dir / f"{clean_name}.wav"
@@ -191,8 +191,7 @@ def save_voice(
         save_file(target_wav, wav.getvalue())
 
         # 4. Save Sidecar Transcript
-        if transcript:
-            save_file(target_dir / f"{clean_name}.txt", transcript)
+        save_file(target_dir / f"{clean_name}.txt", transcript)
 
         refresh_library()
         return f"Saved to {folder_name}/{clean_name}"
@@ -201,14 +200,5 @@ def save_voice(
 
 
 def get_voice_folders() -> List[str]:
-    """
-    Returns a list of directory names in the audio folder.
-
-    Returns
-    -------
-    List[str]
-        List of folder names.
-    """
-    if not AUDIO_DIR.exists():
-        return []
-    return [d.name for d in AUDIO_DIR.iterdir() if d.is_dir()]
+    """The voice groups to choose from when saving a voice."""
+    return get_library_categories()

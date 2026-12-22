@@ -31,15 +31,11 @@ DEFAULT_FILES = {
 _USER_PREFIX = {"retail": "user", "echoes": "echoes"}
 
 
-def templates_dir() -> Path:
-    """The folder with the shipped templates and those of the user."""
-    return Path(ConfigManager().get_str("Paths", "templates_dir"))
-
-
 def user_template_files(mode: str) -> Dict[str, Path]:
     """Where calibration saves the user's own templates for ``mode``."""
+    folder = ConfigManager.USER_DATA_DIR / "templates"
     return {
-        key: templates_dir() / f"{_USER_PREFIX[mode]}_{key}.png"
+        key: folder / f"{_USER_PREFIX[mode]}_{key}.png"
         for key in DEFAULT_FILES[mode]
     }
 
@@ -108,11 +104,12 @@ def load_default_templates(
     dict or None
         ``{key: grayscale image}``, or None when a file is missing.
     """
+    folder = ConfigManager().get_path("templates_dir")
     templates = {}
     for key, name in DEFAULT_FILES[mode].items():
         try:
             templates[key] = load_scaled_template(
-                templates_dir() / name, target_resolution
+                folder / name, target_resolution
             )
         except FileNotFoundError:
             log.warning(f"⚠️ Default template missing: {name}")

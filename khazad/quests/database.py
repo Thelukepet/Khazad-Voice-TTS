@@ -1,14 +1,13 @@
 """Finds NPCs by name, and quests by title and text."""
 
-import csv
-import os
 import re
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from rapidfuzz import fuzz, process
 
-from khazad.quests.building import add_npcs, add_quests, open_database
+from khazad.quests.building import open_database
+from khazad.quests.corrections import read_corrections, user_corrections_file
 from khazad.quests.player_names import (
     ALL_IDENTITY_VARS,
     extract_var_values,
@@ -24,13 +23,13 @@ class NPCDatabaseSQLite:
     """
     SQLite-backed NPC database with exact and fuzzy name matching.
 
-    Loads NPC data from CSV into a local SQLite database on first run, then uses indexed lookups.
+    The database is opened for reading only.
 
     Parameters
     ----------
     db_path : str, optional
-        Path to the source CSV file. The database will be created alongside
-        it with a ``.db`` extension. If ``None``, reads the path from config.
+        Path to the source CSV file, with the database next to it as ``.db``.
+        If ``None``, the shipped one is used, or the one chosen in config.ini.
 
     Attributes
     ----------
@@ -43,15 +42,15 @@ class NPCDatabaseSQLite:
     def __init__(self, db_path: Optional[str] = None):
         if db_path is None:
             _cfg = ConfigManager()
-            db_path = _cfg.get_str("Paths", "npc_data_path")
-
-        # Connect to database / init database if not exists
-        self.conn = open_database(db_path)
+            db_path = str(_cfg.get_path("npc_data_path"))
 
         # Player identity fallbacks from config, used when OCR extraction
         # fails. Empty strings mean "not configured" and are ignored, so
         # replacement falls through to the generic defaults.
         _cfg = ConfigManager()
+        self.conn = open_database(
+            db_path, _cfg.get_path("quests_xml_path"), _cfg.get_path("quest_labels_xml_path")
+        )
         _name = _cfg.get_str("PlayerIdentity", "character_name").strip()
         self._identity_fallbacks = {
             "${PLAYER}": _name,
@@ -60,34 +59,13 @@ class NPCDatabaseSQLite:
             "${CLASS}": _cfg.get_str("PlayerIdentity", "character_class").strip(),
         }
 
-        # Fill NPC table if empty
-        cursor = self.conn.execute("SELECT COUNT(*) FROM npcs")
-        count = cursor.fetchone()[0]
-        if count == 0:
-            add_npcs(self.conn, db_path)
-
         # Cache all npc names for fuzzy matching
         cursor = self.conn.execute("SELECT name_lower FROM npcs")
         self.all_names = sorted(set(row[0] for row in cursor.fetchall()))
 
         # Manual NPC additions / corrections (highest-priority lookups)
-        self._csv_path = db_path
         self._manual_npcs = {}
-        self._load_manual_additions()
-
-        # Fill quest tables if empty
-        cursor = self.conn.execute("SELECT COUNT(*) FROM quests")
-        quest_count = cursor.fetchone()[0]
-        if quest_count == 0:
-            _cfg = ConfigManager()
-            quests_xml = _cfg.get_str("Paths", "quests_xml_path")
-            labels_xml = _cfg.get_str("Paths", "quest_labels_xml_path")
-            if os.path.exists(quests_xml) and os.path.exists(labels_xml):
-                add_quests(self.conn, quests_xml, labels_xml)
-            else:
-                log.warning(
-                    f"Quest XML files not found. Checked: {quests_xml}, {labels_xml}"
-                )
+        self._load_manual_additions(Path(db_path).with_name("npc_manual.csv"))
 
         # --- Load quest data into memory for fast lookups ---
 
@@ -141,34 +119,16 @@ class NPCDatabaseSQLite:
             f"{seg_count} segments loaded in-memory"
         )
 
-    def _load_manual_additions(self) -> None:
-        """Load manually-corrected NPCs from data/npc_manual.csv.
+    def _load_manual_additions(self, shipped: Path) -> None:
+        """Load the NPC corrections: the shipped ones, and then the user's own, which go first.
 
-        These override any fuzzy/failing lookups: NPCs missing from the
-        LOTRO Companion dataset (e.g. starter-instance characters) or
-        with wrong race data can be corrected here. Format:
-
-            Name,Gender,Race
-
-        Race must be one of: dwarf, elf, hobbit, man.
+        They add NPCs that the database does not have, such as characters in the starter areas, and correct wrong races.
         """
-        manual_path = Path(getattr(self, "_csv_path", "")).parent / "npc_manual.csv"
-        if not manual_path.exists():
-            return
-        count = 0
-        with open(manual_path, newline="", encoding="utf-8") as f:
-            for row in csv.reader(f):
-                if not row or row[0].strip().startswith("#"):
-                    continue
-                if len(row) < 3:
-                    continue
-                nm, gender, race = row[0].strip(), row[1].strip(), row[2].strip()
-                nm_lower = nm.lower()
-                self._manual_npcs[nm_lower] = (gender.capitalize(), race.capitalize())
-                count += 1
-        # Also register in the in-memory name list so fuzzy finds them
-        if count:
-            log.info(f"Loaded {count} manual NPC additions from npc_manual.csv")
+        for path in (shipped, user_corrections_file()):
+            corrections = read_corrections(path)
+            self._manual_npcs.update({key: (gender, race) for key, (_, gender, race) in corrections.items()})
+            if corrections:
+                log.info(f"Loaded {len(corrections)} NPC corrections from {path}")
 
     def lookup(self, name: str) -> Tuple[Optional[str], Optional[str], str]:
         """

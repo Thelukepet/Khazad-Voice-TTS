@@ -83,8 +83,8 @@ Required for converting screen captures into text.
 
 ### 2. getNPCNames Plugin (Retail Mode Only)
 Required for Retail mode to identify NPC metadata (Race/Gender) for accurate voice selection.
-* **Included:** The plugin is located in the `plugins/Dt192` directory of this repository *(Credit: dt192)*.
-* **Installation:** Copy the `Dt192` folder from `plugins/` into your LOTRO Plugins folder.
+* **Included:** The plugin is located in the `khazad/assets/plugins/Dt192` directory of this repository *(Credit: dt192)*.
+* **Installation:** Copy the `Dt192` folder from `khazad/assets/plugins/` into your LOTRO Plugins folder.
 * **Guide:** [LotroInterface Plugin Installation Guide](https://www.lotrointerface.com/wiki/Install_plugins)
 
 ---
@@ -138,7 +138,7 @@ After installation, launch the Configuration Suite to tune the engine for your h
 ### 1. System Configuration
 Use this tab to adjust volume, speed, and quality settings.
 
-![Configuration Suite Screenshot](data/screenshots/configuration_suite.png)
+![Configuration Suite Screenshot](docs/images/configuration_suite.png)
 
 * **CPU Users (Kokoro):**
     * Stick to the **CPU Mode** panel.
@@ -152,7 +152,7 @@ Use this tab to adjust volume, speed, and quality settings.
 ### 2. Performance Check (OmniVoice)
 If you are using the GPU model, switch to the **TTS Tester** tab to verify your system speed.
 
-![OmniVoice Tester Screenshot](data/screenshots/tts_tester.png)
+![OmniVoice Tester Screenshot](docs/images/tts_tester.png)
 
 1.  Select a sample text and click **Generate Preview**.
 2.  **Check Speed:** The first generation may take a moment to load the model. Subsequent generations should take **1-3 seconds**.

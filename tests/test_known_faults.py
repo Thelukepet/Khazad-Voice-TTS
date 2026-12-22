@@ -329,12 +329,3 @@ def test_echoes_uses_the_sensitivity_setting(monkeypatch, restart):
     image = cv2.imread(str(ECHOES_SHOTS / "lotroclient 2026-10-15 20-05-21.png"))
     restart().config.set("Detection", "template_threshold", "1.01")
     assert extract_echoes_areas(image)[0] is None
-
-
-# --- D. User data at risk ---
-
-
-@fault("D3", "The settings keep pointing at the old install folder")
-def test_a_moved_program_uses_its_new_folder(monkeypatch, tmp_path, restart):
-    monkeypatch.setattr(ConfigManager, "_find_project_root", staticmethod(lambda: tmp_path))
-    assert Path(restart().get_str("Paths", "templates_dir")) == tmp_path / "templates"

@@ -9,6 +9,7 @@ from pathlib import Path
 
 # > Local Dependencies
 from khazad.settings.files import read_text, save_file, set_aside
+from khazad.settings.folders import SHIPPED, install_folder_of
 
 
 # Singleton Metaclass
@@ -24,14 +25,8 @@ class SingletonMeta(type):
 class ConfigManager(metaclass=SingletonMeta):
     """Central configuration manager for Khazad Voice TTS.
 
-    Paths are split into two categories:
-
-    * ``base_dir`` – the project root (where pyproject.toml lives).
-      Holds **embedded resources** that ship with the app (templates,
-      reference audio, npc_data.csv).
-    * ``user_data_dir`` – ``~/.khazad-voice-tts/``.
-      Holds **generated data** produced at runtime (config, calibration
-      layouts, NPC memory, downloaded models, screenshots).
+    ``USER_DATA_DIR`` holds everything that belongs to the user: settings, calibration, own voices,
+    NPC corrections, voice memory and downloaded models. Shipped files are found with :meth:`get_path`.
     """
 
     # --- Cross-platform user data directory ---
@@ -88,6 +83,22 @@ class ConfigManager(metaclass=SingletonMeta):
             for key, value in values.items():
                 settings.set(section, key, str(value))
         self._save(saved)
+
+    def remove(self, section: str, keys: list[str]) -> None:
+        """Remove these keys, here and on disk."""
+        saved = self._read_saved() or self.config
+        for settings in (self.config, saved):
+            for key in keys:
+                if settings.has_section(section):
+                    settings.remove_option(section, key)
+        self._save(saved)
+
+    def get_path(self, key: str) -> Path:
+        """Where the shipped files of this kind are: in the package, unless the user chose another place."""
+        value = self.get_str("Paths", key).strip()
+        if not value or install_folder_of(key, value):
+            return SHIPPED[key]
+        return Path(value)
 
     @staticmethod
     def _find_project_root() -> Path:
@@ -148,16 +159,6 @@ class ConfigManager(metaclass=SingletonMeta):
         """
 
         defaults: dict[str, dict[str, str]] = {
-            # Paths – embedded resources (ship with the app)
-            "Paths": {
-                "ref_audio_dir": str(self.base_dir / "data" / "reference_audio"),
-                "templates_dir": str(self.base_dir / "templates"),
-                "npc_data_path": str(self.base_dir / "data" / "npc_data.csv"),
-                "quests_xml_path": str(self.base_dir / "data" / "quests.xml"),
-                "quest_labels_xml_path": str(
-                    self.base_dir / "data" / "quest_dialogue.xml"
-                ),
-            },
             # Detection settings
             "Detection": {
                 "base_resolution_x": "2560",

@@ -523,6 +523,7 @@ def create_ui() -> gr.Blocks:
 
                     # Refresh the category dropdown – keep the saved category selected
                     categories = lib.get_library_categories()
+                    folder_name = (folder_name or "").strip().lower()
                     selected_cat = (
                         folder_name
                         if folder_name in categories

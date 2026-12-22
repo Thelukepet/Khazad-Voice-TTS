@@ -1,11 +1,14 @@
 """What the folders of the code promise."""
 
 import os
+import sqlite3
 import subprocess
 import sys
 
 import pytest
 
+from khazad.screen.templates import user_template_files
+from khazad.settings.folders import ASSETS
 from tests.driver import PROJECT_ROOT
 
 MODULES = sorted(
@@ -53,11 +56,29 @@ def test_importing_the_program_writes_nothing(tmp_path):
 
 
 def _shipped_files():
-    return {
-        path: path.stat().st_mtime_ns
-        for name in ("data", "templates")
-        for path in [PROJECT_ROOT / name, *(PROJECT_ROOT / name).rglob("*")]
-    }
+    return {path: path.stat().st_mtime_ns for path in [ASSETS, *ASSETS.rglob("*")]}
+
+
+def test_every_shipped_folder_ends_up_in_the_built_package():
+    """Setuptools silently leaves out folders whose name cannot be a package, such as "high elf"."""
+    folders = [path for path in ASSETS.rglob("*") if path.is_dir()]
+    assert folders
+    assert [path.name for path in folders if not path.name.isidentifier()] == []
+
+
+def test_the_shipped_files_are_not_where_old_installers_keep_user_files():
+    """The 3.x installer replaces templates/ and never updates data/, so 2.0 cannot ship those folders."""
+    shipped = subprocess.run(["git", "ls-files", "templates", "data"], cwd=PROJECT_ROOT, capture_output=True, text=True)
+    assert shipped.stdout == ""
+
+
+def test_shipped_files_are_never_changed(database, user_folder):
+    before = _shipped_files()
+    with pytest.raises(sqlite3.OperationalError, match="readonly"):
+        database.conn.execute("DELETE FROM npcs")
+    for mode in ("retail", "echoes"):
+        assert all(user_folder in path.parents for path in user_template_files(mode).values())
+    assert _shipped_files() == before
 
 
 @pytest.mark.parametrize("step", ["triggers", "screen", "reading", "quests", "voices", "speech"])
