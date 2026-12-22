@@ -153,6 +153,15 @@ def test_voice_lab_shows_what_the_narrator_says(monkeypatch, database, reader, p
     assert result["narrated_text"] == reader.speaker.text
 
 
+@pytest.mark.parametrize("npc, voice", [("Negesúr", "Male Man"), ("", "narrator")])
+def test_the_preview_has_the_voice_of_the_narrator_for_an_unknown_npc(monkeypatch, database, reader, npc, voice):
+    from khazad.lab import guided_setup
+
+    monkeypatch.setattr(guided_setup, "_DB", database)
+    monkeypatch.setitem(guided_setup._BACKENDS, "cpu", reader.voice)
+    assert guided_setup.resolve_voice(npc, "cpu")["voice_id"] == voice
+
+
 def test_voice_lab_says_when_there_is_no_window(database, monkeypatch):
     from khazad.lab import screenshot_tester
 

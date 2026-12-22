@@ -119,7 +119,7 @@ flowchart LR
   class C,E,F,G bad
 ```
 
-This path is written four times: retail engine, Echoes engine, Voice Lab tester and evaluation script (E3).
+This path is written four times: retail engine, Echoes engine, Voice Lab tester and evaluation script (E3). Ticket #6 made it one path, with four colour passes for Echoes too.
 
 ## 7. Choose the voice
 

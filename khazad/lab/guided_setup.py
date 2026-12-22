@@ -2,7 +2,7 @@
 
 Chains the screenshot pipeline test into a full end-to-end preview:
 the screenshot is tested, the voice the engine would actually use for
-the matched quest's NPC is resolved, and a snippet of the matched text
+the quest's NPC is resolved, and a snippet of the text
 is generated with the user's real TTS backend - so the user hears
 exactly what the narrator would say in game, before configuring
 anything.
@@ -50,19 +50,22 @@ def resolve_voice(npc_name: str, device: str) -> Dict[str, Any]:
     """Resolve the voice the engine would use for a quest's NPC.
 
     Mirrors VoiceChooser.choose: NPC name -> database lookup
-    (gender/race) -> backend voice pick.
+    (gender/race) -> backend voice pick. An NPC that is not in the
+    database gets the narrator voice.
 
     Returns
     -------
     dict
         ``voice_id``, ``category``, ``gender``, ``race``, ``npc_name``,
-        ``matched_name``.
+        ``matched_name``, ``known`` (False when the narrator voice is used).
     """
     db = _get_db()
     gender, race, matched = db.lookup(npc_name) if npc_name else (None, None, npc_name)
     tts = _get_backend(device)
-    voice_id, category = tts.pick_voice(gender, race)
+    known = bool(gender and race)
+    voice_id, category = tts.pick_voice(gender, race) if known else tts.pick_default_voice()
     return {
+        "known": known,
         "voice_id": voice_id,
         "category": category,
         "gender": gender or "unknown",
@@ -75,7 +78,7 @@ def resolve_voice(npc_name: str, device: str) -> Dict[str, Any]:
 def generate_snippet(
     narrated_text: str, device: str, voice_id: str, max_sentences: int = 2
 ) -> Tuple[int, np.ndarray]:
-    """Generate a short spoken preview of the matched quest text.
+    """Generate a short spoken preview of the quest text.
 
     Takes the first few sentences so the preview stays quick, and uses
     the same backend and voice the narrator would use live.

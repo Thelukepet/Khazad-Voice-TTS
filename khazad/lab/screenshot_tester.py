@@ -6,7 +6,7 @@ would say - so a user can verify the app works on their system without starting 
 The heavy database is loaded lazily and shared across runs.
 """
 
-from typing import Any, Dict
+from typing import Any, Dict, Tuple
 
 import cv2
 import numpy as np
@@ -67,7 +67,7 @@ def run_test(img_rgb: np.ndarray, mode: str = "retail") -> Dict[str, Any]:
     }
 
 
-def _judge(reading: Reading, mode: str) -> tuple:
+def _judge(reading: Reading, mode: str) -> Tuple[str, str]:
     """A short verdict on a reading, and what the user should know about it."""
     if not reading.window_found:
         if mode == "echoes":
@@ -94,6 +94,6 @@ def _judge(reading: Reading, mode: str) -> tuple:
         )
     return "BODY NOT MATCHED", (
         "The quest was recognized, but the shown text was not found "
-        "among its database segments. The narrator will read the raw "
+        "among its passages in the database. The narrator will read the raw "
         "OCR text instead."
     )

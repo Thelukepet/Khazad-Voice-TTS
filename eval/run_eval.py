@@ -15,7 +15,7 @@ Usage
 Options
 -------
 --shots DIR       Screenshot folder (default: experiments/test_screenshots)
---save-crops      Write the extracted title/body crops to <shots>/debug/
+--save-crops      Write the title, text and name crops to <shots>/debug/
                   for visual inspection of what the extractor produced.
 --db-path PATH    Override the NPC database path.
 
@@ -113,7 +113,7 @@ def main():
     parser.add_argument(
         "--save-crops",
         action="store_true",
-        help="Save extracted title/body crops to <shots>/debug/",
+        help="Save the title, text and name crops to <shots>/debug/",
     )
     parser.add_argument("--db-path", default=None, help="Override NPC database path")
     parser.add_argument(

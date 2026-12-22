@@ -117,11 +117,13 @@ class EngineStartup:
                     if attempt < 2:
                         log.info(f"Screen grab failed, retrying ({attempt + 2}/3)...")
                     continue
-                if self.engine.read_aloud(screenshot, npc_name).text:
+                reading = self.engine.read_aloud(screenshot, npc_name)
+                if reading.text:
                     played = True
                     break
                 if attempt < 2:
-                    log.info(f"Quest window not found, retrying ({attempt + 2}/3)...")
+                    problem = "No text read" if reading.window_found else "Quest window not found"
+                    log.info(f"{problem}, retrying ({attempt + 2}/3)...")
 
             if played:
                 # read_aloud blocked until playback finished —
@@ -130,7 +132,7 @@ class EngineStartup:
                 _last_played["time"] = time.time()
             else:
                 log.info(
-                    "Auto mode: Quest window not found on screen "
+                    "Auto mode: no quest text found on screen "
                     "after retries — skipping"
                 )
                 # Do NOT stamp _last_played on failure: the next log

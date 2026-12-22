@@ -5,6 +5,7 @@ The expected sentences are what the screenshots show.
 
 import json
 
+import numpy as np
 import pytest
 
 from khazad.screen.static_calibration import update_config
@@ -100,7 +101,7 @@ def test_retail_gives_up_when_no_window_opens(app, caplog):
 
     app.click_npc("Negesúr")
 
-    assert wait_until(lambda: "not found on screen after retries" in caplog.text)
+    assert wait_until(lambda: "no quest text found on screen after retries" in caplog.text)
     assert app.screen.grabs == 3
     assert app.speaker.heard == []
     assert app.running
@@ -275,3 +276,12 @@ def test_a_failed_screen_grab_gives_a_message_and_the_app_goes_on(app, caplog, m
 
     assert speech_ended(app, caplog)
     assert app.running
+
+
+@pytest.mark.parametrize("result", [None, np.zeros((0, 0, 3), dtype=np.uint8)], ids=["nothing", "empty"])
+def test_a_screen_grab_without_a_picture_counts_as_failed(monkeypatch, caplog, result):
+    from khazad.screen.grab import take_screenshot
+
+    monkeypatch.setattr("PIL.ImageGrab.grab", lambda: result)
+    assert take_screenshot() is None
+    assert "Could not take a screenshot" in caplog.text
