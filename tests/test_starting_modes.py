@@ -5,6 +5,7 @@ The expected sentences are what the screenshots show.
 
 import json
 
+import numpy as np
 import pytest
 
 from khazad.screen.static_calibration import update_config
@@ -100,7 +101,7 @@ def test_retail_gives_up_when_no_window_opens(app, caplog):
 
     app.click_npc("Negesúr")
 
-    assert wait_until(lambda: "not found on screen after retries" in caplog.text)
+    assert wait_until(lambda: "no quest text found on screen after retries" in caplog.text)
     assert app.screen.grabs == 3
     assert app.speaker.heard == []
     assert app.running
@@ -249,3 +250,38 @@ def test_other_mouse_buttons_do_nothing(app, mode, button):
     app.start("--mode", mode)
     click(button)
     assert not wait_until(lambda: app.screen.grabs, timeout=0.3)
+
+
+@needs_tesseract
+@pytest.mark.parametrize("mode", ["retail", "echoes", "static"])
+def test_a_failed_screen_grab_gives_a_message_and_the_app_goes_on(app, caplog, mode):
+    def trigger():
+        app.click_npc("Negesúr") if mode == "retail" else click(Button.middle)
+
+    if mode == "static":
+        update_config(LHAN_GARAN_BOX)
+    app.screen.show(DORI if mode == "echoes" else LHAN_GARAN)
+    app.screen.fail = True
+    app.start("--mode", mode)
+    trigger()
+    message = "Could not take a screenshot: screen grab failed"
+    assert wait_until(lambda: message in caplog.text), repr(app.error)
+
+    app.screen.fail = False
+    if mode == "retail":
+        # The rest of the three attempts may still see the window, else a new click does
+        app.click_npc("Dori")
+    else:
+        trigger()
+
+    assert speech_ended(app, caplog)
+    assert app.running
+
+
+@pytest.mark.parametrize("result", [None, np.zeros((0, 0, 3), dtype=np.uint8)], ids=["nothing", "empty"])
+def test_a_screen_grab_without_a_picture_counts_as_failed(monkeypatch, caplog, result):
+    from khazad.screen.grab import take_screenshot
+
+    monkeypatch.setattr("PIL.ImageGrab.grab", lambda: result)
+    assert take_screenshot() is None
+    assert "Could not take a screenshot" in caplog.text

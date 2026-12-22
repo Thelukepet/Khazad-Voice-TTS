@@ -123,7 +123,7 @@ def create_ui() -> gr.Blocks:
                     if not state or not state.get("narrated_text"):
                         return (
                             "*Run the test first - the preview speaks the "
-                            "matched quest text.*",
+                            "quest text on it.*",
                             None,
                         )
                     from khazad.lab import guided_setup
@@ -135,10 +135,12 @@ def create_ui() -> gr.Blocks:
                         rate, wav = guided_setup.generate_snippet(
                             state["narrated_text"], device, voice["voice_id"]
                         )
-                        who = voice["matched_name"] or "unknown"
                         info = (
-                            f"**Quest giver:** {who} "
+                            f"**Quest giver:** {voice['matched_name']} "
                             f"({voice['gender']} {voice['race']})"
+                            if voice["known"]
+                            else "**Quest giver:** unknown, so this is the narrator "
+                            "voice. In the game the NPC you click gets its own voice."
                         )
                         return info, (rate, wav)
                     except Exception as e:
@@ -596,6 +598,7 @@ def create_ui() -> gr.Blocks:
                     icons = {
                         "OK": "✅",
                         "NO WINDOW": "❌",
+                        "NO TEXT": "❌",
                         "TITLE NOT RECOGNIZED": "⚠️",
                         "BODY NOT MATCHED": "⚠️",
                         "ERROR": "❌",

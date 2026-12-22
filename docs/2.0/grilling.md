@@ -66,6 +66,11 @@ One go. It is about 7,000 lines with no outside importers, and tests cover the m
 Yes. One `Reader` takes an image and gives back a `Reading`: title, text, NPC, source, score and crops. The narrator,
 Voice Lab and the evaluation script all use it. This is also the main place to test.
 
+Settled while building (ticket #6):
+- Static mode still follows the setting `quest_window_mode`, as before. Ticket #11 lets `--mode` decide.
+- The title of a reading is the title in the database, also for Echoes. The OCR readings are kept next to it.
+- When no text can be read, Voice Lab says `NO TEXT`. It said `OK` before, although the narrator stays silent.
+
 **Q9. Where do user files live?**
 All in `~/.khazad-voice-tts/`: calibration templates, custom voices and an own `npc_manual.csv`, next to the settings
 already there. Shipped files are read only.

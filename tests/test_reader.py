@@ -1,0 +1,180 @@
+"""The reader: a real screenshot in, a reading out."""
+
+import csv
+
+import cv2
+import numpy as np
+import pytest
+
+from khazad.reading.quest_text import TextSourceType
+from khazad.reading.reader import Reader
+from khazad.screen.static_calibration import update_config
+from tests.driver import (
+    ECHOES_SHOTS,
+    LHAN_GARAN,
+    LHAN_GARAN_BOX,
+    LHAN_GARAN_TEXT,
+    PROJECT_ROOT,
+    RETAIL_SHOTS,
+    FakeScreen,
+    needs_tesseract,
+)
+
+SILVER_DEEP = ECHOES_SHOTS / "lotroclient 2026-10-15 19-59-43.png"
+# Its title is in the database, but its text is not
+SHARPEN = ECHOES_SHOTS / "lotroclient 2026-10-15 20-05-59.png"
+
+with open(RETAIL_SHOTS / "ground_truth.csv", encoding="utf-8", newline="") as f:
+    RETAIL_TITLES = [(row["file"], row["expected_title"]) for row in csv.DictReader(f)]
+
+
+@pytest.fixture
+def read(monkeypatch, database):
+    """Read a screenshot file or a BGR picture."""
+
+    def read(picture, mode="retail", npc_name=None):
+        image = picture if isinstance(picture, np.ndarray) else cv2.imread(str(picture))
+        FakeScreen(monkeypatch).show(image)
+        return Reader(database, mode).read(image, npc_name)
+
+    return read
+
+
+@needs_tesseract
+def test_retail_reading(read):
+    reading = read(LHAN_GARAN, npc_name="Somebody")
+
+    assert reading.title == "To Lhan Garan"
+    assert reading.text == LHAN_GARAN_TEXT
+    assert reading.source is TextSourceType.OFFLINE_DB
+    assert reading.score > 0.9
+    # The database knows who says this
+    assert reading.npc_name == "Negesúr"
+    assert reading.window_found
+    assert reading.crops.title.width > 300
+    assert reading.crops.text.width > 300
+
+
+@needs_tesseract
+def test_echoes_reading(read):
+    reading = read(SILVER_DEEP, "echoes")
+
+    assert reading.title == "Instance: Into the Silver Deep"
+    assert reading.source is TextSourceType.OFFLINE_DB
+    assert reading.crops.title and reading.crops.text and reading.crops.name
+
+
+@needs_tesseract
+def test_static_reading_has_text_and_no_title(read):
+    update_config(LHAN_GARAN_BOX)
+
+    reading = read(LHAN_GARAN, "static", npc_name="Negesúr")
+
+    assert reading.title is None
+    assert reading.crops.title is None
+    assert LHAN_GARAN_TEXT in reading.text
+    assert reading.source is TextSourceType.OCR
+    assert reading.score is None
+    assert reading.npc_name == "Negesúr"
+
+
+@needs_tesseract
+def test_text_that_is_not_in_the_database_is_the_ocr_text(read):
+    reading = read(SHARPEN, "echoes")
+
+    assert reading.title == "Intro: Sharpen Your Skills"
+    assert reading.source is TextSourceType.OCR
+    assert reading.text == reading.ocr_text != ""
+
+
+@pytest.mark.parametrize("mode", ["retail", "echoes"])
+def test_a_picture_without_a_quest_window(read, mode):
+    reading = read(np.zeros((1440, 2560, 3), dtype=np.uint8), mode)
+
+    assert not reading.window_found
+    assert reading.text == ""
+
+
+@needs_tesseract
+def test_a_quest_window_without_text(read):
+    update_config((0, 0, 400, 200))
+
+    reading = read(np.zeros((1440, 2560, 3), dtype=np.uint8), "static")
+
+    assert reading.window_found
+    assert reading.text == ""
+
+
+@needs_tesseract
+@pytest.mark.parametrize("colour", ["red", "blue"])
+def test_echoes_reads_a_title_in_every_colour(read, monkeypatch, colour):
+    """The colour of a title depends on the level of the quest."""
+    from khazad.screen.echoes import extract_echoes_areas
+
+    image = cv2.imread(str(SILVER_DEEP))
+    FakeScreen(monkeypatch).show(image)
+    title = np.array(extract_echoes_areas(image)[2])[:, :, ::-1]
+    where = cv2.matchTemplate(image, title.copy(), cv2.TM_SQDIFF)
+    x, y = cv2.minMaxLoc(where)[2]
+    bar = image[y : y + title.shape[0], x : x + title.shape[1]]
+    letters = bar[:, :, 1].copy()
+    bar[:] = np.minimum(bar, 40)
+    bar[:, :, 2 if colour == "red" else 0] = letters
+
+    reading = read(image, "echoes")
+
+    assert reading.title == "Instance: Into the Silver Deep"
+    # Voice Lab shows the pass that could read this colour, not the first one
+    assert reading.title_ocr.startswith("INSTANCE: INTO")
+
+
+@needs_tesseract
+@pytest.mark.parametrize("file, title", RETAIL_TITLES, ids=[file[-10:-4] for file, _ in RETAIL_TITLES])
+def test_the_title_of_every_retail_screenshot(read, database, file, title):
+    assert read(RETAIL_SHOTS / file).title == database.resolve_quest_id_best([title])[1]
+
+
+@needs_tesseract
+@pytest.mark.parametrize(
+    "picture, mode", [(LHAN_GARAN, "retail"), (SHARPEN, "echoes")], ids=["database text", "OCR text"]
+)
+def test_voice_lab_shows_what_the_narrator_says(monkeypatch, database, reader, picture, mode):
+    from khazad.app.narrator import NarratorEngine
+    from khazad.lab import screenshot_tester
+
+    image = cv2.imread(str(picture))
+    FakeScreen(monkeypatch).show(image)
+    monkeypatch.setattr(screenshot_tester, "_DB", database)
+
+    NarratorEngine(database, reader.voice, mode).read_aloud(image)
+    result = screenshot_tester.run_test(image[:, :, ::-1], mode)
+
+    assert reader.speaker.text
+    assert result["narrated_text"] == reader.speaker.text
+
+
+@pytest.mark.parametrize("npc, voice", [("Negesúr", "Male Man"), ("", "narrator")])
+def test_the_preview_has_the_voice_of_the_narrator_for_an_unknown_npc(monkeypatch, database, reader, npc, voice):
+    from khazad.lab import guided_setup
+
+    monkeypatch.setattr(guided_setup, "_DB", database)
+    monkeypatch.setitem(guided_setup._BACKENDS, "cpu", reader.voice)
+    assert guided_setup.resolve_voice(npc, "cpu")["voice_id"] == voice
+
+
+def test_voice_lab_says_when_there_is_no_window(database, monkeypatch):
+    from khazad.lab import screenshot_tester
+
+    monkeypatch.setattr(screenshot_tester, "_DB", database)
+    result = screenshot_tester.run_test(np.zeros((1440, 2560, 3), dtype=np.uint8), "retail")
+    assert result["verdict"] == "NO WINDOW"
+
+
+@pytest.mark.parametrize(
+    "file",
+    ["khazad/app/narrator.py", "khazad/app/modes.py", "khazad/lab/screenshot_tester.py", "khazad/lab/guided_setup.py", "eval/run_eval.py"],
+)
+def test_only_the_reader_finds_windows_and_runs_ocr(file):
+    text = (PROJECT_ROOT / file).read_text(encoding="utf-8")
+    for step in ("khazad.reading.ocr", "khazad.screen.retail", "khazad.screen.echoes", "khazad.screen.static_box", "match_quest_text"):
+        assert step not in text

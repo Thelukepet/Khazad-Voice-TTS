@@ -2,7 +2,7 @@
 
 # > Standard Library
 import re
-from typing import Iterable, List, Optional
+from typing import List
 
 # > Third-party Libraries
 import cv2
@@ -47,21 +47,15 @@ def preprocess_image(img_pil: Image.Image) -> np.ndarray:
     return thresh
 
 
-# > Green-channel cutoff for title/name text. Gold/cyan/white text sits
-# well above this value, the blue window background well below (measured
-# across the eval screenshots: text ~150-230, background ~30-60).
-_TITLE_THRESH = 100
-
-
 def preprocess_title_image(
-    img_pil: Image.Image, thresh: int = _TITLE_THRESH, channel: int = 1
+    img_pil: Image.Image, thresh: int, channel: int
 ) -> np.ndarray:
     """
     Preprocessing that completely ignores the blue title background.
 
     Extracts a single colour channel, which captures the title text while
-    rendering the dark blue window background pitch black. The default
-    Green channel captures cyan, green, white and gold text; quest titles
+    rendering the dark blue window background pitch black. The Green
+    channel captures cyan, green, white and gold text; quest titles
     render in level-dependent colours (red = above level, blue = below),
     so callers can request the Red or Blue channel for those.
 
@@ -70,9 +64,10 @@ def preprocess_title_image(
     img_pil : Image.Image
         Title bar crop.
     thresh : int
-        Green-channel cutoff for text (see ``_TITLE_THRESH``).
+        Cutoff for text in that channel. In green, text is about 150-230 and
+        the window background 30-60 (measured across the eval screenshots).
     channel : int
-        0 = Red, 1 = Green (default), 2 = Blue.
+        0 = Red, 1 = Green, 2 = Blue.
     """
     img_np = np.array(img_pil)
 
@@ -160,32 +155,15 @@ def run_title_ocr_candidates(img_pil: Image.Image) -> list:
     _ensure_initialized()
     seen = []
     for channel, tv in _TITLE_PASSES:
-        thresh = preprocess_title_image(img_pil, thresh=tv, channel=channel)
-        raw = (
-            pytesseract.image_to_string(thresh, config="--psm 7")
-            .strip()
-            .replace("\n", " ")
-        )
+        try:
+            thresh = preprocess_title_image(img_pil, thresh=tv, channel=channel)
+            raw = pytesseract.image_to_string(thresh, config="--psm 7")
+        except (cv2.error, pytesseract.TesseractError):
+            continue  # The quest text can still be read without a title
+        raw = raw.strip().replace("\n", " ")
         if raw and raw not in seen:
             seen.append(raw)
     return seen
-
-
-def run_first_title_ocr(images: Iterable[Optional[Image.Image]]) -> str:
-    """Read the title from the first picture that gives any text. Empty when none does."""
-    _ensure_initialized()
-    for img_pil in images:
-        if img_pil is None:
-            continue
-        try:
-            thresh = preprocess_title_image(img_pil)
-            raw = pytesseract.image_to_string(thresh, config="--psm 7")
-        except Exception:
-            continue
-        title = raw.strip().replace("\n", " ")
-        if title:
-            return title
-    return ""
 
 
 def run_nameplate_ocr(img_pil: Image.Image) -> str:

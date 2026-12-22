@@ -138,13 +138,13 @@ class Reader:
     def read(self, *sentences: str, npc: str = "Gimli", voice_mix: bool = False) -> None:
         """Speak the sentences. Returns when the speech has ended."""
         from khazad.app.narrator import NarratorEngine
+        from khazad.reading.reader import Crops, Reading
 
         if self.engine is None:
             self.engine = NarratorEngine(
                 self.npcs, self.voice, mode="retail", voice_mix=voice_mix
             )
-        self.monkeypatch.setattr(
-            "khazad.app.narrator.extract_quest_areas", lambda image: (None, "body")
-        )
-        self.monkeypatch.setattr("khazad.app.narrator.run_ocr", lambda body: list(sentences))
-        self.engine.process_retail(None, None, npc)
+        text = " ".join(sentences)
+        reading = Reading(crops=Crops(text="found"), ocr_text=text, text=text, npc_name=npc)
+        self.monkeypatch.setattr(self.engine.reader, "read", lambda image, npc_name: reading)
+        self.engine.read_aloud(None, npc)

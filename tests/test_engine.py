@@ -65,7 +65,6 @@ class TestNarratorEngine:
 
     def test_engine_initialization(self):
         """Test engine initializes correctly."""
-        assert self.engine.db is not None
         assert self.engine.speaker.tts is not None
         assert self.engine.voices.mode == "retail"
         assert self.engine.voices.backend_id == "kokoro"

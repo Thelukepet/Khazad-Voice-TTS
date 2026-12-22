@@ -19,7 +19,7 @@ Line numbers are for `f7072a5`. Since ticket #2 most faults have a test that fai
 | A5 | If speech generation raises an error, the program waits forever (`engine.py:557-611`) | Ran | #47 |
 | A6 | OmniVoice turns errors into empty audio, and the engine skips it silently and counts it as played (`omnivoice.py:192`, `engine.py:627`) | Ran for the engine, read for OmniVoice | #47 |
 | A7 | `Windows/configure.bat` calls bare `pip`, which `uv` environments lack. Its `&` in `title` runs `LAB` as a command. Its FFmpeg "y" answer never works, because `!install_choice!` needs delayed expansion | Read | #42 |
-| A8 | If the screen grab fails in Echoes, two values are returned where three are expected, and the program stops (`utils.py:1155`) | Ran for the return value | |
+| A8 | If the screen grab fails in Echoes, two values are returned where three are expected, and the program stops (`utils.py:1155`). Fixed in ticket #6 | Ran for the return value | |
 | A9 | Reading stops when the NLTK sentence data is missing. The app downloads `punkt`, but NLTK needs `punkt_tab`. Only the installers fetch that one | Ran, in an empty home folder | |
 
 ## B. Wrong or missing speech
@@ -70,7 +70,7 @@ Line numbers are for `f7072a5`. Since ticket #2 most faults have a test that fai
 |---|---|
 | E1 | `src/utils.py` (1,166 lines) holds nine subjects: screen, templates, logging, paths, voice memory, layouts, log watcher, both extractors, capture. Fixed in ticket #3 |
 | E2 | `installer/setup.py` (1,707 lines) mixes windows and install steps, so no step can be tested |
-| E3 | The path from screenshot to text exists four times: retail and Echoes in `engine.py`, `voice_lab/screenshot_tester.py`, `eval/run_eval.py`. They already differ: the tester passes the first title reading, the engine the best one |
+| E3 | The path from screenshot to text exists four times: retail and Echoes in `engine.py`, `voice_lab/screenshot_tester.py`, `eval/run_eval.py`. They already differ: the tester passes the first title reading, the engine the best one. Fixed in ticket #6 |
 | E4 | Importing `src.utils` creates folders and writes `config.ini`. Fixed in ticket #3 |
 | E5 | `EngineStartup.__init__` never returns, so it cannot be tested. The three modes repeat the listener code |
 | E6 | Unused: `text_splitter.py`, `_build_quest_from_db`, `NPC` model, `load_coords`, `save_coords`, `run_name_ocr`, `run_title_ocr`, `get_random_npcs`, `soundcard`, and the config keys in the inventory. Removed in ticket #3, except the package `soundcard` (ticket #15) |
