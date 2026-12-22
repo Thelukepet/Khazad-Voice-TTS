@@ -32,14 +32,18 @@ def save_file(path: Path, content: str | bytes) -> None:
         raise
 
 
-def _swap(temporary: str, path: Path) -> None:
+def _swap(source: str | Path, path: Path) -> None:
     """On Windows this fails while another program, such as a virus scanner, has the file open. So try for a second."""
     for _ in range(20):
         try:
-            return os.replace(temporary, path)
+            return os.replace(source, path)
         except PermissionError:
             time.sleep(0.05)
-    os.replace(temporary, path)
+    os.replace(source, path)
+
+
+def save_json(path: Path, content: dict) -> None:
+    save_file(path, json.dumps(content, indent=4))
 
 
 def read_text(path: Path) -> str:
@@ -70,5 +74,8 @@ def set_aside(path: Path, error: Exception) -> None:
     number = 1
     while (copy := path.with_name(f"{path.name}.broken-{number}")).exists():
         number += 1
-    path.rename(copy)
+    try:
+        _swap(path, copy)
+    except OSError:  # Another program has the file open. A copy also saves the content
+        save_file(copy, path.read_bytes())
     log.warning(f"{path.name} is broken and is not used. It is kept as {copy}. Reason: {error}")

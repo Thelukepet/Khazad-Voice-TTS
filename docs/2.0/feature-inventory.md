@@ -63,9 +63,9 @@ flags, and that dependency list are contracts, and new code must start with an o
 | ID | Feature | Protected |
 |---|---|---|
 | L1 | Guided Setup: test a retail screenshot, hear the voice, save volume and speed | no |
-| L2 | Configuration: volumes, speed, steps, chunk size, narrator voice, Tesseract path, detection threshold | no |
+| L2 | Configuration: volumes, speed, steps, chunk size, narrator voice, Tesseract path, detection threshold | saving only |
 | L3 | OmniVoice tester: library sample or upload, Whisper transcript, preview | no |
-| L4 | Save a custom voice (WAV, at most 20 s, transcript beside it) | no |
+| L4 | Save a custom voice (WAV, at most 20 s, transcript beside it) | yes |
 | L5 | Screenshot Tester for retail and Echoes | no |
 | L6 | Calibrate from a screenshot, retail and Echoes | yes |
 

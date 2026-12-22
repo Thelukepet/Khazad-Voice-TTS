@@ -2,7 +2,9 @@
 
 import os
 
+import numpy as np
 import pytest
+import soundfile as sf
 
 from khazad.screen.layout import load_user_config
 from khazad.settings.config import ConfigManager
@@ -53,6 +55,21 @@ def test_every_broken_file_gets_its_own_copy(tmp_path):
     assert names(tmp_path) == ["a.json.broken-1", "a.json.broken-2"]
 
 
+def test_a_broken_file_that_is_open_elsewhere_is_copied(tmp_path, monkeypatch):
+    path, real = tmp_path / "a.json", os.replace
+
+    def replace(source, target):
+        if source == path:
+            raise PermissionError
+        real(source, target)
+
+    monkeypatch.setattr(os, "replace", replace)
+    monkeypatch.setattr("time.sleep", lambda seconds: None)
+    path.write_text('{"one')
+    assert read_json(path) is None
+    assert (tmp_path / "a.json.broken-1").read_text() == '{"one'
+
+
 @pytest.mark.parametrize("broken", ["tts_speed = 0.9\n", "[A]\nx = 1\nx = 2\n", "[A]\nno value\n"])
 def test_broken_settings_are_kept_as_a_copy(user_folder, restart, caplog, broken):
     (user_folder / "config.ini").write_text(broken)
@@ -85,3 +102,18 @@ def test_a_broken_calibration_is_kept_and_the_default_is_used(user_folder, caplo
     assert load_user_config("retail")["offsets"]
     assert (user_folder / "layout_retail.json.broken-1").exists()
     assert "layout_retail.json.broken-1" in caplog.text
+
+
+def test_an_own_voice_is_saved_with_its_transcript(tmp_path, monkeypatch):
+    from khazad.lab import library
+
+    monkeypatch.setattr(library, "AUDIO_DIR", tmp_path / "voices")
+    sf.write(tmp_path / "mine.flac", np.zeros(22 * 8000), 8000)
+
+    assert library.save_voice(str(tmp_path / "mine.flac"), "elf_male", "My Elf", "Mae govannen") == (
+        "Saved to elf_male/my_elf"
+    )
+
+    assert sf.info(tmp_path / "voices" / "elf_male" / "my_elf.wav").duration == 20
+    assert names(tmp_path / "voices" / "elf_male") == ["my_elf.txt", "my_elf.wav"]
+    assert library.get_samples_for_category("elf_male") == ["my_elf.wav"]

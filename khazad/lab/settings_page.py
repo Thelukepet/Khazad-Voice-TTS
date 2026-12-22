@@ -66,12 +66,15 @@ _PLACES = {
 def save_settings(values: Settings) -> None:
     """Save these settings and leave the others alone. The names are those of :func:`get_current_settings`."""
     cfg = ConfigManager()
+    sections: Dict[str, Settings] = {}
     for name, value in values.items():
         if name == "tesseract":
-            cfg.tesseract_cmd = value
+            cfg.tesseract_cmd = value  # Also forgets the program that was found before
         else:
             section, key = _PLACES[name]
-            cfg.change(section, {key: value})
+            sections.setdefault(section, {})[key] = value
+    for section, changes in sections.items():
+        cfg.change(section, changes)
 
 
 def save_changes(values: Settings, shown: Settings) -> Tuple[str, Settings]:
@@ -87,7 +90,7 @@ def save_changes(values: Settings, shown: Settings) -> Tuple[str, Settings]:
     Returns
     -------
     tuple
-        The message for the user, and what the page shows from now on.
+        The message for the user, and what to compare with at the next save.
     """
     # An empty narrator means that no voice was picked
     changed = {
@@ -96,7 +99,23 @@ def save_changes(values: Settings, shown: Settings) -> Tuple[str, Settings]:
         if value != shown[name] and not (name == "narrator_voice_file" and not value)
     }
     save_settings(changed)
-    if not changed:
-        return "Nothing was changed on this page, so nothing was saved.", {**shown, **values}
-    names = ", ".join(f"{name.replace('_', ' ')} {value}" for name, value in changed.items())
-    return f"✅ Saved in {ConfigManager().config_path}: {names}", {**shown, **values}
+    saved = get_current_settings()
+    now_shown = {**shown, **values}
+    # Another page saved these, or the browser page was reloaded and shows the values from the start
+    outdated = {name: saved[name] for name in values if name not in changed and saved[name] != shown[name]}
+
+    lines = []
+    if changed:
+        lines.append(f"✅ Saved in {ConfigManager().config_path}: {_describe(changed)}.")
+    else:
+        lines.append("Nothing was changed on this page, so nothing was saved.")
+    if outdated:
+        lines.append(f"Saved earlier and not changed now: {_describe(outdated)}.")
+        if not changed:
+            lines.append("Save again to use the values on this page instead.")
+            now_shown.update(outdated)
+    return "\n\n".join(lines), now_shown
+
+
+def _describe(settings: Settings) -> str:
+    return ", ".join(f"{name.replace('_', ' ')} {value}" for name, value in settings.items())

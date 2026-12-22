@@ -160,16 +160,14 @@ class TestEnsurePlayerIdentity:
         cfg = ConfigManager()
         cfg.change("PlayerIdentity", {"character_name": "Luke"})
 
-        with patch("khazad.app.wizard.ConfigManager", return_value=cfg), patch(
+        with patch(
             "khazad.app.wizard._identity_choice"
         ) as ic:
             ensure_player_identity()
             ic.assert_not_called()
 
     def test_prompts_when_name_missing(self):
-        cfg = ConfigManager()
-
-        with patch("khazad.app.wizard.ConfigManager", return_value=cfg), patch(
+        with patch(
             "khazad.app.wizard._identity_choice"
         ) as ic:
             ensure_player_identity()

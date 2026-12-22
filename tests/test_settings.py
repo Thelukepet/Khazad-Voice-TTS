@@ -133,6 +133,18 @@ def test_a_value_can_be_changed_back(voice_lab):
     assert "nothing was saved" in guided(0.4, 1.1, shown)[0]
 
 
+def test_an_outdated_page_says_so_and_can_still_be_saved(voice_lab):
+    guided, _, shown = voice_lab
+    save_settings({"volume": 0.8})  # On another page, or before this page was reloaded
+
+    message, shown = guided(0.4, 1.1, shown)
+    assert "volume 0.8" in message
+    assert get_current_settings()["volume"] == 0.8
+
+    guided(0.4, 1.1, shown)
+    assert get_current_settings()["volume"] == 0.4
+
+
 def test_saving_does_not_pin_the_tesseract_that_was_found(voice_lab, user_folder):
     _, configuration, shown = voice_lab
     found = shown["configuration"]["tesseract"]

@@ -35,7 +35,6 @@ All functions write the files the engine loads directly
 further changes.
 """
 
-import json
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
@@ -45,7 +44,7 @@ from PIL import Image
 
 from khazad.reading.ocr import run_nameplate_ocr
 from khazad.screen.layout import default_offsets, get_layout_file
-from khazad.settings.files import save_file
+from khazad.settings.files import read_json, save_file, save_json
 from khazad.screen.matching import (
     match_template_in_roi,
     match_template_in_roi_multiscale,
@@ -241,7 +240,7 @@ def auto_calibrate_retail(img_bgr: np.ndarray) -> Tuple[bool, Dict[str, Any]]:
         "offsets": offsets,
     }
     layout_file = get_layout_file("retail")
-    save_file(layout_file, json.dumps(layout, indent=4))
+    save_json(layout_file, layout)
     files["layout"] = str(layout_file)
 
     return _report(
@@ -422,15 +421,11 @@ def auto_calibrate_echoes(img_bgr: np.ndarray) -> Tuple[bool, Dict[str, Any]]:
         # run_nameplate_ocr trims any slack itself.
         npc_box = [int(v) for v in plate["box"]]
         npc_box_source = "detected"
-    elif layout_file.exists():
-        try:
-            previous = json.loads(layout_file.read_text())
-            box = previous.get("npc_box")
-            if isinstance(box, list) and len(box) == 4 and box[2] > 0 and box[3] > 0:
-                npc_box = [int(v) for v in box]
-                npc_box_source = "previous"
-        except (json.JSONDecodeError, AttributeError):
-            pass
+    else:
+        box = (read_json(layout_file) or {}).get("npc_box")
+        if isinstance(box, list) and len(box) == 4 and box[2] > 0 and box[3] > 0:
+            npc_box = [int(v) for v in box]
+            npc_box_source = "previous"
     if npc_box is None:
         # No nameplate on the screenshot and no previous calibration:
         # record an explicitly unset box instead of guessing a
@@ -445,7 +440,7 @@ def auto_calibrate_echoes(img_bgr: np.ndarray) -> Tuple[bool, Dict[str, Any]]:
         "offsets": offsets,
         "npc_box": npc_box,
     }
-    save_file(layout_file, json.dumps(layout, indent=4))
+    save_json(layout_file, layout)
     files["layout"] = str(layout_file)
 
     if plate is not None:

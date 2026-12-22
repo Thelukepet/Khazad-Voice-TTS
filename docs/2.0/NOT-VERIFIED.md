@@ -57,7 +57,7 @@ On all 38 screenshots the old and the new code gave exactly the same result. The
 Checked here with the real 3.x code on Linux: voices from both engines, then an update to 2.0. Not checked:
 
 14. **Saving on Windows while another program has the file open.** A virus scanner or editor can hold a file for a moment.
-    The program then tries again for a second. Here that refusal was only imitated.
+    The program then tries again for a second. A broken file that is open elsewhere is copied instead of renamed. Here that refusal was only imitated.
     - Open `%USERPROFILE%\.khazad-voice-tts\config.ini` in Notepad and save something in Voice Lab.
     - Expected: `Saved in ...`, and the new value is in the file when you open it again.
 15. **Your own voice memory, in both engines.** Make a copy of `%USERPROFILE%\.khazad-voice-tts` first.

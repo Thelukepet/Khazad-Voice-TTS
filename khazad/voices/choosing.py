@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from khazad.settings.logs import setup_logger
-from khazad.voices.memory import load_npc_memory, save_npc_memory
+from khazad.voices.memory import load_voice_memory, save_voice_memory
 from khazad.voices.selection import VoiceSelection
 
 log = setup_logger("VOICES")
@@ -23,7 +23,7 @@ class VoiceChooser:
         self.tts = tts_backend
         self.mode = mode
         self.backend_id = getattr(tts_backend, "backend_id", "omnivoice")
-        self.memory = load_npc_memory(mode, self.backend_id)
+        self.memory = load_voice_memory(mode, self.backend_id)
         self._prune_stale_voices()
         log.info(f"Loaded memory for mode: {mode} | Backend: {self.backend_id}")
 
@@ -112,7 +112,7 @@ class VoiceChooser:
         )
 
     def _save(self) -> None:
-        save_npc_memory(self.memory, self.mode, self.backend_id)
+        save_voice_memory(self.memory, self.mode, self.backend_id)
 
     def _current_voice_id(self, entry: dict):
         """Resolve a memory entry's voice against the current library.
