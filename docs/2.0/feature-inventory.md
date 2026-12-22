@@ -108,6 +108,9 @@ flags, and that dependency list are contracts, and new code must start with an o
 
 ## 7. Tests to add before changing behaviour
 
+**Update, ticket #2:** done, except Voice Lab's pages. The rest of this document describes the baseline. The tests are
+explained in `tests/README.md`; line coverage went from 35% to 77%.
+
 No test covers: the argument parser and menu, `EngineStartup` (all three modes), the producer and player loop, Kokoro
 voice choice, the voice library loader, Voice Lab settings and voice saving, static calibration, `ConfigManager`
 persistence, and the installer's update step. `tests/test_manual_npc_tracking.py` tests a copy of the logic, not the

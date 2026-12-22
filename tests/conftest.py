@@ -1,105 +1,150 @@
 """
-Pytest configuration and shared fixtures.
+Shared fixtures, and the walls around the tests.
 
-This file provides common fixtures and configuration for all tests.
+The program keeps settings, calibration and voice memory in ``~/.khazad-voice-tts`` and opens that
+folder as soon as it is imported. So the home folder is replaced here, before any import of ``src``.
 """
 
-import pytest
-import tempfile
+import os
 import shutil
+import tempfile
 from pathlib import Path
 from unittest.mock import Mock
 
+import pytest
+
+REAL_HOME = Path.home()
+TEST_HOME = Path(tempfile.mkdtemp(prefix="khazad-tests-"))
+os.environ["HOME"] = os.environ["USERPROFILE"] = str(TEST_HOME)
+# Tesseract gets up to 50 times slower when its threads compete with other work on the machine
+os.environ.setdefault("OMP_THREAD_LIMIT", "1")
+# Sentence data that is already on this machine may be read, so it is not downloaded every run
+os.environ["NLTK_DATA"] = os.pathsep.join(
+    filter(None, [os.environ.get("NLTK_DATA"), str(REAL_HOME / "nltk_data")])
+)
+
+import nltk  # noqa: E402  Before any test replaces torch, which nltk loads when it is there
+
+from tests import driver  # noqa: E402
+
+driver.install_fake_input()
+
+
+def _real_user_files() -> dict:
+    """Size and time of every file in the real user folder, except the large downloaded models."""
+    folder = REAL_HOME / ".khazad-voice-tts"
+    return {
+        path: (path.stat().st_size, path.stat().st_mtime_ns)
+        for path in folder.rglob("*")
+        if path.is_file() and folder / "models" not in path.parents
+    }
+
+
+_files_before = _real_user_files()
+
+
+def pytest_sessionfinish(session):
+    changed = {p for p, _ in _files_before.items() ^ _real_user_files().items()}
+    if changed:
+        print(f"\nThe real user folder changed during the tests: {sorted(map(str, changed))}")
+        print("Either a test did this, or the program was running at the same time.")
+        session.exitstatus = pytest.ExitCode.TESTS_FAILED
+
+
+def pytest_unconfigure(config):
+    shutil.rmtree(TEST_HOME, ignore_errors=True)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _sentence_data(request):
+    """Have the NLTK sentence data ready, and keep the program from downloading it again."""
+    try:
+        nltk.data.find("tokenizers/punkt_tab")
+    except LookupError:
+        folder = str(request.config.cache.mkdir("nltk_data"))
+        nltk.data.path.append(folder)
+        nltk.download("punkt_tab", download_dir=folder, quiet=True)
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(nltk, "download", lambda *args, **kwargs: True)
+        yield
+
+
+@pytest.fixture(autouse=True)
+def user_folder():
+    """An empty user folder with default settings for every test."""
+    from src.config.ConfigManager import ConfigManager
+
+    folder = ConfigManager.USER_DATA_DIR
+    assert TEST_HOME in folder.parents, f"Tests would write in {folder}"
+    shutil.rmtree(folder, ignore_errors=True)
+    restart_settings()
+    return folder
+
+
+def restart_settings():
+    """Read the settings from disk again, as a new start of the program does."""
+    from src.config.ConfigManager import ConfigManager
+
+    settings = ConfigManager()
+    settings.__init__()
+    return settings
+
 
 @pytest.fixture
-def temp_data_dir():
-    """Create a temporary directory for testing data files."""
-    temp_dir = tempfile.mkdtemp()
-    yield Path(temp_dir)
-    shutil.rmtree(temp_dir)
+def restart():
+    return restart_settings
+
+
+@pytest.fixture(scope="session")
+def database():
+    """The shipped NPC and quest database. Loading it takes a second, so it is shared."""
+    from src.db_sqlite import NPCDatabaseSQLite
+
+    return NPCDatabaseSQLite()
 
 
 @pytest.fixture
-def mock_tts_backend():
-    """Create a mock TTS backend for testing."""
-    mock = Mock()
-    mock.backend_id = "kokoro"
-    mock.samplerate = 24000
-    mock.pick_voice.return_value = ("test_voice", "test_category")
-    mock.generate.return_value = bytearray([65] * 100)
-    return mock
+def app(monkeypatch, tmp_path, database):
+    """The program with a named character and an empty Script.log. Start it with ``app.start()``."""
+    script_log = tmp_path / "Script.log"
+    script_log.write_text("")
+    settings = restart_settings()
+    settings.config.set("PlayerIdentity", "character_name", "Luthred")
+    settings.config.set("DefaultRetailMode", "plugin_script_log_path", str(script_log))
+    running = driver.App(monkeypatch, database, script_log)
+    yield running
+    running.close()
 
 
 @pytest.fixture
-def mock_db():
-    """Create a mock database for testing."""
-    mock = Mock()
-    mock.lookup.side_effect = lambda name: (
-        ("Male", "Elf", "Thranduil") if name == "Thranduil"
-        else (None, None, name)
-    )
-    return mock
+def reader(monkeypatch):
+    """Reads given sentences aloud. Finding the window and OCR are skipped; ``app`` covers those."""
+    return Reader(monkeypatch)
 
 
-@pytest.fixture
-def sample_quest_text():
-    """Create sample QuestText for testing."""
-    from src.models import QuestText, QuestTextLine, TextSourceType
-    from datetime import datetime
-    
-    return QuestText(
-        timestamp=datetime.now(),
-        raw_ocr_text="Test quest text",
-        lines=[
-            QuestTextLine(text="Line 1", line_number=0, source=TextSourceType.OCR),
-            QuestTextLine(text="Line 2", line_number=1, source=TextSourceType.HYBRID, confidence=85.0),
-            QuestTextLine(text="Line 3", line_number=2, source=TextSourceType.OCR)
-        ],
-        npc_name="Thranduil",
-        quest_title="Test Quest",
-        source_label="Mixed"
-    )
+class Reader:
+    def __init__(self, monkeypatch):
+        self.monkeypatch = monkeypatch
+        self.clock = driver.Clock()
+        self.voice = driver.FakeVoice()
+        self.speaker = driver.FakeSpeaker(monkeypatch, self.voice)
+        self.engine = None
+        monkeypatch.setattr("src.engine.time", self.clock)
+        self.npcs = Mock()
+        self.npcs.lookup.side_effect = lambda name: (
+            ("Male", "Dwarf", name) if name == "Gimli" else (None, None, name)
+        )
 
+    def read(self, *sentences: str, npc: str = "Gimli", voice_mix: bool = False) -> None:
+        """Speak the sentences. Returns when the speech has ended."""
+        from src.engine import NarratorEngine
 
-@pytest.fixture
-def sample_voice_selection():
-    """Create sample VoiceSelection for testing."""
-    from src.models import VoiceSelection
-    
-    return VoiceSelection(
-        voice_id="en_us_elf_male",
-        category="elf_male",
-        npc_name="Thranduil",
-        race="Elf",
-        gender="Male",
-        is_default=False
-    )
-
-
-@pytest.fixture
-def sample_npc():
-    """Create sample NPC for testing."""
-    from src.models import NPC
-    from datetime import datetime
-    
-    return NPC(
-        name="Thranduil",
-        race="Elf",
-        gender="Male",
-        voice_id="en_us_elf_male",
-        voice_category="elf_male",
-        last_seen=datetime.now(),
-        matched_name="Thranduil"
-    )
-
-
-# Pytest configuration
-def pytest_configure(config):
-    """Configure pytest options."""
-    # Add custom markers
-    config.addinivalue_line(
-        "markers", "slow: marks tests as slow (deselect with '-m not slow')"
-    )
-    config.addinivalue_line(
-        "markers", "integration: marks tests as integration tests"
-    )
+        if self.engine is None:
+            self.engine = NarratorEngine(
+                self.npcs, self.voice, mode="retail", voice_mix=voice_mix
+            )
+        self.monkeypatch.setattr(
+            "src.engine.extract_quest_areas", lambda image: (None, "body")
+        )
+        self.monkeypatch.setattr("src.engine.run_ocr", lambda body: list(sentences))
+        self.engine.process_retail(None, None, npc)

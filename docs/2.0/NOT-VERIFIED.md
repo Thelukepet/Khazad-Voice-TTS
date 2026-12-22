@@ -17,3 +17,22 @@ to do and what you should see.
 4. **OmniVoice with `Race of Man`, `Men` and similar NPCs.** The code sends them to the narrator voice.
    - In GPU mode talk to such an NPC and read the `Cloning [...]` log line.
 5. **The v3.1.0 `.exe` and Windows Defender (issue #48).** The file was not downloaded or scanned.
+
+## Ticket #2: tests
+
+The tests replace the parts below, so they say nothing about them. Nothing in the program changed. These are checks of
+today's version that are worth doing once, to compare with later tickets.
+
+6. **Real mouse, keyboard, sound and voices.** Tests use stand-ins for all of them, also for Kokoro and OmniVoice.
+   - Start Echoes, middle click with a quest open, and press F12 while it speaks.
+   - Expected: it reads, and the sound stops at once. Within 2 seconds nothing new starts.
+7. **Drawing the box in static calibration.** Tests give the box directly.
+   - Run `Windows\calibrate_static.bat`, draw a box and press SPACE.
+   - Expected: full screen picture, then the question for a read key.
+8. **The start scripts and the installer window.** Tests run the update step on Linux with a small stand-in download.
+   - Start each `.bat` file in the `Windows` folder once. Expected: the mode or window in its name opens.
+   - Press Update in the installer on a copy of your install folder that has an own voice in `data\reference_audio`.
+   - Expected: the voice is still there. Calibration templates are gone (known fault D1).
+9. **The tests on Windows.** They ran on Linux only.
+   - Run `uv run --with pytest pytest` in the project folder.
+   - Expected: no failures. Tests that need Tesseract are skipped when it is not installed.
