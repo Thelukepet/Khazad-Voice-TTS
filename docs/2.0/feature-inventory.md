@@ -84,9 +84,12 @@ flags, and that dependency list are contracts, and new code must start with an o
 
 ### `config.ini` keys
 
+Since ticket #3 the keys in the last column are no longer written. They stay in the file of a user who has them. Static
+calibration still saves the chosen key in `quest_trigger_key`, for ticket #11.
+
 | Section | Keys in use | Written but read by nothing |
 |---|---|---|
-| Paths | `data_dir`, `ref_audio_dir`, `templates_dir`, `npc_data_path`, `quests_xml_path`, `quest_labels_xml_path` | `user_data_dir`, `screenshots_dir` |
+| Paths | `ref_audio_dir`, `templates_dir`, `npc_data_path`, `quests_xml_path`, `quest_labels_xml_path` | `data_dir` (since ticket #3), `user_data_dir`, `screenshots_dir` |
 | Detection | `base_resolution_x/y`, `template_threshold` | `static_template_threshold` |
 | TextBoxOffsets | | all five |
 | DefaultRetailMode | `plugin_script_log_path`, four `layout_*` offsets | |

@@ -19,19 +19,18 @@ def started(monkeypatch, restart):
 
     started = []
     monkeypatch.setattr(
-        main,
-        "EngineStartup",
+        "khazad.app.command_line.EngineStartup",
         lambda mode, device, voice_mix=False: started.append((mode, device, voice_mix)),
     )
     monkeypatch.setattr(
-        "src.calibrate_static.main", lambda: started.append("static calibration")
+        "khazad.screen.static_calibration.main", lambda: started.append("static calibration")
     )
-    monkeypatch.setattr("src.wizard.run_wizard", lambda: started.append("wizard"))
-    lab = types.ModuleType("src.voice_lab.ui")
+    monkeypatch.setattr("khazad.app.wizard.run_wizard", lambda: started.append("wizard"))
+    lab = types.ModuleType("khazad.lab.ui")
     lab.create_ui = lambda: types.SimpleNamespace(
         launch=lambda inbrowser: started.append(f"voice lab, browser={inbrowser}")
     )
-    monkeypatch.setitem(sys.modules, "src.voice_lab.ui", lab)
+    monkeypatch.setitem(sys.modules, "khazad.lab.ui", lab)
     return started
 
 
@@ -110,7 +109,7 @@ def test_the_first_start_with_a_mode_skips_the_wizard(started, monkeypatch, rest
     restart().config.remove_section("Wizard")
     # Name, race and class are asked when they are unknown. Enter skips them.
     asked = []
-    monkeypatch.setattr("src.wizard._identity_choice", lambda: asked.append("identity"))
+    monkeypatch.setattr("khazad.app.wizard._identity_choice", lambda: asked.append("identity"))
     run(monkeypatch, "--mode", "retail", "--device", "cpu")
     assert started == [("retail", "cpu", False)]
     assert asked == ["identity"]

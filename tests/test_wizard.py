@@ -1,12 +1,8 @@
 """Tests for the first-run wizard."""
 
-import io
 import sys
 import types
-from pathlib import Path
 from unittest.mock import MagicMock, patch
-
-import pytest
 
 # Stub heavy deps so imports work without torch installed
 if "torch" not in sys.modules:
@@ -15,8 +11,7 @@ if "torch" not in sys.modules:
     torch_stub.cuda.is_available = lambda: False
     sys.modules["torch"] = torch_stub
 
-from src.config.ConfigManager import ConfigManager  # noqa: E402
-from src.wizard import (  # noqa: E402
+from khazad.app.wizard import (  # noqa: E402
     _ask,
     _device_choice,
     _game_mode_choice,
@@ -46,19 +41,19 @@ class TestAskHelper:
 
 class TestDeviceChoice:
     def test_gpu_detected_defaults_gpu(self):
-        with patch("src.wizard._detect_gpu", return_value=True), patch(
+        with patch("khazad.app.wizard._detect_gpu", return_value=True), patch(
             "builtins.input", return_value=""
         ):
             assert _device_choice() == "gpu"
 
     def test_no_gpu_forces_cpu(self):
-        with patch("src.wizard._detect_gpu", return_value=False), patch(
+        with patch("khazad.app.wizard._detect_gpu", return_value=False), patch(
             "builtins.input", return_value=""
         ):
             assert _device_choice() == "cpu"
 
     def test_gpu_user_declines_cpu(self):
-        with patch("src.wizard._detect_gpu", return_value=True), patch(
+        with patch("khazad.app.wizard._detect_gpu", return_value=True), patch(
             "builtins.input", return_value="n"
         ):
             assert _device_choice() == "cpu"
@@ -77,40 +72,40 @@ class TestGameModeChoice:
 class TestWizardFlow:
     def test_maybe_run_wizard_first_run(self, tmp_path):
         """No stored game mode -> wizard launches."""
-        from src import wizard as wz
+        from khazad.app import wizard as wz
 
         cfg = MagicMock()
         cfg.config = MagicMock()
         cfg.config.get.return_value = None  # no stored mode
 
-        with patch("src.wizard.ConfigManager", return_value=cfg), patch(
-            "src.wizard.run_wizard"
+        with patch("khazad.app.wizard.ConfigManager", return_value=cfg), patch(
+            "khazad.app.wizard.run_wizard"
         ) as rw, patch("sys.argv", ["khazad"]):
             assert wz.maybe_run_wizard() is True
             rw.assert_called_once()
 
     def test_maybe_run_wizard_skips_when_configured(self):
         """Stored game mode and no --setup -> wizard skipped."""
-        from src import wizard as wz
+        from khazad.app import wizard as wz
 
         cfg = MagicMock()
         cfg.config = MagicMock()
         cfg.config.get.return_value = "retail"
 
-        with patch("src.wizard.ConfigManager", return_value=cfg), patch(
+        with patch("khazad.app.wizard.ConfigManager", return_value=cfg), patch(
             "sys.argv", ["khazad"]
         ):
             assert wz.maybe_run_wizard() is False
 
     def test_setup_flag_forces_wizard(self):
-        from src import wizard as wz
+        from khazad.app import wizard as wz
 
         cfg = MagicMock()
         cfg.config = MagicMock()
         cfg.config.get.return_value = "retail"
 
-        with patch("src.wizard.ConfigManager", return_value=cfg), patch(
-            "src.wizard.run_wizard"
+        with patch("khazad.app.wizard.ConfigManager", return_value=cfg), patch(
+            "khazad.app.wizard.run_wizard"
         ) as rw, patch("sys.argv", ["khazad", "--setup"]):
             assert wz.maybe_run_wizard() is True
             rw.assert_called_once()
@@ -137,7 +132,7 @@ class TestIdentityChoice:
         cfg = _FakeConfig(tmp_path / "config.ini")
         answers = iter(["Luke", "2", "3"])  # name, Elf, Hunter
 
-        with patch("src.wizard.ConfigManager", return_value=cfg), patch(
+        with patch("khazad.app.wizard.ConfigManager", return_value=cfg), patch(
             "builtins.input", side_effect=lambda _: next(answers)
         ):
             _identity_choice()
@@ -154,7 +149,7 @@ class TestIdentityChoice:
         cfg.config.set("PlayerIdentity", "character_race", "Elf")
         cfg.config.set("PlayerIdentity", "character_class", "Hunter")
 
-        with patch("src.wizard.ConfigManager", return_value=cfg), patch(
+        with patch("khazad.app.wizard.ConfigManager", return_value=cfg), patch(
             "builtins.input", side_effect=lambda _: ""
         ):
             _identity_choice()
@@ -167,7 +162,7 @@ class TestIdentityChoice:
         cfg = _FakeConfig(tmp_path / "config.ini")
         answers = iter(["", "Luke", "1", "1"])
 
-        with patch("src.wizard.ConfigManager", return_value=cfg), patch(
+        with patch("khazad.app.wizard.ConfigManager", return_value=cfg), patch(
             "builtins.input", side_effect=lambda _: next(answers)
         ):
             _identity_choice()
@@ -181,8 +176,8 @@ class TestEnsurePlayerIdentity:
         cfg.config.add_section("PlayerIdentity")
         cfg.config.set("PlayerIdentity", "character_name", "Luke")
 
-        with patch("src.wizard.ConfigManager", return_value=cfg), patch(
-            "src.wizard._identity_choice"
+        with patch("khazad.app.wizard.ConfigManager", return_value=cfg), patch(
+            "khazad.app.wizard._identity_choice"
         ) as ic:
             ensure_player_identity()
             ic.assert_not_called()
@@ -190,14 +185,14 @@ class TestEnsurePlayerIdentity:
     def test_prompts_when_name_missing(self, tmp_path):
         cfg = _FakeConfig(tmp_path / "config.ini")
 
-        with patch("src.wizard.ConfigManager", return_value=cfg), patch(
-            "src.wizard._identity_choice"
+        with patch("khazad.app.wizard.ConfigManager", return_value=cfg), patch(
+            "khazad.app.wizard._identity_choice"
         ) as ic:
             ensure_player_identity()
             ic.assert_called_once()
 
     def test_never_raises_on_config_error(self):
         with patch(
-            "src.wizard.ConfigManager", side_effect=RuntimeError("boom")
+            "khazad.app.wizard.ConfigManager", side_effect=RuntimeError("boom")
         ):
             ensure_player_identity()  # must not raise

@@ -1,4 +1,4 @@
-"""Tests for screenshot-based auto-calibration (src/auto_calibrate.py).
+"""Tests for screenshot-based auto-calibration (khazad/screen/calibration.py).
 
 The tests build a synthetic screenshot by pasting the shipped default
 templates onto a blank canvas in the geometry the engine expects (the
@@ -11,37 +11,28 @@ Heavy third-party deps are not required beyond cv2/numpy.
 """
 
 import json
-import sys
-import types
 from pathlib import Path
-from unittest.mock import MagicMock, patch
 
 import cv2
 import numpy as np
 import pytest
 
-from src import auto_calibrate
+from khazad.screen import calibration
+from khazad.settings.config import ConfigManager
 
 PROJECT_ROOT = Path(__file__).parent.parent
 TEMPLATES_DIR = PROJECT_ROOT / "templates"
 
 
 @pytest.fixture(autouse=True)
-def _clean_user_calibration(tmp_path, monkeypatch):
-    """Point the user data dir and templates dir at a temp dir so the
-    tests never touch or depend on a real user calibration. The config
-    mock honours fallback values like the real ConfigManager."""
-    monkeypatch.setattr(auto_calibrate, "TEMPLATES_DIR", tmp_path / "templates")
+def _own_templates_folder(tmp_path):
+    """Calibration writes next to the shipped templates, so give it a copy of that folder."""
     # Copy the shipped default templates in: auto-calibration reads its
     # bootstrap templates from TEMPLATES_DIR and writes user templates there.
     import shutil
 
     shutil.copytree(TEMPLATES_DIR, tmp_path / "templates")
-    cfg = MagicMock()
-    cfg.get_float.side_effect = lambda section, key, fallback=0.0: fallback
-    cfg.get_int.side_effect = lambda section, key, fallback=0: fallback
-    monkeypatch.setattr(auto_calibrate, "_cfg", cfg)
-    yield
+    ConfigManager().config.set("Paths", "templates_dir", str(tmp_path / "templates"))
 
 
 def _load_default(name: str) -> np.ndarray:
@@ -80,14 +71,14 @@ class TestAutoCalibrateRetail:
     """Retail auto-calibration on a synthetic screenshot."""
 
     def test_finds_all_anchors(self):
-        ok, report = auto_calibrate.auto_calibrate_retail(_make_retail_screenshot())
+        ok, report = calibration.auto_calibrate_retail(_make_retail_screenshot())
         assert ok, report["message"]
         assert set(report["anchors"]) == {"start", "end", "corner", "intersect", "icon"}
         for a in report["anchors"].values():
             assert a["score"] >= 0.7
 
     def test_writes_user_templates(self, tmp_path):
-        ok, report = auto_calibrate.auto_calibrate_retail(_make_retail_screenshot())
+        ok, report = calibration.auto_calibrate_retail(_make_retail_screenshot())
         assert ok
         for key in ("start", "end", "corner", "intersect", "icon"):
             path = Path(report["files"][key])
@@ -97,8 +88,8 @@ class TestAutoCalibrateRetail:
 
     def test_writes_layout_json(self, tmp_path, monkeypatch):
         layout_path = tmp_path / "layout_retail.json"
-        monkeypatch.setattr("src.auto_calibrate.get_layout_file", lambda mode: layout_path)
-        ok, report = auto_calibrate.auto_calibrate_retail(_make_retail_screenshot())
+        monkeypatch.setattr("khazad.screen.calibration.get_layout_file", lambda mode: layout_path)
+        ok, report = calibration.auto_calibrate_retail(_make_retail_screenshot())
         assert ok
         layout = json.loads(layout_path.read_text())
         assert layout["resolution"] == "2560x1440"
@@ -114,7 +105,7 @@ class TestAutoCalibrateRetail:
 
     def test_rejects_blank_screenshot(self):
         canvas = np.zeros((1440, 2560, 3), dtype=np.uint8)
-        ok, report = auto_calibrate.auto_calibrate_retail(canvas)
+        ok, report = calibration.auto_calibrate_retail(canvas)
         assert not ok
         assert "Could not find" in report["message"] or report["anchors"] is not None
 
@@ -122,7 +113,7 @@ class TestAutoCalibrateRetail:
         """A 1920x1080 screenshot must produce scaled-down offsets."""
         big = _make_retail_screenshot()
         small = cv2.resize(big, (1920, 1080), interpolation=cv2.INTER_AREA)
-        ok, report = auto_calibrate.auto_calibrate_retail(small)
+        ok, report = calibration.auto_calibrate_retail(small)
         assert ok, report["message"]
         # offsets scaled by 1920/2560 = 0.75
         assert report  # full report returned; scaling asserted via layout file
@@ -147,14 +138,14 @@ class TestAutoCalibrateEchoes:
         return canvas
 
     def test_finds_all_anchors(self):
-        ok, report = auto_calibrate.auto_calibrate_echoes(self._make_echoes_screenshot())
+        ok, report = calibration.auto_calibrate_echoes(self._make_echoes_screenshot())
         assert ok, report["message"]
         assert set(report["anchors"]) == {"left_plant", "right_plant", "tl_corner", "br_corner"}
 
     def test_writes_files_and_preserves_npc_box(self, tmp_path, monkeypatch):
         layout_path = tmp_path / "layout_echoes.json"
-        monkeypatch.setattr("src.auto_calibrate.get_layout_file", lambda mode: layout_path)
-        ok, report = auto_calibrate.auto_calibrate_echoes(self._make_echoes_screenshot())
+        monkeypatch.setattr("khazad.screen.calibration.get_layout_file", lambda mode: layout_path)
+        ok, report = calibration.auto_calibrate_echoes(self._make_echoes_screenshot())
         assert ok
         layout = json.loads(layout_path.read_text())
         assert layout["resolution"] == "2560x1440"
@@ -163,7 +154,7 @@ class TestAutoCalibrateEchoes:
         # second calibration: previous npc_box must survive
         layout["npc_box"] = [100, 200, 300, 40]
         layout_path.write_text(json.dumps(layout))
-        ok, report = auto_calibrate.auto_calibrate_echoes(self._make_echoes_screenshot())
+        ok, report = calibration.auto_calibrate_echoes(self._make_echoes_screenshot())
         assert ok
         layout2 = json.loads(layout_path.read_text())
         assert layout2["npc_box"] == [100, 200, 300, 40]
@@ -176,7 +167,7 @@ class TestAutoCalibrateEchoes:
         # br corner LEFT of tl corner
         _paste(canvas, tl, 1000, 800)
         _paste(canvas, br, 400, 300)
-        ok, report = auto_calibrate.auto_calibrate_echoes(canvas)
+        ok, report = calibration.auto_calibrate_echoes(canvas)
         assert not ok
 
     def _make_echoes_screenshot_with_plate(self):
@@ -204,9 +195,9 @@ class TestAutoCalibrateEchoes:
         """The black nameplate must be found and saved as the npc_box."""
         layout_path = tmp_path / "layout_echoes.json"
         monkeypatch.setattr(
-            "src.auto_calibrate.get_layout_file", lambda mode: layout_path
+            "khazad.screen.calibration.get_layout_file", lambda mode: layout_path
         )
-        ok, report = auto_calibrate.auto_calibrate_echoes(
+        ok, report = calibration.auto_calibrate_echoes(
             self._make_echoes_screenshot_with_plate()
         )
         assert ok, report["message"]
@@ -220,12 +211,12 @@ class TestAutoCalibrateEchoes:
         """Without a visible nameplate the previous npc_box survives."""
         layout_path = tmp_path / "layout_echoes.json"
         monkeypatch.setattr(
-            "src.auto_calibrate.get_layout_file", lambda mode: layout_path
+            "khazad.screen.calibration.get_layout_file", lambda mode: layout_path
         )
         layout_path.write_text(
             json.dumps({"npc_box": [10, 20, 200, 30], "offsets": {}})
         )
-        ok, report = auto_calibrate.auto_calibrate_echoes(
+        ok, report = calibration.auto_calibrate_echoes(
             self._make_echoes_screenshot()
         )
         assert ok
@@ -240,9 +231,9 @@ class TestAutoCalibrateEchoes:
         record an explicitly unset box, not a guessed default."""
         layout_path = tmp_path / "layout_echoes.json"
         monkeypatch.setattr(
-            "src.auto_calibrate.get_layout_file", lambda mode: layout_path
+            "khazad.screen.calibration.get_layout_file", lambda mode: layout_path
         )
-        ok, report = auto_calibrate.auto_calibrate_echoes(
+        ok, report = calibration.auto_calibrate_echoes(
             self._make_echoes_screenshot()
         )
         assert ok
@@ -253,12 +244,12 @@ class TestAutoCalibrateEchoes:
 
 class TestDispatch:
     def test_dispatch_retail(self):
-        ok, report = auto_calibrate.auto_calibrate(_make_retail_screenshot(), "retail")
+        ok, report = calibration.auto_calibrate(_make_retail_screenshot(), "retail")
         assert ok
 
     def test_dispatch_unknown_mode(self):
         canvas = np.zeros((100, 100, 3), dtype=np.uint8)
-        ok, report = auto_calibrate.auto_calibrate(canvas, "static")
+        ok, report = calibration.auto_calibrate(canvas, "static")
         assert not ok
         assert "not available" in report["message"]
 
@@ -268,12 +259,11 @@ class TestEngineRoundTrip:
     the written files (user templates preferred over defaults)."""
 
     def test_written_templates_load_as_user_templates(self, tmp_path, monkeypatch):
-        ok, report = auto_calibrate.auto_calibrate_retail(_make_retail_screenshot())
+        ok, report = calibration.auto_calibrate_retail(_make_retail_screenshot())
         assert ok
 
         templates_dir = Path(report["files"]["start"]).parent
-        monkeypatch.setattr("src.utils.TEMPLATES_DIR", templates_dir)
-        from src.utils import load_user_templates
+        from khazad.screen.templates import load_user_templates
 
         tmpls = load_user_templates("retail")
         assert tmpls is not None

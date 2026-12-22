@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from src import calibrate_static
+from khazad.screen import static_calibration
 
 
 @pytest.fixture
@@ -12,12 +12,12 @@ def calibrate(monkeypatch, user_folder, restart):
 
     def run(box, key=""):
         monkeypatch.setattr("PIL.ImageGrab.grab", lambda: np.zeros((90, 160, 3), np.uint8))
-        monkeypatch.setattr("src.calibrate_static.time.sleep", lambda seconds: None)
+        monkeypatch.setattr("khazad.screen.static_calibration.time.sleep", lambda seconds: None)
         for name in ("namedWindow", "setWindowProperty", "destroyWindow"):
             monkeypatch.setattr(f"cv2.{name}", lambda *args: None)
         monkeypatch.setattr("cv2.selectROI", lambda *args, **kwargs: box)
         monkeypatch.setattr("builtins.input", lambda prompt="": key)
-        calibrate_static.main()
+        static_calibration.main()
         return restart().config["TTSSettings"]
 
     return run

@@ -23,8 +23,8 @@ import cv2
 import numpy as np
 import pytest
 
-from src.calibrate_static import update_config
-from src.config.ConfigManager import ConfigManager
+from khazad.screen.static_calibration import update_config
+from khazad.settings.config import ConfigManager
 from tests.driver import (
     ECHOES_SHOTS,
     LHAN_GARAN,
@@ -45,8 +45,8 @@ from tests.driver import (
 @pytest.fixture
 def picture_reader(reader, database, monkeypatch):
     """Reads a screenshot aloud with the real recognition and database. Returns the spoken text."""
-    from src.engine import NarratorEngine
-    from src.utils import extract_echoes_areas
+    from khazad.app.narrator import NarratorEngine
+    from khazad.screen.echoes import extract_echoes_areas
 
     def read(picture, mode="retail"):
         image = cv2.imread(str(picture)) if isinstance(picture, Path) else picture
@@ -147,7 +147,7 @@ def test_colour_codes_are_not_spoken(picture_reader):
 @fault("B5", "OCR cleanup breaks good text")
 @pytest.mark.parametrize("text", ["'Tis a fine day.", "'let us go.'", "Bring me 1 piece of Ore."])
 def test_cleanup_keeps_good_text(text):
-    from src.ocr import clean_ocr_errors
+    from khazad.reading.cleanup import clean_ocr_errors
 
     assert clean_ocr_errors([text]) == [text]
 
@@ -176,13 +176,13 @@ def omnivoice(monkeypatch):
     )
     monkeypatch.setitem(sys.modules, "torch", torch)
     monkeypatch.setitem(sys.modules, "omnivoice", package)
-    monkeypatch.delitem(sys.modules, "src.tts.omnivoice", raising=False)
-    from src.tts import get_tts_backend
+    monkeypatch.delitem(sys.modules, "khazad.speech.omnivoice", raising=False)
+    from khazad.speech.engines import get_tts_backend
 
     engine = get_tts_backend("gpu")
     assert engine.backend_id == "omnivoice"
     yield engine
-    sys.modules.pop("src.tts.omnivoice", None)
+    sys.modules.pop("khazad.speech.omnivoice", None)
 
 
 @pytest.mark.parametrize(
@@ -278,7 +278,7 @@ def test_the_chosen_key_reads(app):
 @pytest.fixture
 def watched(tmp_path, monkeypatch):
     """A watched Script.log with three old names. ``names`` are the names the watcher reports."""
-    from src.utils import watch_npc_file
+    from khazad.triggers.script_log import watch_npc_file
 
     log = tmp_path / "Script.log"
     log.write_text("Bilbo\nBalin\nDwalin\n")
@@ -341,7 +341,7 @@ def test_retail_waits_for_a_slow_window(app, caplog):
 
 @fault("C9", "Echoes ignores the sensitivity setting")
 def test_echoes_uses_the_sensitivity_setting(monkeypatch, restart):
-    from src.utils import extract_echoes_areas
+    from khazad.screen.echoes import extract_echoes_areas
 
     FakeScreen(monkeypatch)
     image = cv2.imread(str(ECHOES_SHOTS / "lotroclient 2026-10-15 20-05-21.png"))
@@ -360,7 +360,7 @@ def test_a_moved_program_uses_its_new_folder(monkeypatch, tmp_path, restart):
 
 @fault("D4", "A crash while saving destroys the voice memory")
 def test_a_crash_while_saving_keeps_the_old_voices():
-    from src.utils import load_npc_memory, save_npc_memory
+    from khazad.voices.memory import load_npc_memory, save_npc_memory
 
     save_npc_memory({"gimli": {"voice_id": "dwarf_male|1"}}, "retail")
     with pytest.raises(TypeError):
@@ -370,7 +370,7 @@ def test_a_crash_while_saving_keeps_the_old_voices():
 
 @fault("D4", "A broken voice memory is silently treated as empty")
 def test_a_broken_voice_memory_is_kept_as_a_copy(user_folder):
-    from src.utils import load_npc_memory, save_npc_memory
+    from khazad.voices.memory import load_npc_memory, save_npc_memory
 
     broken = '{"gimli": {"voice_id": "dwarf_ma'
     (user_folder / "npc_memory_retail_omnivoice.json").write_text(broken)
@@ -380,8 +380,8 @@ def test_a_broken_voice_memory_is_kept_as_a_copy(user_folder):
 
 @fault("D6", "Guided Setup puts back the settings from when the page was opened")
 def test_guided_setup_keeps_changes_made_in_the_other_tab(restart):
-    from src.voice_lab.config_manager import get_current_settings, save_settings
-    from src.voice_lab.ui import create_ui
+    from khazad.lab.settings_page import get_current_settings, save_settings
+    from khazad.lab.ui import create_ui
 
     handlers = {f.fn.__name__: f.fn for f in create_ui().fns.values() if f.fn}
     save_settings(0.4, 0.9, 1.1, 32, 0.8, "auto", 1)

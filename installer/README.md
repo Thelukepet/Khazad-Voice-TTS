@@ -180,7 +180,7 @@ Check internet connection. The uv binary is downloaded from `github.com/astral-s
 Usually a network issue downloading from `download.pytorch.org`. Re-run the installer. If it persists, try a different CUDA version or CPU mode.
 
 ### "OmniVoice import failed" (GPU mode)
-OmniVoice is installed via `pip install omnivoice`. If the install fails, the user falls back to CPU mode automatically at runtime (handled in `src/tts/__init__.py`).
+OmniVoice is installed via `pip install omnivoice`. If the install fails, the user falls back to CPU mode automatically at runtime (handled in `khazad/speech/engines.py`).
 
 ### "Tesseract not found"
 Install Tesseract OCR from https://github.com/UB-Mannheim/tesseract/wiki and ensure it's at `C:\Program Files\Tesseract-OCR\tesseract.exe`.

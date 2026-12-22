@@ -4,7 +4,7 @@ import configparser
 
 import pytest
 
-from src.voice_lab.config_manager import get_current_settings, save_settings
+from khazad.lab.settings_page import get_current_settings, save_settings
 
 
 def on_disk(user_folder):
@@ -35,6 +35,36 @@ def test_an_older_file_keeps_its_values_and_gets_the_new_keys(user_folder, resta
     assert settings.get_float("TTSSettings", "tts_speed") == 0.9
     assert settings.get_float("TTSSettings", "default_volume") == 0.4
     assert on_disk(user_folder)["Mine"]["note"] == "keep"
+
+
+UNUSED = {
+    "Paths": ["data_dir", "user_data_dir", "screenshots_dir"],
+    "Detection": ["static_template_threshold"],
+    "TextBoxOffsets": ["corner_offset_x", "corner_offset_y", "padding_icon_y", "padding_intersect_x", "min_box_dim"],
+    "TTSSettings": ["quest_trigger_mode", "quest_trigger_key"],
+}
+
+
+def test_settings_that_nothing_reads_are_not_written(user_folder):
+    saved = on_disk(user_folder)
+    assert not saved.has_section("TextBoxOffsets")
+    for section, keys in UNUSED.items():
+        for key in keys:
+            assert not saved.has_option(section, key)
+
+
+def test_unused_settings_in_an_older_file_are_left_alone(user_folder, restart):
+    old = configparser.ConfigParser()
+    old.read_dict({section: {key: "7" for key in keys} for section, keys in UNUSED.items()})
+    with open(user_folder / "config.ini", "w") as f:
+        old.write(f)
+
+    restart()
+
+    saved = on_disk(user_folder)
+    for section, keys in UNUSED.items():
+        for key in keys:
+            assert saved[section][key] == "7"
 
 
 def test_voice_lab_settings_survive_a_restart(restart):

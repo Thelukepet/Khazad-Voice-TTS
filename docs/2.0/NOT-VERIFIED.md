@@ -36,3 +36,18 @@ today's version that are worth doing once, to compare with later tickets.
 9. **The tests on Windows.** They ran on Linux only.
    - Run `uv run --with pytest pytest` in the project folder.
    - Expected: no failures. Tests that need Tesseract are skipped when it is not installed.
+
+## Ticket #3: folders
+
+On all 38 screenshots the old and the new code gave exactly the same result. These parts could not be compared here:
+
+10. **The start scripts on Windows.** They were not changed, and still start `main.py`.
+    - Start each `.bat` file in the `Windows` folder once. Expected: the mode or window in its name opens.
+11. **OmniVoice on your graphics card.** Its voice choice moved to `khazad/voices/cloned_voices.py`. The model was replaced
+    by a stand-in here.
+    - Start Retail with engine 2 and click an NPC. Expected: `Cloning [...]` in the log, and the same voice as before.
+12. **Update from 3.x with the released installer.** Tested with a small stand-in download.
+    - Press Update on a copy of your install folder. Expected: a new folder `khazad`. The old folder `src` stays and is no
+      longer used. You can delete it.
+13. **Drawing the box on Linux.** `Linux/calibrate_static.sh` could not start at all before, because it ran a file inside
+    `src` directly. It now uses `main.py --calibrate static`, like Windows. Here it ran up to the screenshot.

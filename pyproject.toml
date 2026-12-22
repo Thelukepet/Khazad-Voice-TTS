@@ -80,7 +80,7 @@ test = [
 ]
 
 [project.scripts]
-khazad = "main:main"
+khazad = "khazad.app.command_line:main"
 
 # ---------------------------------------------------------------------------
 # Setuptools – tells the build backend where packages live.
@@ -88,7 +88,7 @@ khazad = "main:main"
 # automatic discovery to keep things simple.
 # ---------------------------------------------------------------------------
 [tool.setuptools.packages.find]
-include = ["src*"]
+include = ["khazad*"]
 
 # Non-Python data folders that must be included in the install.
 [tool.setuptools.package-data]

@@ -68,12 +68,12 @@ Line numbers are for `f7072a5`. Since ticket #2 most faults have a test that fai
 
 | ID | Problem |
 |---|---|
-| E1 | `src/utils.py` (1,166 lines) holds nine subjects: screen, templates, logging, paths, voice memory, layouts, log watcher, both extractors, capture |
+| E1 | `src/utils.py` (1,166 lines) holds nine subjects: screen, templates, logging, paths, voice memory, layouts, log watcher, both extractors, capture. Fixed in ticket #3 |
 | E2 | `installer/setup.py` (1,707 lines) mixes windows and install steps, so no step can be tested |
 | E3 | The path from screenshot to text exists four times: retail and Echoes in `engine.py`, `voice_lab/screenshot_tester.py`, `eval/run_eval.py`. They already differ: the tester passes the first title reading, the engine the best one |
-| E4 | Importing `src.utils` creates folders and writes `config.ini` |
+| E4 | Importing `src.utils` creates folders and writes `config.ini`. Fixed in ticket #3 |
 | E5 | `EngineStartup.__init__` never returns, so it cannot be tested. The three modes repeat the listener code |
-| E6 | Unused: `text_splitter.py`, `_build_quest_from_db`, `NPC` model, `load_coords`, `save_coords`, `run_name_ocr`, `run_title_ocr`, `get_random_npcs`, `soundcard`, and the config keys in the inventory |
+| E6 | Unused: `text_splitter.py`, `_build_quest_from_db`, `NPC` model, `load_coords`, `save_coords`, `run_name_ocr`, `run_title_ocr`, `get_random_npcs`, `soundcard`, and the config keys in the inventory. Removed in ticket #3, except the package `soundcard` (ticket #15) |
 | E7 | `templates/` is in `.gitignore` although its files are tracked, so a new template is silently left out |
 | E8 | Four near-identical launchers per platform; the Linux desktop files point to a missing `installer/logo.ico` |
 | E9 | The installer contains a private LAN address and Gitea token code (no token value) |

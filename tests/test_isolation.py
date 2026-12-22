@@ -11,16 +11,16 @@ from tests.driver import PROJECT_ROOT
 
 
 def test_every_user_path_is_in_the_test_home():
-    from src import calibrate_static, utils
-    from src.config.ConfigManager import ConfigManager
+    from khazad.screen.layout import get_layout_file
+    from khazad.settings.config import ConfigManager
+    from khazad.voices.memory import get_memory_file_path
 
     paths = [
         ConfigManager.USER_DATA_DIR,
         ConfigManager().config_path,
-        utils.LAYOUT_RETAIL,
-        utils.LAYOUT_ECHOES,
-        utils.get_memory_file_path("retail", "omnivoice"),
-        calibrate_static.DATA_DIR,
+        get_layout_file("retail"),
+        get_layout_file("echoes"),
+        get_memory_file_path("retail", "omnivoice"),
     ]
 
     for path in paths:
@@ -29,7 +29,7 @@ def test_every_user_path_is_in_the_test_home():
 
 
 def test_a_program_started_by_a_test_uses_the_test_home():
-    code = "from src.config.ConfigManager import ConfigManager as C; print(C.USER_DATA_DIR)"
+    code = "from khazad.settings.config import ConfigManager as C; print(C.USER_DATA_DIR)"
 
     result = subprocess.run(
         [sys.executable, "-c", code], cwd=PROJECT_ROOT, capture_output=True, text=True

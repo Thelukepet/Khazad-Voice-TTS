@@ -1,56 +1,13 @@
 """
-Tests for the models module (dataclasses).
+Tests for the quest text and voice selection (dataclasses).
 
-Tests NPC, QuestText, QuestTextLine, VoiceSelection, and TextSourceType.
+Tests QuestText, QuestTextLine, VoiceSelection, and TextSourceType.
 """
 
 from datetime import datetime
 
-import pytest
-
-from src.models import NPC, QuestText, QuestTextLine, TextSourceType, VoiceSelection
-
-
-class TestNPC:
-    """Tests for NPC dataclass."""
-
-    def test_npc_creation(self):
-        """Test creating an NPC with all attributes."""
-        npc = NPC(
-            name="Thranduil",
-            race="Elf",
-            gender="Male",
-            voice_id="en_us_elf_male",
-            voice_category="elf_male",
-            last_seen=datetime.now(),
-            matched_name="Thranduil",
-        )
-
-        assert npc.name == "Thranduil"
-        assert npc.race == "Elf"
-        assert npc.gender == "Male"
-        assert npc.voice_id == "en_us_elf_male"
-        assert npc.voice_category == "elf_male"
-        assert npc.is_unknown() is False
-        assert npc.has_voice() is True
-
-    def test_npc_unknown(self):
-        """Test NPC with unknown race/gender defaults to narrator."""
-        npc = NPC(name="UnknownNPC")
-
-        assert npc.race is None
-        assert npc.gender is None
-        assert npc.is_unknown() is True
-        assert npc.has_voice() is False
-
-    def test_npc_repr(self):
-        """Test NPC string representation."""
-        npc = NPC(name="Test", race="Man", gender="Male", voice_id="test_voice")
-        repr_str = repr(npc)
-
-        assert "Test" in repr_str
-        assert "Man" in repr_str
-        assert "Male" in repr_str
+from khazad.reading.quest_text import QuestText, QuestTextLine, TextSourceType
+from khazad.voices.selection import VoiceSelection
 
 
 class TestQuestTextLine:

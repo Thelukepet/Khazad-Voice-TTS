@@ -223,8 +223,8 @@ class FakeScreen:
         if isinstance(picture, Path):
             picture = cv2.imread(str(picture))
         self.image = Image.fromarray(cv2.cvtColor(picture, cv2.COLOR_BGR2RGB))
-        self.monkeypatch.setattr("src.utils._cached_resolution", self.image.size)
-        self.monkeypatch.setattr("src.utils._cached_scale_factor", None)
+        self.monkeypatch.setattr("khazad.screen.resolution._cached_resolution", self.image.size)
+        self.monkeypatch.setattr("khazad.screen.resolution._cached_scale_factor", None)
 
     def show_later(self, picture, after_grabs: int) -> None:
         self._later = (after_grabs, picture)
@@ -246,7 +246,7 @@ class App:
     """The running narrator, started through ``main.py`` as a launcher script does."""
 
     def __init__(self, monkeypatch, database, script_log: Path):
-        from src.utils import watch_npc_file
+        from khazad.triggers.script_log import watch_npc_file
 
         self.monkeypatch = monkeypatch
         self.voice = FakeVoice()
@@ -266,17 +266,17 @@ class App:
             lambda args: None if args.exc_type is SystemExit else report(args),
         )
 
-        monkeypatch.setattr("src.engine_startup.time", self.clock)
-        monkeypatch.setattr("src.engine.time", self.clock)
-        monkeypatch.setattr("src.utils.time", self.clock)
-        monkeypatch.setattr("src.engine_startup.NPCDatabaseSQLite", lambda: database)
+        monkeypatch.setattr("khazad.app.modes.time", self.clock)
+        monkeypatch.setattr("khazad.speech.speaker.time", self.clock)
+        monkeypatch.setattr("khazad.triggers.script_log.time", self.clock)
+        monkeypatch.setattr("khazad.app.modes.NPCDatabaseSQLite", lambda: database)
         monkeypatch.setattr(
-            "src.engine_startup.get_tts_backend", lambda device_choice: self.voice
+            "khazad.app.modes.get_tts_backend", lambda device_choice: self.voice
         )
         # The name of an NPC clicked before the watcher is ready would be missed
         self.watching = threading.Event()
         monkeypatch.setattr(
-            "src.engine_startup.watch_npc_file",
+            "khazad.app.modes.watch_npc_file",
             functools.partial(watch_npc_file, ready_event=self.watching),
         )
 

@@ -7,8 +7,8 @@ import numpy as np
 import pytest
 import soundfile as sf
 
-from src.tts import get_tts_backend
-from src.tts.voice_library import load_voice_library
+from khazad.speech.engines import get_tts_backend
+from khazad.voices.library import load_voice_library
 from tests.driver import PROJECT_ROOT
 
 
@@ -30,11 +30,11 @@ def kokoro(monkeypatch):
             ]
 
     monkeypatch.setitem(sys.modules, "kokoro", types.SimpleNamespace(KPipeline=KPipeline))
-    monkeypatch.delitem(sys.modules, "src.tts.kokoro", raising=False)
+    monkeypatch.delitem(sys.modules, "khazad.speech.kokoro", raising=False)
     engine = get_tts_backend("cpu")
     engine.said = said
     yield engine
-    sys.modules.pop("src.tts.kokoro", None)
+    sys.modules.pop("khazad.speech.kokoro", None)
 
 
 class TestKokoro:
@@ -74,7 +74,7 @@ class TestKokoro:
 def test_kokoro_takes_over_when_the_gpu_engine_fails(kokoro, monkeypatch):
     # None makes "from omnivoice import OmniVoice" fail, as on a PC without it
     monkeypatch.setitem(sys.modules, "omnivoice", None)
-    monkeypatch.delitem(sys.modules, "src.tts.omnivoice", raising=False)
+    monkeypatch.delitem(sys.modules, "khazad.speech.omnivoice", raising=False)
     assert get_tts_backend("gpu").backend_id == "kokoro"
 
 
@@ -127,7 +127,7 @@ class TestLibrary:
 class TestSaveVoice:
     @pytest.fixture
     def library(self, monkeypatch, tmp_path):
-        from src.voice_lab import library
+        from khazad.lab import library
 
         monkeypatch.setattr(library, "AUDIO_DIR", tmp_path / "voices")
         monkeypatch.setattr(library, "VOICE_LIBRARY", {})

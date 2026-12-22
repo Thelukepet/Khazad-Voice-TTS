@@ -47,8 +47,8 @@ def load_screenshot(path: Path):
 
 def run_retail(db, img_np, save_crops, debug_dir, stem):
     """Mirror the retail pipeline: extract -> title OCR -> body OCR -> match."""
-    from src.ocr import run_ocr, run_title_ocr_candidates
-    from src.utils import extract_quest_areas
+    from khazad.reading.ocr import run_ocr, run_title_ocr_candidates
+    from khazad.screen.retail import extract_quest_areas
 
     title_pil, body_pil = extract_quest_areas(img_np)
     if title_pil is None and body_pil is None:
@@ -72,10 +72,8 @@ def run_retail(db, img_np, save_crops, debug_dir, stem):
 
 def run_echoes(db, img_np, save_crops, debug_dir, stem):
     """Mirror the echoes pipeline: title bar + body text + name box."""
-    import pytesseract
-
-    from src.ocr import preprocess_title_image, run_nameplate_ocr, run_ocr
-    from src.utils import extract_echoes_areas
+    from khazad.reading.ocr import run_first_title_ocr, run_nameplate_ocr, run_ocr
+    from khazad.screen.echoes import extract_echoes_areas
 
     quest_pil, name_pil, title_pil = extract_echoes_areas(img_np)
     if quest_pil is None:
@@ -92,24 +90,8 @@ def run_echoes(db, img_np, save_crops, debug_dir, stem):
     npc = run_nameplate_ocr(name_pil) if name_pil is not None else ""
 
     # Quest title: read the title bar between the plants; fall back to
-    # the first line of the body image (as in engine.py).
-    title = ""
-    for title_src in (title_pil, quest_pil):
-        if title_src is None:
-            continue
-        try:
-            thresh = preprocess_title_image(title_src)
-            title = (
-                pytesseract.pytesseract.image_to_string(
-                    thresh, config="--psm 7"
-                )
-                .strip()
-                .replace("\n", " ")
-            )
-        except Exception:
-            title = ""
-        if title:
-            break
+    # the first line of the body image (as in narrator.py).
+    title = run_first_title_ocr([title_pil, quest_pil])
     return {"status": "OK", "title_ocr": title, "body_ocr": body, "npc_ocr": npc}
 
 
@@ -200,13 +182,12 @@ def main():
         debug_dir.mkdir(exist_ok=True)
 
     # Keep the report readable: the pipeline loggers are chatty at DEBUG
-    import logging
+    from khazad.settings.logs import set_log_level
 
-    for name in ("UTILS", "OCR", "src.db_sqlite", "ENGINE"):
-        logging.getLogger(name).setLevel(logging.WARNING)
+    set_log_level("WARNING")
 
     # Database: loaded once, reused for every screenshot
-    from src.db_sqlite import NPCDatabaseSQLite
+    from khazad.quests.database import NPCDatabaseSQLite
 
     db = NPCDatabaseSQLite(db_path=args.db_path) if args.db_path else NPCDatabaseSQLite()
 

@@ -8,12 +8,11 @@ token_set_ratio into the score.
 
 import sys
 import types
-from pathlib import Path
 
 import pytest
 
 # Stub heavy optional deps before import - but never shadow the real
-# package when it is installed, otherwise later imports of src.db_sqlite
+# package when it is installed, otherwise later imports of khazad.quests.database
 # would receive the empty stub and fail.
 try:
     import rapidfuzz  # noqa: F401
@@ -33,19 +32,12 @@ class _StubDB:
 
 
 def _run_lookup_patch(db, name):
-    """Import the real lookup() implementation from db_sqlite."""
+    """Import the real lookup() implementation from the database module."""
     # Import the module with heavy parts stubbed
     import importlib
 
-    src_path = Path(__file__).resolve().parents[1] / "src" / "db_sqlite.py"
-    code = compile(src_path.read_text(encoding="utf-8"), str(src_path), "exec")
-
-    from rapidfuzz import fuzz, process  # real rapidfuzz in test env
-
-    ns = {}
-    # execute only the needed helpers by exec'ing module then using its class
     try:
-        module = importlib.import_module("src.db_sqlite")
+        module = importlib.import_module("khazad.quests.database")
     except Exception:
         pytest.skip("full import needs project deps")
 

@@ -1,17 +1,21 @@
 """
-Tests for the engine module.
+Tests for the narrator, voice choice and quote marking.
 
 Tests NarratorEngine core functionality including voice resolution,
 streaming, and quest processing.
 """
 
 from datetime import datetime
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import patch
 
-import pytest
-
-from src.engine import NarratorEngine
-from src.models import QuestText, QuestTextLine, TextSourceType, VoiceSelection
+from khazad.app.narrator import NarratorEngine
+from khazad.reading.quest_text import (
+    QuestText,
+    QuestTextLine,
+    TextSourceType,
+    tag_quoted_lines,
+)
+from khazad.voices.selection import VoiceSelection
 
 
 class MockTTS:
@@ -49,9 +53,6 @@ class MockDB:
     def match_quest_text(self, ocr_title, ocr_body):
         return None
 
-    def get_quest_text(self, ocr_title, npc_name=None):
-        return None
-
 
 class TestNarratorEngine:
     """Tests for NarratorEngine class."""
@@ -65,29 +66,29 @@ class TestNarratorEngine:
     def test_engine_initialization(self):
         """Test engine initializes correctly."""
         assert self.engine.db is not None
-        assert self.engine.tts is not None
-        assert self.engine.mode == "retail"
-        assert self.engine.backend_id == "kokoro"
-        assert self.engine.memory is not None
-        assert self.engine.audio_queue is not None
-        assert self.engine.stop_event is not None
+        assert self.engine.speaker.tts is not None
+        assert self.engine.voices.mode == "retail"
+        assert self.engine.voices.backend_id == "kokoro"
+        assert self.engine.voices.memory is not None
+        assert self.engine.speaker.audio_queue is not None
+        assert self.engine.speaker.stop_event is not None
 
     def test_stop_method(self):
         """Test stop method clears queue and stops playback."""
         # Add something to the queue
-        self.engine.audio_queue.put(("test", b"audio", 24000))
+        self.engine.speaker.audio_queue.put(("test", b"audio", 24000))
 
         self.engine.stop()
 
         # Check stop event is set
-        assert self.engine.stop_event.is_set()
+        assert self.engine.speaker.stop_event.is_set()
 
         # Check queue is cleared
-        assert self.engine.audio_queue.qsize() == 0
+        assert self.engine.speaker.audio_queue.qsize() == 0
 
     def test_resolve_voice_known_npc(self):
         """Test voice resolution for known NPC."""
-        selection = self.engine._resolve_voice("Thranduil")
+        selection = self.engine.voices.choose("Thranduil")
 
         assert isinstance(selection, VoiceSelection)
         assert selection.npc_name == "Thranduil"
@@ -97,7 +98,7 @@ class TestNarratorEngine:
 
     def test_resolve_voice_unknown_npc(self):
         """Test voice resolution for unknown NPC defaults to narrator."""
-        selection = self.engine._resolve_voice("Unknown")
+        selection = self.engine.voices.choose("Unknown")
 
         assert isinstance(selection, VoiceSelection)
         assert selection.race == "Narrator"
@@ -107,13 +108,13 @@ class TestNarratorEngine:
     def test_resolve_voice_caching(self):
         """Test that voice selection is cached in memory."""
         # First lookup
-        selection1 = self.engine._resolve_voice("Thranduil")
+        selection1 = self.engine.voices.choose("Thranduil")
 
         # Second lookup should use cache
-        selection2 = self.engine._resolve_voice("Thranduil")
+        selection2 = self.engine.voices.choose("Thranduil")
 
         assert selection1.voice_id == selection2.voice_id
-        assert "thranduil" in self.engine.memory
+        assert "thranduil" in self.engine.voices.memory
 
     def test_build_quest_text(self):
         """Test QuestText model is built correctly."""
@@ -154,8 +155,8 @@ class TestNarratorEngine:
         assert quest_text.lines[0].source == TextSourceType.OFFLINE_DB
         assert quest_text.lines[0].confidence == 99.8
 
-    @patch("src.engine.stop_audio")
-    @patch("src.engine.play_audio")
+    @patch("khazad.speech.speaker.stop_audio")
+    @patch("khazad.speech.speaker.play_audio")
     def test_start_streaming_basic(self, mock_play, mock_stop):
         """Test streaming with basic QuestText and VoiceSelection."""
         quest_text = QuestText(
@@ -249,51 +250,6 @@ class TestEngineIntegration:
         assert quest.lines[1].source == TextSourceType.OFFLINE_DB
         assert quest.lines[2].source == TextSourceType.OCR
 
-    def test_build_quest_from_db(self):
-        """Test building QuestText from offline DB segments."""
-        db_segments = [
-            {
-                "text": "A short description of the quest.",
-                "npc_name": None,
-                "text_type": "description",
-                "is_dialogue": False,
-            },
-            {
-                "text": "'Please help me, Traveler!'",
-                "npc_name": "Carlo Blagrove",
-                "text_type": "bestower",
-                "is_dialogue": True,
-            },
-            {
-                "text": "Go to the Great Smials and find the recipe.",
-                "npc_name": None,
-                "text_type": "objective",
-                "is_dialogue": False,
-            },
-        ]
-
-        engine = NarratorEngine(MockDB(), MockTTS(), mode="echoes")
-        quest_text = engine._build_quest_from_db(
-            db_segments, npc_name="Carlo Blagrove", quest_title="The Bird and Baby"
-        )
-
-        assert quest_text.source_label == "OfflineDB"
-        assert quest_text.npc_name == "Carlo Blagrove"
-        assert quest_text.quest_title == "The Bird and Baby"
-        assert len(quest_text.lines) == 3
-
-        # Description line — not quoted
-        assert quest_text.lines[0].source == TextSourceType.OFFLINE_DB
-        assert quest_text.lines[0].is_quoted is False
-
-        # Bestower line — quoted (dialogue)
-        assert quest_text.lines[1].is_quoted is True
-
-        # Objective line — not quoted (narration)
-        assert quest_text.lines[2].is_quoted is False
-
-        assert "description" in quest_text.get_full_text()
-
     def test_tag_quoted_lines_detects_leading_quotes(self):
         """Test that OCR lines starting with a single quote are tagged as dialogue."""
         quest_text = QuestText(
@@ -319,7 +275,7 @@ class TestEngineIntegration:
             ],
         )
 
-        NarratorEngine._tag_quoted_lines(quest_text)
+        tag_quoted_lines(quest_text)
 
         assert quest_text.lines[0].is_quoted is True
         assert quest_text.lines[1].is_quoted is False
@@ -364,7 +320,7 @@ class TestEngineIntegration:
             ],
         )
 
-        NarratorEngine._tag_quoted_lines(quest_text)
+        tag_quoted_lines(quest_text)
 
         # Narration lines
         assert quest_text.lines[0].is_quoted is False
