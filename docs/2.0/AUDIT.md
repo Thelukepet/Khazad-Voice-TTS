@@ -19,6 +19,7 @@ Line numbers are for `f7072a5`.
 | A6 | OmniVoice turns errors into empty audio, and the engine skips it silently and counts it as played (`omnivoice.py:192`, `engine.py:627`) | Ran for the engine, read for OmniVoice | #47 |
 | A7 | `Windows/configure.bat` calls bare `pip`, which `uv` environments lack. Its `&` in `title` runs `LAB` as a command. Its FFmpeg "y" answer never works, because `!install_choice!` needs delayed expansion | Read | #42 |
 | A8 | If the screen grab fails in Echoes, two values are returned where three are expected, and the program stops (`utils.py:1155`) | Ran for the return value | |
+| A9 | Reading stops when the NLTK sentence data is missing. The app downloads `punkt`, but NLTK needs `punkt_tab`. Only the installers fetch that one | Ran, in an empty home folder | |
 
 ## B. Wrong or missing speech
 
@@ -73,6 +74,7 @@ Line numbers are for `f7072a5`.
 | E7 | `templates/` is in `.gitignore` although its files are tracked, so a new template is silently left out |
 | E8 | Four near-identical launchers per platform; the Linux desktop files point to a missing `installer/logo.ico` |
 | E9 | The installer contains a private LAN address and Gitea token code (no token value) |
+| E10 | The zip that installers download contains 237 MB of test screenshots |
 
 ## Earlier review: what changed after checking
 

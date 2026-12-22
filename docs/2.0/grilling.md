@@ -1,0 +1,205 @@
+# Grilling: which improvements, and how
+
+Every design question for 2.0, with the answer and the reason. Claude asked and answered them, because Luke asked for
+unattended work. IDs such as B1 refer to [AUDIT.md](AUDIT.md).
+Answers that only Luke can give are in [decisions-for-luke.md](decisions-for-luke.md).
+
+## Facts measured for this session
+
+| Question | Result |
+|---|---|
+| Can the template scale be found by trying sizes? | Yes. 16 scales on 8 retail screenshots in 5 shapes: right scale in 39 of 40, including 8 of 8 ultrawide and 8 of 8 unscaled 4K (both made by padding). The miss was a shrunk 1080p image |
+| What does a full search cost? | 1.2 s at 1080p, 3.6 s at 1440p, 8 s at 4K, with three searches running at once |
+| Which match score separates right from wrong? | Retail: right 93 to 100, wrong at most 43 (24 screenshots). Echoes: right 69, 89 and 94, wrong at most 52 (14 screenshots) |
+| Do duplicate titles have clearly different texts? | Mostly. 571 titles hold 5,831 different texts; 120 of those occur with more than one NPC |
+| Can the newest torch work with Kokoro? | Yes. Version 2.16 lacks `torch.jit.script`. With a one-line stand-in, Kokoro made speech here on the CPU |
+| Which torch exists per graphics choice? | CUDA 12.1 stops at 2.5.1, 12.8 at 2.11.0. 12.6 and CPU both have 2.12.0, the version in `uv.lock` |
+| Can the app read without the NLTK download? | No, it stops. It downloads `punkt` but needs `punkt_tab` (new: A9) |
+| How big is the download? | Screenshots for testing are 237 MB of what every installer downloads (new: E10) |
+
+## Round 1: the frame
+
+**Q1. Rewrite, or improve step by step?**
+Step by step. Recognition already works well in retail (24 of 24 titles). A rewrite would risk that, and nobody here can
+test in the live game.
+
+**Q2. Must 2.0 install on top of 3.x?**
+Yes. Installer 3.x downloads GitHub `main` when a user presses Update. So `main.py`, its flags, the launcher names and
+the dependency list in `pyproject.toml` stay valid.
+
+**Q3. Can an old installer give users a good 2.0?**
+Mostly. It copies every top-level folder except `data`, `venv` and `_uv`, and never deletes folders that are gone from
+the new version. New shipped files therefore go in a new folder, and the user's old `data/` and `templates/` stay on
+disk to be read once. It always installs the newest torch, so the code must also cope with that.
+
+**Q4. Drop any feature?**
+No. Everything in the inventory stays. Only code and settings that nothing reads are removed.
+
+**Q5. Keep Voice Lab in Gradio?**
+Yes. It works and users know it.
+
+## Round 2: structure
+
+**Q6. Which folder layout?**
+One Python package named `khazad` instead of `src`, split by step of the flow:
+
+| Folder | Holds |
+|---|---|
+| `khazad/app` | command line, menu, wizard, starting a mode, self check |
+| `khazad/triggers` | `Script.log` watcher, keys and mouse |
+| `khazad/screen` | screenshot, finding the window, calibration |
+| `khazad/reading` | OCR, text cleanup, the one reader |
+| `khazad/quests` | quest and NPC database |
+| `khazad/voices` | choosing and remembering voices, voice library |
+| `khazad/speech` | Kokoro, OmniVoice, queue and playback |
+| `khazad/lab` | Voice Lab |
+| `khazad/settings` | settings, user folder, migration |
+| `khazad/assets` | shipped templates, voices and database |
+
+`main.py` stays in the root as a few lines. Reason: the name of a folder tells you which step it is, and the built wheel
+becomes complete.
+
+**Q7. Move `src` in one go or keep both for a while?**
+One go. It is about 7,000 lines with no outside importers, and tests cover the move.
+
+**Q8. One path from screenshot to text?**
+Yes. One `Reader` takes an image and gives back a `Reading`: title, text, NPC, source, score and crops. The narrator,
+Voice Lab and the evaluation script all use it. This is also the main place to test.
+
+**Q9. Where do user files live?**
+All in `~/.khazad-voice-tts/`: calibration templates, custom voices and an own `npc_manual.csv`, next to the settings
+already there. Shipped files are read only.
+
+**Q10. How are existing users moved?**
+Once, at the first start, by copying. Nothing is deleted.
+- `user_*.png` and `echoes_*.png` from the old `templates/`.
+- Voices in the old `data/reference_audio` that were never shipped. A list of all file names ever shipped comes from git.
+- Lines in the old `npc_manual.csv` that differ from the shipped file.
+- Paths in `config.ini` that point to a default place are dropped. Paths a user chose are kept.
+
+**Q11. What about the test screenshots?**
+They stay in the repo, because they are the only real test inputs. `.gitattributes` keeps them out of the zip that
+installers download. The unused notebook and `happy_flow.py` go; git keeps them.
+
+## Round 3: recognition
+
+**Q12. How is the window found on any screen?**
+Use the size of the screenshot itself, not the reported screen size. That also removes the possible Windows scaling
+fault. Try the last scale that worked, then the scale from the width, then 1.0. Only if those fail, search all scales
+once per trigger. Remember the result per screen size.
+
+**Q13. Do calibrated templates still win?**
+Yes. They are the user's own choice. The search is used when they do not match.
+
+**Q14. What if many quests share a title?**
+Compare the text with every quest of that title and take the best. If two are equal, prefer the one with the NPC the
+player clicked.
+
+**Q15. When is database text trusted?**
+Retail from 60%, Echoes from 85%. Retail has a wide gap between 43 and 93, so 60 loses nothing. Echoes has its own
+wording: a passage at 69% is the right one but reads differently from the screen. There the OCR text is spoken.
+
+**Q16. Echoes junk such as `1h ia,`?**
+Remove a short run of junk before the first quote mark, and objective text after the last one. Only for Echoes, checked
+against all 14 screenshots.
+
+**Q17. "Ore" or "Orc"?**
+In the database "Orc" appears in 2,093 texts and "Ore" in 10. Keep the correction, except next to mining words such as
+"piece of". The fixes for `'T`, `'l` and `1` apply only where the result is a word.
+
+**Q18. Choices such as `${PLAYER:lady[f]|fellow}`?**
+Add an optional gender to the character settings. When empty, use the form without a mark, as the game text does.
+
+**Q19. What if NLTK data is missing?**
+Fetch the right file. If that fails, split sentences with a simple rule and keep reading.
+
+## Round 4: triggers and keys
+
+**Q20. Keys (wish #46)?**
+Three settings: read key, stop key (F12), and automatic reading on or off. Defaults equal today's behaviour. In retail
+the read key starts empty, so nobody's middle click changes meaning.
+
+**Q21. What happens to a trigger key chosen in static calibration?**
+It starts working, because the user chose it.
+
+**Q22. Does `--mode` decide the detection?**
+Yes, always. Calibrating static mode no longer changes retail.
+
+**Q23. Quest window opens late (C8)?**
+Look for 10 seconds instead of 3, and stop when a newer NPC is clicked. Follow-up quests in the same window use the read
+key. Reading those automatically could speak at the wrong moment, and that cannot be tested here.
+
+**Q24. Triggers that arrive during speech?**
+Keep only the newest. Speech is not interrupted, as today.
+
+**Q25. Chat and repeats in `Script.log` (C7)?**
+The plugin writes only when there is a target, and marks its lines. The app accepts old unmarked lines until it sees a
+marked one. An installed older plugin is updated at start; only our own two files are touched.
+
+**Q26. The watcher?**
+Check 5 times per second, and start again from the top when the file gets shorter.
+
+## Round 5: voices and speech
+
+**Q27. NPCs with the narrator voice on GPU (B7)?**
+One table maps every race name to a voice group, shared by both engines. `Men`, `Race of Man`, `Rohirrim` and
+`Beorning` become man, `Zhélruka` dwarf, and so on. Animals and spirits keep the narrator. Spelling faults in gender are
+mapped too.
+
+**Q28. And NPCs already remembered as narrator?**
+They get a new voice once, if the table now knows their race. All other remembered voices stay.
+
+**Q29. Unknown NPCs?**
+Speak with the narrator voice, but do not store that. A later database fix then works.
+
+**Q30. Kokoro voices in the OmniVoice file (B8)?**
+Move them to the Kokoro file at the first start. Voices that were overwritten cannot be restored.
+
+**Q31. What if making speech fails?**
+Skip that sentence, show a clear message, and go on. Three failures in a row stop the reading. The program never waits
+forever and never closes without a message.
+
+**Q32. How is torch 2.16 handled?**
+Add the stand-in for `torch.jit.script` only when it is missing. New installers use fixed versions, so they do not need it.
+
+## Round 6: install
+
+**Q33. Which versions?**
+The direct packages get exact versions in `pyproject.toml`, including the spaCy language model as a download link. The
+3.x installer reads that list too. New installers also use a list of all indirect packages, exported from `uv.lock`.
+
+**Q34. Which torch per graphics choice?**
+2.5.1 for CUDA 12.1, 2.12.0 for 12.6, 2.11.0 for 12.8, 2.12.0 for CPU. The first and third are what users get today.
+
+**Q35. Three installers or one?**
+One list of install steps in Python, used by the `.exe`, `install.bat` and `install.sh`. They only differ in how they
+ask questions. Each step says whether it failed, and required steps stop the install.
+
+**Q36. How do we know an install works?**
+`main.py --check` tests Tesseract, the database, templates and packages, and makes one spoken sentence. Installers run
+it at the end and only then say "complete". Users can paste its output in an issue.
+
+**Q37. Defender (#48)?**
+Check downloads against a known checksum where the source publishes one, and publish a checksum with the release.
+Signing is Luke's decision.
+
+## Round 7: safety and order
+
+**Q38. How are user files written?**
+To a temporary file first, then swapped. A broken file is kept as a copy with a warning, not treated as empty.
+
+**Q39. How is this tested without a game?**
+Tests drive the app from a trigger to a fake speaker, with real screenshots and a fake voice. They run in a temporary
+home folder, so a developer's own settings stay untouched.
+
+**Q40. In which order?**
+Tests first, then the move, then safe files, then recognition, triggers, voices and speech, then install, then cleanup.
+Each ticket leaves a working app.
+
+**Q41. Version number, licence, signing, git history?**
+For Luke. Until then nothing changes there.
+
+## Frontier
+
+Empty. Not included on purpose: AppImage (#30), lower voices for Kokoro (#45, voices have no pitch setting), automatic
+follow-up quests (Q23), and replacing Tesseract or the voice engines.
