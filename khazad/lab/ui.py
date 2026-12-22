@@ -47,6 +47,10 @@ def create_ui() -> gr.Blocks:
     with gr.Blocks(
         title="Khazad Configuration", theme=gr.themes.Soft(primary_hue="orange")
     ) as demo:
+        # What the sliders show in this browser window. A page saves only what the user changed, because
+        # another page may have saved a shared setting since. Do not refresh the sliders from here instead:
+        # with Gradio 6.14 the browser then freezes when another tab is opened.
+        shown = gr.State({"guided": defaults, "configuration": defaults})
         gr.Markdown("# ⚒️ Khazad Voice: Configuration Suite")
 
         tabs = gr.Tabs()
@@ -140,25 +144,20 @@ def create_ui() -> gr.Blocks:
                     except Exception as e:
                         return (f"*Preview failed: {e}*", None)
 
-                def gs_save(vol, speed):
-                    msg, _, _ = cfg.save_settings(
-                        vol,
-                        defaults.get("omnivoice_volume", 0.4),
-                        speed,
-                        defaults.get("steps", 16),
-                        defaults.get("threshold", 0.5),
-                        defaults.get("tesseract", ""),
-                        defaults.get("chunk_size", 2),
+                def gs_save(vol, speed, shown):
+                    msg, shown["guided"] = cfg.save_changes(
+                        {"volume": vol, "speed": speed}, shown["guided"]
                     )
                     return (
                         msg
-                        + "\n\nSettings saved. To start using the TTS, "
+                        + "\n\nTo start using the TTS, "
                         "run `start_lotro.bat` (retail) or `start_eoa.bat` "
                         "(Echoes of Angmar) from the Windows folder - or use "
                         "the desktop shortcuts. **Close this Voice Lab "
                         "(terminal and browser tab) first** - while it is "
                         "open, two TTS models would load and the narrator "
-                        "falls back to CPU."
+                        "falls back to CPU.",
+                        shown,
                     )
 
                 gs_test_btn.click(
@@ -173,8 +172,8 @@ def create_ui() -> gr.Blocks:
                 )
                 gs_save_btn.click(
                     gs_save,
-                    inputs=[gs_vol, gs_speed],
-                    outputs=[gs_save_status],
+                    inputs=[gs_vol, gs_speed, shown],
+                    outputs=[gs_save_status, shown],
                 )
 
             # ==================================
@@ -200,7 +199,7 @@ def create_ui() -> gr.Blocks:
                         )
 
                         # Kokoro-Specific Speed Slider (Using the shared TTS_SPEED config variable)
-                        # Note: Both engines currently share 'TTS_SPEED' in khazad_config.ini.
+                        # Note: Both engines currently share 'TTS_SPEED' in config.ini.
                         # If you want them truly separate, we'd need a 'KOKORO_SPEED' config variable.
                         # For now, we assume this slider controls the global speed.
                         speed_slider_conf = gr.Slider(
@@ -223,7 +222,7 @@ def create_ui() -> gr.Blocks:
                             label="OmniVoice Volume",
                         )
 
-                        # Both engines currently share 'TTS_SPEED' in khazad_config.ini.
+                        # Both engines currently share 'TTS_SPEED' in config.ini.
                         # The slider in the CPU panel controls the shared speed.
 
                         gr.Markdown(
@@ -407,17 +406,19 @@ def create_ui() -> gr.Blocks:
                 # --- EVENTS & LOGIC ---
 
                 # 1. Save Configuration
-                def save_wrapper(vol, omnivoice_vol, spd, stp, tess, chk_idx, thresh, narrator_file):
-                    real_chunk = 2 if chk_idx == 0 else 1
-                    msg, new_speed, new_steps = cfg.save_settings(
-                        vol, omnivoice_vol, spd, stp, thresh, tess, real_chunk,
-                        narrator_voice_file=(narrator_file or "").strip(),
-                    )
-                    return (
-                        msg + "\n\n🚀 Configuration Saved! Switch tabs to test.",
-                        new_speed,
-                        new_steps,
-                    )
+                def save_wrapper(vol, omnivoice_vol, spd, stp, tess, chk_idx, thresh, narrator_file, shown):
+                    values = {
+                        "volume": vol,
+                        "omnivoice_volume": omnivoice_vol,
+                        "speed": spd,
+                        "steps": stp,
+                        "tesseract": tess,
+                        "chunk_size": 2 if chk_idx == 0 else 1,
+                        "threshold": thresh,
+                        "narrator_voice_file": (narrator_file or "").strip(),
+                    }
+                    msg, shown["configuration"] = cfg.save_changes(values, shown["configuration"])
+                    return msg + "\n\n🚀 Switch tabs to test.", spd, stp, shown
 
                 save_btn.click(
                     save_wrapper,
@@ -430,8 +431,9 @@ def create_ui() -> gr.Blocks:
                         chunk_radio,
                         thresh_slider,
                         narrator_dropdown,
+                        shown,
                     ],
-                    outputs=[save_output, lab_speed, lab_steps],
+                    outputs=[save_output, lab_speed, lab_steps, shown],
                 )
 
                 # 2. UI Toggles

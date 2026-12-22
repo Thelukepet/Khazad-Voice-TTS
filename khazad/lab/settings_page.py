@@ -7,7 +7,10 @@ from typing import Dict, Tuple, Union
 from khazad.settings.config import ConfigManager
 
 
-def get_current_settings() -> Dict[str, Union[float, int, str]]:
+Settings = Dict[str, Union[float, int, str]]
+
+
+def get_current_settings() -> Settings:
     """
     Reads current settings from ConfigManager (INI).
 
@@ -48,66 +51,52 @@ def get_current_settings() -> Dict[str, Union[float, int, str]]:
     return settings
 
 
-def save_settings(
-    vol: float,
-    omnivoice_vol: float,
-    speed: float,
-    steps: int,
-    thresh: float,
-    tesseract: str,
-    chunk_size: int,
-    narrator_voice_file: str = "",
-) -> Tuple[str, float, int]:
-    """
-    Writes new settings to ConfigManager (INI).
+# Where each setting is in config.ini
+_PLACES = {
+    "volume": ("TTSSettings", "default_volume"),
+    "omnivoice_volume": ("TTSSettings", "omnivoice_volume"),
+    "speed": ("TTSSettings", "tts_speed"),
+    "steps": ("TTSSettings", "tts_wave_steps"),
+    "chunk_size": ("TTSSettings", "omnivoice_chunk_size"),
+    "narrator_voice_file": ("TTSSettings", "narrator_voice_file"),
+    "threshold": ("Detection", "template_threshold"),
+}
+
+
+def save_settings(values: Settings) -> None:
+    """Save these settings and leave the others alone. The names are those of :func:`get_current_settings`."""
+    cfg = ConfigManager()
+    for name, value in values.items():
+        if name == "tesseract":
+            cfg.tesseract_cmd = value
+        else:
+            section, key = _PLACES[name]
+            cfg.change(section, {key: value})
+
+
+def save_changes(values: Settings, shown: Settings) -> Tuple[str, Settings]:
+    """Save what the user changed on a page of Voice Lab.
 
     Parameters
     ----------
-    vol : float
-        The master volume for CPU (Kokoro) TTS.
-    omnivoice_vol : float
-        The volume for GPU (OmniVoice).
-    speed : float
-        The TTS speaking speed multiplier.
-    steps : int
-        Number of diffusion steps for OmniVoice (Quality vs Speed).
-    thresh : float
-        The template matching confidence threshold for visual detection.
-    tesseract : str
-        The absolute path to the tesseract.exe binary.
-    chunk_size : int
-        Number of sentences to batch before streaming audio (1 or 2).
+    values : dict
+        What the page shows now.
+    shown : dict
+        What it showed when it was opened or last saved.
 
     Returns
     -------
     tuple
-        A tuple containing:
-        - log_msg (str): A summary log of what was updated.
-        - speed (float): The speed value (returned for UI updates).
-        - steps (int): The steps value (returned for UI updates).
+        The message for the user, and what the page shows from now on.
     """
-    log_msgs = []
-
-    cfg = ConfigManager()
-
-    # Update all settings via ConfigManager
-    cfg.config.set("TTSSettings", "default_volume", str(vol))
-    cfg.config.set("TTSSettings", "omnivoice_volume", str(omnivoice_vol))
-    cfg.config.set("TTSSettings", "tts_speed", str(speed))
-    cfg.config.set("TTSSettings", "tts_wave_steps", str(steps))
-    cfg.config.set("TTSSettings", "omnivoice_chunk_size", str(chunk_size))
-    cfg.config.set("Detection", "template_threshold", str(thresh))
-    if narrator_voice_file:
-        cfg.config.set("TTSSettings", "narrator_voice_file", narrator_voice_file)
-
-    # Update tesseract via the property (also saves the file)
-    cfg.tesseract_cmd = tesseract
-
-    # Save config to disk
-    with open(cfg.config_path, "w") as configfile:
-        cfg.config.write(configfile)
-
-    log_msgs.append("✅ Config updated (khazad_config.ini).")
-    log_msgs.append(f"✅ Chunk Size set to {chunk_size}.")
-
-    return "\n".join(log_msgs), speed, steps
+    # An empty narrator means that no voice was picked
+    changed = {
+        name: value
+        for name, value in values.items()
+        if value != shown[name] and not (name == "narrator_voice_file" and not value)
+    }
+    save_settings(changed)
+    if not changed:
+        return "Nothing was changed on this page, so nothing was saved.", {**shown, **values}
+    names = ", ".join(f"{name.replace('_', ' ')} {value}" for name, value in changed.items())
+    return f"✅ Saved in {ConfigManager().config_path}: {names}", {**shown, **values}

@@ -1,6 +1,7 @@
 """The voices on the voice pages of Voice Lab: listing, trimming and saving."""
 
 # > Standard Library
+import io
 import os
 import tempfile
 from pathlib import Path
@@ -10,6 +11,7 @@ from typing import Dict, List, Optional, Tuple
 import soundfile as sf
 
 # > Local Dependencies
+from khazad.settings.files import save_file
 from khazad.voices.library import load_voice_library
 
 # --- CONFIGURATION ---
@@ -173,7 +175,6 @@ def save_voice(
     target_dir = AUDIO_DIR / folder_name
 
     try:
-        os.makedirs(target_dir, exist_ok=True)
         target_wav = target_dir / f"{clean_name}.wav"
 
         # 1. Load Audio
@@ -185,13 +186,13 @@ def save_voice(
             data = data[:max_samples]
 
         # 3. Write as WAV (Safe format conversion)
-        sf.write(target_wav, data, sr)
+        wav = io.BytesIO()
+        sf.write(wav, data, sr, format="WAV")
+        save_file(target_wav, wav.getvalue())
 
         # 4. Save Sidecar Transcript
         if transcript:
-            txt_path = target_dir / f"{clean_name}.txt"
-            with open(txt_path, "w", encoding="utf-8") as f:
-                f.write(transcript)
+            save_file(target_dir / f"{clean_name}.txt", transcript)
 
         refresh_library()
         return f"Saved to {folder_name}/{clean_name}"

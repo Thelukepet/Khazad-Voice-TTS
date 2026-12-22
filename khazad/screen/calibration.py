@@ -45,6 +45,7 @@ from PIL import Image
 
 from khazad.reading.ocr import run_nameplate_ocr
 from khazad.screen.layout import default_offsets, get_layout_file
+from khazad.settings.files import save_file
 from khazad.screen.matching import (
     match_template_in_roi,
     match_template_in_roi_multiscale,
@@ -67,8 +68,7 @@ def _save_template(img_bgr: np.ndarray, x: int, y: int, w: int, h: int, path: Pa
     w, h = min(w, iw - x), min(h, ih - y)
     crop = img_bgr[y : y + h, x : x + w]
     gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    cv2.imwrite(str(path), gray)
+    save_file(path, cv2.imencode(".png", gray)[1].tobytes())
 
 
 def _report(
@@ -241,8 +241,7 @@ def auto_calibrate_retail(img_bgr: np.ndarray) -> Tuple[bool, Dict[str, Any]]:
         "offsets": offsets,
     }
     layout_file = get_layout_file("retail")
-    layout_file.parent.mkdir(parents=True, exist_ok=True)
-    layout_file.write_text(json.dumps(layout, indent=4))
+    save_file(layout_file, json.dumps(layout, indent=4))
     files["layout"] = str(layout_file)
 
     return _report(
@@ -446,8 +445,7 @@ def auto_calibrate_echoes(img_bgr: np.ndarray) -> Tuple[bool, Dict[str, Any]]:
         "offsets": offsets,
         "npc_box": npc_box,
     }
-    layout_file.parent.mkdir(parents=True, exist_ok=True)
-    layout_file.write_text(json.dumps(layout, indent=4))
+    save_file(layout_file, json.dumps(layout, indent=4))
     files["layout"] = str(layout_file)
 
     if plate is not None:

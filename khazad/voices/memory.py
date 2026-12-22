@@ -1,109 +1,70 @@
-"""Voice memory: the files that remember which voice each NPC has."""
+"""Voice memory: the files that remember which voice each NPC has. One per game mode and voice engine."""
 
 import json
 from pathlib import Path
 from typing import Dict
 
 from khazad.settings.config import ConfigManager
+from khazad.settings.files import read_json, save_file
 from khazad.settings.logs import setup_logger
 
 log = setup_logger("VOICES")
 
 
 def get_memory_file_path(mode: str, backend: str) -> Path:
-    """
-    Constructs the path for the NPC memory file based on mode and backend.
-    This ensures Kokoro (CPU) and OmniVoice (GPU) maintain separate voice databases.
-
-    Parameters
-    ----------
-    mode : str
-        Game mode ('retail' or 'echoes').
-    backend : str
-        TTS backend ('omnivoice' or 'kokoro').
-
-    Returns
-    -------
-    Path
-        The full path to the json file.
-    """
+    """The file for a game mode (such as ``retail``) and a voice engine (``omnivoice`` or ``kokoro``)."""
     return ConfigManager.USER_DATA_DIR / f"npc_memory_{mode.lower()}_{backend.lower()}.json"
 
 
-def _migrate_legacy_memory_files():
-    """One-time migration: rename *_lux.json memory files to *_omnivoice.json.
-
-    The project renamed the GPU backend from "Lux" to "OmniVoice". This ensures
-    existing users keep their NPC voice associations after upgrading.
-    """
-    for mode in ("retail", "echoes"):
-        legacy = ConfigManager.USER_DATA_DIR / f"npc_memory_{mode}_lux.json"
-        target = ConfigManager.USER_DATA_DIR / f"npc_memory_{mode}_omnivoice.json"
-        if legacy.exists() and not target.exists():
-            try:
-                legacy.rename(target)
-                log.info(f"Migrated memory file: {legacy.name} → {target.name}")
-            except OSError as exc:
-                log.warning(f"Could not migrate {legacy.name}: {exc}")
+def load_npc_memory(mode: str, backend: str) -> Dict:
+    """The remembered voices, by NPC name in lowercase. Files of older versions are brought up to date first."""
+    _take_over_old_file(mode)
+    _move_kokoro_voices(mode)
+    memory = read_json(get_memory_file_path(mode, backend)) or {}
+    # Older versions remembered unknown NPCs as narrator, so they never got a voice of their own
+    return {key: entry for key, entry in memory.items() if entry.get("race") != "Narrator"}
 
 
-def load_npc_memory(mode: str, backend: str = "omnivoice") -> Dict:
-    """
-    Loads the database of previously seen NPCs for the specific engine backend.
-
-    Parameters
-    ----------
-    mode : str
-        Game mode ('retail' or 'echoes').
-    backend : str
-        TTS backend name ('omnivoice' or 'kokoro').
-
-    Returns
-    -------
-    dict
-        Memory database.
-    """
-    # One-time migration: rename *_lux.json → *_omnivoice.json for existing users
-    _migrate_legacy_memory_files()
-
-    memory_file = get_memory_file_path(mode, backend)
-
-    # Fallback to legacy file if new backend-specific file doesn't exist yet
-    # This prevents data loss for existing users updating to the new version.
-    if not memory_file.exists() and backend == "omnivoice":
-        legacy_path = ConfigManager.USER_DATA_DIR / f"npc_memory_{mode.lower().strip()}.json"
-        if legacy_path.exists():
-            log.info(f"Migrating legacy memory file to {memory_file}")
-            try:
-                with open(legacy_path, "r") as f:
-                    data = json.load(f)
-                save_npc_memory(data, mode, backend)
-                return data
-            except json.JSONDecodeError:
-                pass
-
-    if memory_file.exists():
-        try:
-            with open(memory_file, "r") as f:
-                return json.load(f)
-        except json.JSONDecodeError:
-            return {}
-    return {}
+def save_npc_memory(memory: Dict, mode: str, backend: str) -> None:
+    """Save the remembered voices. When the disk refuses, the reading goes on and the user is told."""
+    text = json.dumps(memory, indent=4)
+    path = get_memory_file_path(mode, backend)
+    try:
+        save_file(path, text)
+    except OSError as error:
+        log.warning(f"The voices could not be saved in {path}: {error}")
 
 
-def save_npc_memory(memory: Dict, mode: str, backend: str = "omnivoice"):
-    """
-    Saves the NPC memory database to disk, specific to the backend.
+def _take_over_old_file(mode: str) -> None:
+    """Copy the file from before the engines had their own, or from when OmniVoice was called Lux."""
+    target = get_memory_file_path(mode, "omnivoice")
+    if target.exists():
+        return
+    for old in (get_memory_file_path(mode, "lux"), target.with_name(f"npc_memory_{mode.lower()}.json")):
+        memory = read_json(old)
+        if memory is not None:
+            log.info(f"Taking over the voices from {old.name}")
+            save_npc_memory(memory, mode, "omnivoice")
+            return
 
-    Parameters
-    ----------
-    memory : Dict
-        Data to save (dict of {npc_key: NPC dict}).
-    mode : str
-        Game mode.
-    backend : str
-        TTS backend ('omnivoice' or 'kokoro').
-    """
-    memory_file = get_memory_file_path(mode, backend)
-    with open(memory_file, "w") as f:
-        json.dump(memory, f, indent=4)
+
+def _move_kokoro_voices(mode: str) -> None:
+    """Versions before 2.0 saved Kokoro voices in the OmniVoice file. Move them to the Kokoro file."""
+    mixed = read_json(get_memory_file_path(mode, "omnivoice")) or {}
+    # OmniVoice IDs look like "elf_male|1". "default" is its voice when there are no recordings
+    moving = {
+        key: entry
+        for key, entry in mixed.items()
+        if "|" not in entry.get("voice_id", "|") and entry["voice_id"] != "default"
+    }
+    if not moving:
+        return
+    kokoro = read_json(get_memory_file_path(mode, "kokoro")) or {}
+    staying = {key: entry for key, entry in mixed.items() if key not in moving}
+    try:
+        # The Kokoro file goes first. When that fails, the voices are still in the other file
+        save_file(get_memory_file_path(mode, "kokoro"), json.dumps({**moving, **kokoro}, indent=4))
+        save_file(get_memory_file_path(mode, "omnivoice"), json.dumps(staying, indent=4))
+        log.info(f"Moved {len(moving)} Kokoro voices to their own file")
+    except OSError as error:
+        log.warning(f"The Kokoro voices could not be moved to their own file: {error}")

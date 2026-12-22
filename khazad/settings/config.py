@@ -2,9 +2,13 @@
 
 # > Standard Library
 import configparser
+import io
 import os
 import sys
 from pathlib import Path
+
+# > Local Dependencies
+from khazad.settings.files import read_text, save_file, set_aside
 
 
 # Singleton Metaclass
@@ -47,15 +51,43 @@ class ConfigManager(metaclass=SingletonMeta):
         self._cached_tesseract_cmd = None
 
         # Read existing user config first (if any)
-        if self.config_path.exists():
-            self.config.read(self.config_path)
+        self.config = self._read_saved() or self.config
 
         # Fill in any missing keys with defaults (never overwrites)
         self._load_memory_defaults()
 
         # Persist to disk so new defaults are visible to the user
-        with open(self.config_path, "w") as configfile:
-            self.config.write(configfile)
+        self._save(self.config)
+
+    def _read_saved(self) -> configparser.ConfigParser | None:
+        """The settings on disk, or None when there are none. A broken file is set aside."""
+        if not self.config_path.exists():
+            return None
+        saved = configparser.ConfigParser()
+        try:
+            saved.read_string(read_text(self.config_path))
+        except (configparser.Error, UnicodeDecodeError) as error:
+            set_aside(self.config_path, error)
+            return None
+        return saved
+
+    def _save(self, settings: configparser.ConfigParser) -> None:
+        text = io.StringIO()
+        settings.write(text)
+        save_file(self.config_path, text.getvalue())
+
+    def change(self, section: str, values: dict[str, object]) -> None:
+        """Change these values, here and on disk. All other values on disk stay as they are.
+
+        The file is read again first, because another window of the program may have saved in the meantime.
+        """
+        saved = self._read_saved() or self.config
+        for settings in (self.config, saved):
+            if not settings.has_section(section):
+                settings.add_section(section)
+            for key, value in values.items():
+                settings.set(section, key, str(value))
+        self._save(saved)
 
     @staticmethod
     def _find_project_root() -> Path:
@@ -235,14 +267,8 @@ class ConfigManager(metaclass=SingletonMeta):
         if new_device.lower() not in valid_devices:
             raise ValueError(f"Device must be one of {valid_devices}")
 
-        if not self.config.has_section("System"):
-            self.config.add_section("System")
-
-        self.config.set("System", "device", new_device.lower())
+        self.change("System", {"device": new_device.lower()})
         self._cached_device = None
-
-        with open(self.config_path, "w") as configfile:
-            self.config.write(configfile)
 
     @property
     def tesseract_cmd(self) -> str:
@@ -286,11 +312,5 @@ class ConfigManager(metaclass=SingletonMeta):
     @tesseract_cmd.setter
     def tesseract_cmd(self, new_cmd: str):
         """Allows updating the path dynamically from a GUI"""
-        if not self.config.has_section("OCRSettings"):
-            self.config.add_section("OCRSettings")
-
-        self.config.set("OCRSettings", "tesseract_cmd", new_cmd)
+        self.change("OCRSettings", {"tesseract_cmd": new_cmd})
         self._cached_tesseract_cmd = None  # Reset cache so it loads the new path
-
-        with open(self.config_path, "w") as configfile:
-            self.config.write(configfile)

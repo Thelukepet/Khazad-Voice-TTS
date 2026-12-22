@@ -273,7 +273,7 @@ Want to add a specific voice to the game? The **Configuration Suite** allows you
 
 **Q: How do I reset the NPC Voice Memory?**
 
-* To wipe the saved voice associations for NPCs (resetting who sounds like what), delete the `npc_memory_retail.json` file from your user data folder (`~/.khazad-voice-tts/` on Linux, or `%USERPROFILE%\.khazad-voice-tts\` on Windows).
+* To wipe the saved voice associations for NPCs (resetting who sounds like what), close the program and delete the files whose names start with `npc_memory_` from your user data folder (`~/.khazad-voice-tts/` on Linux, or `%USERPROFILE%\.khazad-voice-tts\` on Windows).
 
 **Q: Can I add my own custom voice references?**
 

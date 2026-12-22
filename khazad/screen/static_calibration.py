@@ -83,7 +83,7 @@ def select_roi(img: np.ndarray, title: str, instruction: str) -> tuple:
 
 def update_config(box: tuple, trigger_key: str = "middle_mouse"):
     """
-    Updates khazad_config.ini with the new quest window values and sets mode to 'static'
+    Updates config.ini with the new quest window values and sets mode to 'static'
     via ConfigManager.
 
     Parameters
@@ -95,17 +95,18 @@ def update_config(box: tuple, trigger_key: str = "middle_mouse"):
     """
     x, y, w, h = box
 
-    cfg = ConfigManager()
-    cfg.config.set("TTSSettings", "quest_window_mode", "static")
-    cfg.config.set("TTSSettings", "quest_window_box_x", str(x))
-    cfg.config.set("TTSSettings", "quest_window_box_y", str(y))
-    cfg.config.set("TTSSettings", "quest_window_width", str(w))
-    cfg.config.set("TTSSettings", "quest_window_height", str(h))
-    # Not used yet: the read key is always the middle mouse button (fault C4)
-    cfg.config.set("TTSSettings", "quest_trigger_key", trigger_key)
-
-    with open(cfg.config_path, "w") as f:
-        cfg.config.write(f)
+    ConfigManager().change(
+        "TTSSettings",
+        {
+            "quest_window_mode": "static",
+            "quest_window_box_x": x,
+            "quest_window_box_y": y,
+            "quest_window_width": w,
+            "quest_window_height": h,
+            # Not used yet: the read key is always the middle mouse button (fault C4)
+            "quest_trigger_key": trigger_key,
+        },
+    )
 
 
 def main():
@@ -177,7 +178,7 @@ def main():
 
     print(f"\n✅ Trigger key set to: {trigger_key.upper()}")
 
-    # Save calibration to khazad_config.ini
+    # Save calibration to config.ini
     update_config(box, trigger_key)
 
     print("\n=================================================")
@@ -185,14 +186,14 @@ def main():
     print(f"   quest_window_mode set to 'static'")
     print(f"   quest_window_box set to [{x}, {y}, {w}, {h}]")
     print(f"   quest_trigger_key set to '{trigger_key}'")
-    print("   Saved to: khazad_config.ini")
+    print("   Saved to: config.ini")
     print("=================================================")
     print("\n🎮 HOW TO USE:")
     print(f"   1. Start the application in RETAIL mode")
     print(f"   2. Press {trigger_key.upper()} whenever you want to read quest text")
     print(f"   3. Press F12 to stop current playback")
     print(
-        "\n📝 To switch back to auto mode, edit khazad_config.ini or use the ConfigManager:"
+        "\n📝 To switch back to auto mode, edit config.ini or use the ConfigManager:"
     )
     print("   quest_window_mode = auto")
 

@@ -33,9 +33,9 @@ Line numbers are for `f7072a5`. Since ticket #2 most faults have a test that fai
 | B5 | OCR cleanup breaks good text: `'Tis` becomes `'Iis`, `'let` becomes `Iet`, `1 piece of Ore` becomes `I piece of Orc` | Ran | #21 |
 | B6 | 55 text parts contain `${PLAYER:she[f]\|he}` style choices that are never resolved | Ran (counts) | |
 | B7 | **35% of NPCs (2,216 of 6,373) get the narrator voice on GPU**, because races like `Men`, `Race of Man`, `Beorning` have no voice folder (`omnivoice.py:92`). Kokoro does map most of them | Ran (counts), not on a GPU | #23 |
-| B8 | Kokoro voices are saved in the OmniVoice file (`engine.py:321,377,417`). They are forgotten at the next start, and they overwrite the OmniVoice voices | Ran | #5 |
+| B8 | Kokoro voices are saved in the OmniVoice file (`engine.py:321,377,417`). They are forgotten at the next start, and they overwrite the OmniVoice voices. Fixed in ticket #4 | Ran | #5 |
 | B9 | One quest window is matched to one text part. **Earlier review overstated this:** all 23 matched retail screenshots showed one part, and only notes such as "This is a repeatable quest" were dropped | Ran | |
-| B10 | An unknown NPC is stored as Narrator for good, so later database fixes never reach it | Ran | |
+| B10 | An unknown NPC is stored as Narrator for good, so later database fixes never reach it. Fixed in ticket #4 | Ran | |
 | B11 | **The narrator voice is not used when there is no NPC name.** The stand-in names are looked up as if they were NPCs, and the closest name wins: `[MANUAL]` (static mode) becomes Maendal, a Gondorian man, and `Unknown` (Echoes, nameplate not read) becomes Lunwen, a woman. Found in ticket #2 | Ran | |
 | B12 | The Echoes nameplate "Dori" is read as "Dor", which becomes Dior, a man instead of a dwarf. In 2 of the 12 screenshots with a visible nameplate. Found in ticket #2 | Ran | |
 
@@ -60,9 +60,9 @@ Line numbers are for `f7072a5`. Since ticket #2 most faults have a test that fai
 | D1 | The installer's Update deletes calibration templates, because they are in the install folder (`setup.py:1481-1488`) | Ran |
 | D2 | Update keeps the whole `data/` folder, so users never get new voices or database fixes | Ran |
 | D3 | `config.ini` stores absolute install paths. Reinstalling elsewhere keeps pointing at the old folder | Ran |
-| D4 | Files are written in place. A crash while saving leaves a broken file, and a broken voice memory is silently treated as empty | Ran |
+| D4 | Files are written in place. A crash while saving leaves a broken file, and a broken voice memory is silently treated as empty. Fixed in ticket #4 | Ran |
 | D5 | **Running the tests writes in the developer's real `~/.khazad-voice-tts/`**: both layout files, `config.ini` and voice memory | Ran. Fixed in ticket #2 |
-| D6 | Guided Setup saves the values from when the page opened, undoing changes made in the other tab | Ran |
+| D6 | Guided Setup saves the values from when the page opened, undoing changes made in the other tab. Fixed in ticket #4 | Ran |
 
 ## E. Structure
 

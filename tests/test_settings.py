@@ -4,7 +4,7 @@ import configparser
 
 import pytest
 
-from khazad.lab.settings_page import get_current_settings, save_settings
+from khazad.lab.settings_page import get_current_settings, save_changes, save_settings
 
 
 def on_disk(user_folder):
@@ -68,11 +68,7 @@ def test_unused_settings_in_an_older_file_are_left_alone(user_folder, restart):
 
 
 def test_voice_lab_settings_survive_a_restart(restart):
-    save_settings(0.3, 0.6, 1.3, 24, 0.8, "/opt/tesseract", 1, "narrator_2.flac")
-
-    restart()
-
-    assert get_current_settings() == {
+    chosen = {
         "volume": 0.3,
         "omnivoice_volume": 0.6,
         "speed": 1.3,
@@ -82,11 +78,14 @@ def test_voice_lab_settings_survive_a_restart(restart):
         "chunk_size": 1,
         "narrator_voice_file": "narrator_2.flac",
     }
+    save_settings(chosen)
+    restart()
+    assert get_current_settings() == chosen
 
 
 def test_saving_without_a_narrator_keeps_the_narrator(restart):
-    save_settings(0.3, 0.6, 1.3, 24, 0.8, "auto", 1, "narrator_2.flac")
-    save_settings(0.4, 0.6, 1.3, 24, 0.8, "auto", 1)
+    save_settings({"narrator_voice_file": "narrator_2.flac"})
+    save_changes({"narrator_voice_file": "", "volume": 0.3}, get_current_settings())
     restart()
     assert get_current_settings()["narrator_voice_file"] == "narrator_2.flac"
 
@@ -99,3 +98,56 @@ def test_the_chosen_device_survives_a_restart(restart):
 def test_an_unknown_device_is_refused(restart):
     with pytest.raises(ValueError):
         restart().device = "toaster"
+
+
+@pytest.fixture
+def voice_lab():
+    """What the save buttons of Voice Lab do, and what a freshly opened window shows."""
+    from khazad.lab.ui import create_ui
+
+    handlers = {f.fn.__name__: f.fn for f in create_ui().fns.values() if f.fn}
+    defaults = get_current_settings()
+    return handlers["gs_save"], handlers["save_wrapper"], {"guided": defaults, "configuration": defaults}
+
+
+def test_saving_one_page_keeps_what_the_other_page_saved(voice_lab, restart):
+    guided, configuration, shown = voice_lab
+    page = [0.4, 0.9, 1.4, 12, "tesseract", 0, 0.7, "narrator_1.flac"]
+
+    *_, shown = configuration(*page, shown)  # OmniVoice volume, speed and steps
+    _, shown = guided(0.3, 1.1, shown)  # Volume. Still shows the old speed
+    page[3] = 10
+    *_, shown = configuration(*page, shown)  # Steps. Still shows the old volume
+
+    restart()
+    settings = get_current_settings()
+    assert (settings["volume"], settings["omnivoice_volume"]) == (0.3, 0.9)
+    assert (settings["speed"], settings["steps"]) == (1.4, 10)
+
+
+def test_a_value_can_be_changed_back(voice_lab):
+    guided, _, shown = voice_lab
+    _, shown = guided(0.3, 1.1, shown)
+    _, shown = guided(0.4, 1.1, shown)
+    assert get_current_settings()["volume"] == 0.4
+    assert "nothing was saved" in guided(0.4, 1.1, shown)[0]
+
+
+def test_saving_does_not_pin_the_tesseract_that_was_found(voice_lab, user_folder):
+    _, configuration, shown = voice_lab
+    found = shown["configuration"]["tesseract"]
+    configuration(0.5, 0.5, 1.1, 16, found, 0, 0.7, "narrator_1.flac", shown)
+    assert on_disk(user_folder)["OCRSettings"]["tesseract_cmd"] == "auto"
+
+
+def test_saving_keeps_what_another_window_saved(user_folder, restart):
+    settings = restart()
+    other = on_disk(user_folder)
+    other["PlayerIdentity"]["character_name"] = "Luthred"
+    with open(user_folder / "config.ini", "w") as f:
+        other.write(f)
+
+    settings.change("TTSSettings", {"tts_speed": 0.9})
+
+    assert on_disk(user_folder)["PlayerIdentity"]["character_name"] == "Luthred"
+    assert on_disk(user_folder)["TTSSettings"]["tts_speed"] == "0.9"

@@ -16,6 +16,7 @@ def _make_chooser(library):
     """Bare VoiceChooser with a fake TTS backend and empty memory."""
     chooser = VoiceChooser.__new__(VoiceChooser)
     chooser.mode = "retail"
+    chooser.backend_id = "omnivoice"
 
     class FakeTTS:
         backend_id = "omnivoice"
