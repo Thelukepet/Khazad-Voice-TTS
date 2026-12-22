@@ -13,13 +13,14 @@ from khazad.screen.templates import load_user_templates, user_template_files
 from khazad.settings import migration
 from khazad.settings.config import ConfigManager
 from khazad.settings.folders import ASSETS
-from khazad.settings.migration import take_over_files_of_3
+from khazad.settings.migration import take_over_files_of_version_3
 from khazad.voices.choosing import VoiceChooser
 from khazad.voices.cloned_voices import ClonedVoices
 from khazad.voices.library import load_all_voices
 
 A_SHIPPED_TEMPLATE = (ASSETS / "templates" / "start_leaf.png").read_bytes()
 KEYS = {
+    "data_dir": "data",
     "ref_audio_dir": "data/reference_audio",
     "templates_dir": "templates",
     "npc_data_path": "data/npc_data.csv",
@@ -70,7 +71,7 @@ def start(user_folder, restart, monkeypatch, tmp_path):
                 settings.write(f)
         monkeypatch.setattr(ConfigManager, "_find_project_root", staticmethod(lambda: folder))
         restart()
-        take_over_files_of_3()
+        take_over_files_of_version_3()
         return restart()
 
     return start
@@ -128,7 +129,7 @@ def test_starting_again_changes_nothing(start, install, user_folder):
     (user_folder / "voices" / "elf_male" / "my_elf.wav").unlink()  # The user no longer wants it
     before = user_files(user_folder)
 
-    take_over_files_of_3()
+    take_over_files_of_version_3()
 
     assert {n: c for n, (c, _) in user_files(user_folder).items()} == {n: c for n, (c, _) in before.items()}
 
@@ -251,6 +252,16 @@ class TestPaths:
         assert settings.config.options("Paths") == ["templates_dir"]
         assert (user_folder / "templates" / "user_start.png").exists()
 
+    def test_a_chosen_path_on_a_drive_that_is_not_connected_is_kept(self, start, install, tmp_path):
+        away = tmp_path / "unplugged" / "templates"
+        settings = start(install.folder, paths_of=install.folder, templates_dir=str(away))
+        assert settings.get_path("templates_dir") == away
+
+    def test_an_old_install_folder_without_the_program_is_not_a_choice(self, start, install, tmp_path):
+        (install.folder / "main.py").unlink()
+        settings = start(tmp_path / "new", paths_of=install.folder)
+        assert settings.config.options("Paths") == []
+
     def test_chosen_voices_are_used_together_with_the_own_ones(self, start, install, tmp_path, user_folder):
         chosen = Install(tmp_path / "elsewhere")
         chosen.add_voice("elf_male/chosen.wav")
@@ -279,6 +290,44 @@ def test_when_copying_fails_the_program_starts_and_tries_again(start, install, u
 
     start(install.folder)
     assert "voices/elf_male/my_elf.wav" in names(user_folder)
+
+
+def test_one_unreadable_file_costs_nothing_else(start, install, user_folder, monkeypatch):
+    """Found in review: later voices stayed behind, and the NPCs that had them were forgotten."""
+    install.add_voice("elf_male/a_locked.wav")
+    install.add_voice("elf_male/b_mine.wav")
+    entry = {"voice_id": "elf_male|0", "voice_file": "a_locked.wav", "race": "Elf", "gender": "Male"}
+    memory = user_folder / "npc_memory_retail_omnivoice.json"
+    memory.write_text(json.dumps({"elrond": entry}))
+    read_bytes = Path.read_bytes
+
+    def locked(path):
+        if path.name == "a_locked.wav":
+            raise PermissionError("in use by another program")
+        return read_bytes(path)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "read_bytes", locked)
+        start(install.folder, paths_of=install.folder)
+    assert "voices/elf_male/b_mine.wav" in names(user_folder)
+
+    voices = ClonedVoices()
+    voices.voice_library = load_all_voices()
+    VoiceChooser(None, voices, "retail")
+    assert "elrond" in json.loads(memory.read_text())
+
+    start(install.folder)
+    assert "voices/elf_male/a_locked.wav" in names(user_folder)
+
+
+def test_remembered_voices_survive_a_drive_that_is_not_connected(user_folder, tmp_path):
+    ConfigManager().config.read_dict({"Paths": {"ref_audio_dir": str(tmp_path / "gone")}})
+    memory = user_folder / "npc_memory_retail_omnivoice.json"
+    memory.write_text(json.dumps({"elrond": {"voice_id": "elf_male|0", "voice_file": "far_away.wav"}}))
+    voices = ClonedVoices()
+    voices.voice_library = {"elf_male": [{"id": 0, "audio": "mine.wav", "text": "Mine"}]}
+    VoiceChooser(None, voices, "retail")
+    assert "elrond" in json.loads(memory.read_text())
 
 
 def test_the_users_corrections_go_before_the_shipped_ones(user_folder):

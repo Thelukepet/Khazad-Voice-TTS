@@ -7,8 +7,8 @@ import numpy as np
 import pytest
 import soundfile as sf
 
-from khazad.speech.engines import get_tts_backend
 from khazad.settings.folders import ASSETS
+from khazad.speech.engines import get_tts_backend
 from khazad.voices.library import load_all_voices, load_voice_library
 
 

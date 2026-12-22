@@ -95,10 +95,15 @@ class ConfigManager(metaclass=SingletonMeta):
 
     def get_path(self, key: str) -> Path:
         """Where the shipped files of this kind are: in the package, unless the user chose another place."""
-        value = self.get_str("Paths", key).strip()
-        if not value or install_folder_of(key, value):
+        paths = self.paths
+        if not paths.get(key) or install_folder_of(key, paths):
             return SHIPPED[key]
-        return Path(value)
+        return Path(paths[key])
+
+    @property
+    def paths(self) -> dict[str, str]:
+        """The section Paths, as it is in the file."""
+        return dict(self.config["Paths"]) if self.config.has_section("Paths") else {}
 
     @staticmethod
     def _find_project_root() -> Path:

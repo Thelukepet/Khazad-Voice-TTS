@@ -132,6 +132,11 @@ def trim_audio(audio_path: str, max_duration: float = 20.0) -> Optional[str]:
         return audio_path
 
 
+def group_name(typed: Optional[str]) -> str:
+    """The voice group that belongs to what was picked or typed. Groups are always in lowercase."""
+    return (typed or "").strip().lower()
+
+
 def save_voice(
     ref_audio: str, folder_name: str, voice_name: str, transcript: str
 ) -> str:
@@ -160,7 +165,7 @@ def save_voice(
     str
         Status message indicating success or failure.
     """
-    if not ref_audio or not voice_name or not (folder_name or "").strip():
+    if not ref_audio or not voice_name or not group_name(folder_name):
         return "Missing info."
     if not (transcript or "").strip():
         # OmniVoice cannot use a recording without its text, so the voice would never be heard
@@ -172,7 +177,7 @@ def save_voice(
         .replace(" ", "_")
         .lower()
     )
-    target_dir = user_voices_dir() / folder_name.strip().lower()
+    target_dir = user_voices_dir() / group_name(folder_name)
 
     try:
         target_wav = target_dir / f"{clean_name}.wav"
@@ -197,8 +202,3 @@ def save_voice(
         return f"Saved to {folder_name}/{clean_name}"
     except Exception as e:
         return f"Error: {e}"
-
-
-def get_voice_folders() -> List[str]:
-    """The voice groups to choose from when saving a voice."""
-    return get_library_categories()

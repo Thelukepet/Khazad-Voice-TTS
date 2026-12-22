@@ -10,14 +10,14 @@ from khazad.app.modes import EngineStartup
 from khazad.settings.config import ConfigManager
 from khazad.settings.folders import ASSETS
 from khazad.settings.logs import set_log_level
-from khazad.settings.migration import take_over_files_of_3
+from khazad.settings.migration import take_over_files_of_version_3
 
 
 def _prepare_settings() -> None:
     """Apply the settings that must be known before the first step runs."""
     cfg = ConfigManager()
     set_log_level(cfg.get_str("LogSettings", "log_level", fallback="INFO"))
-    take_over_files_of_3()
+    take_over_files_of_version_3()
     # Force AI models to download into the user data directory
     models = cfg.USER_DATA_DIR / "models"
     os.environ["HF_HOME"] = str(models / "huggingface")

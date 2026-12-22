@@ -278,6 +278,16 @@ Want to add a specific voice to the game? The **Configuration Suite** allows you
 **Q: Can I add my own custom voice references?**
 
 * Yes! Use the **TTS Tester & Voice Adder** in the configuration suite. It handles the file placement and transcription for you.
+* Your voices are saved in `voices` in your user folder, with one folder per group, such as `elf_male`. Next to each recording is a `.txt` file with what is said in it.
+
+**Q: An NPC has the voice of the wrong race or gender. Can I correct that?**
+
+* Yes. Make a file `npc_manual.csv` in your user folder with one line per NPC, for example `Golodir,Male,Man`. The race is Dwarf, Elf, Hobbit or Man. Then remove the NPC from the files whose names start with `npc_memory_`, so it gets a new voice.
+
+**Q: What happens to my own files when I update?**
+
+* Everything of yours is in the user folder: settings, calibration, voices, NPC corrections and voice memory. Updates never touch it.
+* Did you use version 3? The first start copies your files from the old install folder. Nothing is deleted there. The old folders `src`, `data`, `templates` and `plugins` are no longer used after that.
 
 **Q: I'm a Windows user and installed via the .exe, where are my files?**
 

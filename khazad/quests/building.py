@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Dict
 from urllib.parse import quote
 
+from khazad.settings.folders import ASSETS
 from khazad.settings.logs import setup_logger
 
 log = setup_logger("DATABASE")
@@ -49,10 +50,16 @@ def _clean_xml_text(text: str) -> str:
 
 
 def open_database(npc_csv_path: str, quests_xml: Path, labels_xml: Path) -> sqlite3.Connection:
-    """Open the database next to the CSV file for reading only. Without contents it is built first."""
+    """Open the database next to the CSV file for reading only.
+
+    Without contents it is built first. Not in the package: shipped files are never changed. To make a new database to
+    ship, choose another folder with ``npc_data_path`` in config.ini.
+    """
     log.info("Connecting to local database...")
     path = Path(npc_csv_path).with_suffix(".db").absolute()
     if not _is_filled(path):
+        if ASSETS in path.parents:
+            raise FileNotFoundError(f"The shipped database is missing or empty: {path}. Install the program again.")
         _build(path, npc_csv_path, quests_xml, labels_xml)
     return _open_read_only(path)
 

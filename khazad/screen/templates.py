@@ -40,6 +40,14 @@ def user_template_files(mode: str) -> Dict[str, Path]:
     }
 
 
+def _read_picture(path: Path) -> Optional[np.ndarray]:
+    """The picture in grayscale, or None. On Windows cv2.imread cannot open a path with a letter such as ë."""
+    try:
+        return cv2.imdecode(np.frombuffer(path.read_bytes(), np.uint8), cv2.IMREAD_GRAYSCALE)
+    except (OSError, cv2.error):  # No file, or an empty one
+        return None
+
+
 def load_scaled_template(
     template_path: Path,
     target_resolution: Optional[Tuple[int, int]] = None,
@@ -62,7 +70,7 @@ def load_scaled_template(
     if target_resolution is None:
         target_resolution = get_screen_resolution()
 
-    template = cv2.imread(str(template_path), cv2.IMREAD_GRAYSCALE)
+    template = _read_picture(template_path)
     if template is None:
         raise FileNotFoundError(f"Template not found: {template_path}")
 
@@ -124,12 +132,10 @@ def load_user_templates(mode: str = "retail") -> Optional[Dict[str, np.ndarray]]
     screen. The shipped ones are scaled to the detected screen resolution.
     """
     files = user_template_files(mode)
-    if all(path.exists() for path in files.values()):
+    own = {key: _read_picture(path) for key, path in files.items()}
+    if all(picture is not None for picture in own.values()):
         log.debug(f"📐 Using user-calibrated templates for {mode}")
-        return {
-            key: cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
-            for key, path in files.items()
-        }
+        return own
 
     log.info(
         f"📐 User templates missing for {mode} — "

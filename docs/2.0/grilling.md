@@ -77,6 +77,12 @@ Once, at the first start, by copying. Nothing is deleted.
 - Lines in the old `npc_manual.csv` that differ from the shipped file.
 - Paths in `config.ini` that point to a default place are dropped. Paths a user chose are kept.
 
+Changed while building (ticket #5):
+- The list holds the content of each file as well as its name, so a shipped voice that a user recorded again is kept.
+- Old shipped voices are copied too when a remembered NPC or the narrator setting uses them. 89 of the 149 voices of 3.0 are
+  no longer shipped. Without this those NPCs would change voice.
+- An incomplete set of templates is not copied. 3.x did not use it either.
+
 **Q11. What about the test screenshots?**
 They stay in the repo, because they are the only real test inputs. `.gitattributes` keeps them out of the zip that
 installers download. The unused notebook and `happy_flow.py` go; git keeps them.

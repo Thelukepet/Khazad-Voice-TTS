@@ -57,9 +57,9 @@ Line numbers are for `f7072a5`. Since ticket #2 most faults have a test that fai
 
 | ID | Problem | Checked |
 |---|---|---|
-| D1 | The installer's Update deletes calibration templates, because they are in the install folder (`setup.py:1481-1488`) | Ran |
-| D2 | Update keeps the whole `data/` folder, so users never get new voices or database fixes | Ran |
-| D3 | `config.ini` stores absolute install paths. Reinstalling elsewhere keeps pointing at the old folder | Ran |
+| D1 | The installer's Update deletes calibration templates, because they are in the install folder (`setup.py:1481-1488`). Fixed in ticket #5 | Ran |
+| D2 | Update keeps the whole `data/` folder, so users never get new voices or database fixes. Fixed in ticket #5 | Ran |
+| D3 | `config.ini` stores absolute install paths. Reinstalling elsewhere keeps pointing at the old folder. Fixed in ticket #5 | Ran |
 | D4 | Files are written in place. A crash while saving leaves a broken file, and a broken voice memory is silently treated as empty. Fixed in ticket #4 | Ran |
 | D5 | **Running the tests writes in the developer's real `~/.khazad-voice-tts/`**: both layout files, `config.ini` and voice memory | Ran. Fixed in ticket #2 |
 | D6 | Guided Setup saves the values from when the page opened, undoing changes made in the other tab. Fixed in ticket #4 | Ran |
@@ -74,7 +74,7 @@ Line numbers are for `f7072a5`. Since ticket #2 most faults have a test that fai
 | E4 | Importing `src.utils` creates folders and writes `config.ini`. Fixed in ticket #3 |
 | E5 | `EngineStartup.__init__` never returns, so it cannot be tested. The three modes repeat the listener code |
 | E6 | Unused: `text_splitter.py`, `_build_quest_from_db`, `NPC` model, `load_coords`, `save_coords`, `run_name_ocr`, `run_title_ocr`, `get_random_npcs`, `soundcard`, and the config keys in the inventory. Removed in ticket #3, except the package `soundcard` (ticket #15) |
-| E7 | `templates/` is in `.gitignore` although its files are tracked, so a new template is silently left out |
+| E7 | `templates/` is in `.gitignore` although its files are tracked, so a new template is silently left out. Fixed in ticket #5 |
 | E8 | Four near-identical launchers per platform; the Linux desktop files point to a missing `installer/logo.ico` |
 | E9 | The installer contains a private LAN address and Gitea token code (no token value) |
 | E10 | The zip that installers download contains 237 MB of test screenshots |

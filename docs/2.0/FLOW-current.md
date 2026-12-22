@@ -179,7 +179,7 @@ These are the files of the baseline, on branch `main`. Ticket #3 moved them. The
 |---|---|---|
 | Install | `installer/setup.py`, `Windows/install.bat`, `Linux/install.sh` | the same |
 | Start | `main.py`, `src/wizard.py`, `src/engine_startup.py` | `khazad/app/`, `main.py` |
-| Trigger and capture | `src/engine_startup.py`, `src/utils.py`, `plugins/Dt192/` | `khazad/triggers/`, `khazad/screen/grab.py`, `plugins/Dt192/` |
+| Trigger and capture | `src/engine_startup.py`, `src/utils.py`, `plugins/Dt192/` | `khazad/triggers/`, `khazad/screen/grab.py`, `khazad/assets/plugins/Dt192/` |
 | Find the window | `src/utils.py`, `src/auto_calibrate.py`, `src/calibrate_static.py` | `khazad/screen/` |
 | Image to text | `src/ocr.py`, `src/db_sqlite.py`, `src/engine.py` | `khazad/reading/`, `khazad/quests/` |
 | Voice | `src/engine.py`, `src/tts/` | `khazad/voices/` |

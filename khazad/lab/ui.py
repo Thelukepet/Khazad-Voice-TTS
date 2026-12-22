@@ -395,7 +395,7 @@ def create_ui() -> gr.Blocks:
                 gr.Markdown("### STEP 4: Save to Library")
                 with gr.Row():
                     folder_dropdown = gr.Dropdown(
-                        choices=lib.get_voice_folders(),
+                        choices=lib.get_library_categories(),
                         label="Category",
                         allow_custom_value=True,
                     )
@@ -523,7 +523,7 @@ def create_ui() -> gr.Blocks:
 
                     # Refresh the category dropdown – keep the saved category selected
                     categories = lib.get_library_categories()
-                    folder_name = (folder_name or "").strip().lower()
+                    folder_name = lib.group_name(folder_name)
                     selected_cat = (
                         folder_name
                         if folder_name in categories

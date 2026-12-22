@@ -72,6 +72,15 @@ def test_the_shipped_files_are_not_where_old_installers_keep_user_files():
     assert shipped.stdout == ""
 
 
+def test_a_missing_shipped_database_is_not_made_in_the_package(monkeypatch, tmp_path):
+    from khazad.quests import building
+
+    monkeypatch.setattr(building, "ASSETS", tmp_path)
+    with pytest.raises(FileNotFoundError, match="Install the program again"):
+        building.open_database(str(tmp_path / "npc_data.csv"), tmp_path / "quests.xml", tmp_path / "labels.xml")
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_shipped_files_are_never_changed(database, user_folder):
     before = _shipped_files()
     with pytest.raises(sqlite3.OperationalError, match="readonly"):

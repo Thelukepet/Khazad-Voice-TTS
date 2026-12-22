@@ -15,7 +15,6 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-import pytest
 
 from khazad.screen import calibration
 from khazad.settings.folders import ASSETS

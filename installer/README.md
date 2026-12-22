@@ -165,7 +165,7 @@ The installer is a **bootstrapper**, not a bundled application. Reasons:
 
 4. **FFmpeg auto-install requires winget** — if `winget` is not available (rare on Windows 10), FFmpeg must be installed manually.
 
-5. **No automatic updates** — the installer downloads the latest `main` branch. If the user re-runs it, it will overwrite source files but preserve `venv/`, `data/`, and `templates/`.
+5. **No automatic updates** — the installer downloads the latest `main` branch. If the user re-runs it, it will overwrite source files but preserve `venv/` and an old `data/`. The user's own files are in the user folder (`%USERPROFILE%\.khazad-voice-tts`), which the installer never touches.
 
 6. **Shortcuts are .bat files** — not `.lnk` shortcuts. They open a console window behind the app. This is intentional for simplicity and debuggability.
 

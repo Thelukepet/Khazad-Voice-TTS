@@ -15,7 +15,7 @@ Step D checks the final product against this list. Baseline: branch `main` at `f
 | E4 | `--voice-mix` | Two voices: NPC for quoted text, narrator for the rest (experimental) | partly |
 | E5 | `--calibrate static` | 10 second countdown, screenshot, draw one box, choose a trigger key | no |
 | E6 | `--voice-lab` | Opens the Gradio configuration suite in the browser | no |
-| E7 | `--install-retail-plugin` | Copies `plugins/Dt192` to `~/Documents/The Lord of the Rings Online/plugins` | no |
+| E7 | `--install-retail-plugin` | Copies `khazad/assets/plugins/Dt192` to `~/Documents/The Lord of the Rings Online/plugins` | no |
 | E8 | `--setup` | Runs the wizard again | yes |
 | E9 | `Windows/start_lotro.bat`, `start_eoa.bat`, `start_static.bat` | Asks normal or voice mix, then E2 | no |
 | E10 | `Windows/configure.bat`, `calibrate_static.bat`, `install.bat` | Voice Lab, static calibration, manual install | no |
@@ -73,14 +73,14 @@ flags, and that dependency list are contracts, and new code must start with an o
 
 | Where | File | Written by | Note for 2.0 |
 |---|---|---|---|
-| `~/.khazad-voice-tts/` | `config.ini` | every start, wizard, Voice Lab, static calibration | Stores **absolute paths** to `data/`, `templates/` and voices. Moving folders breaks existing users unless migrated |
+| `~/.khazad-voice-tts/` | `config.ini` | every start, wizard, Voice Lab, static calibration | Stores **absolute paths** to `data/`, `templates/` and voices. Moving folders breaks existing users unless migrated. Since ticket #5 only paths that the user chose are in it |
 | `~/.khazad-voice-tts/` | `layout_retail.json`, `layout_echoes.json` | calibration | Keep format, including `npc_box` |
 | `~/.khazad-voice-tts/` | `npc_memory_<mode>_<engine>.json` | narrator | Up to 3.x Kokoro voices were saved in the `omnivoice` file. Since ticket #4 they are moved at the first start |
 | `~/.khazad-voice-tts/` | `npc_memory_<mode>.json`, `npc_memory_<mode>_lux.json` | old versions | Migration exists, keep it |
 | `~/.khazad-voice-tts/models/` | Hugging Face and Torch downloads | first start | Do not make users download again |
-| install folder | `templates/user_*.png`, `templates/echoes_*.png` | calibration | Deleted by the installer's Update. Move to the user folder |
-| install folder | `data/reference_audio/<category>/*.wav` and `.txt` | Voice Lab | Mixed with shipped voices. Must be told apart and moved |
-| install folder | `data/npc_manual.csv` | edited by hand | User edits must survive |
+| install folder | `templates/user_*.png`, `templates/echoes_*.png` | calibration | Since ticket #5 in `~/.khazad-voice-tts/templates/`, copied at the first start |
+| install folder | `data/reference_audio/<category>/*.wav` and `.txt` | Voice Lab | Since ticket #5 in `~/.khazad-voice-tts/voices/`, copied at the first start |
+| install folder | `data/npc_manual.csv` | edited by hand | Since ticket #5 in `~/.khazad-voice-tts/npc_manual.csv`, copied at the first start |
 
 ### `config.ini` keys
 

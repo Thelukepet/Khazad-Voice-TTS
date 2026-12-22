@@ -7,11 +7,18 @@ from typing import Dict, List
 
 # > Local Dependencies
 from khazad.settings.config import ConfigManager
+from khazad.settings.folders import MIGRATION
 
 
 def user_voices_dir() -> Path:
     """The folder with the user's own voices, with one folder per voice group."""
     return ConfigManager.USER_DATA_DIR / "voices"
+
+
+def is_library_complete() -> bool:
+    """False when voices may be back at the next start: a drive is not connected, or a file of 3.x could not be read."""
+    settings = ConfigManager()
+    return settings.get_path("ref_audio_dir").exists() and settings.get_str(*MIGRATION) != "incomplete"
 
 
 def load_all_voices() -> Dict[str, List[Dict]]:

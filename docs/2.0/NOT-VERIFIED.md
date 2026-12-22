@@ -32,7 +32,7 @@ today's version that are worth doing once, to compare with later tickets.
 8. **The start scripts and the installer window.** Tests run the update step on Linux with a small stand-in download.
    - Start each `.bat` file in the `Windows` folder once. Expected: the mode or window in its name opens.
    - Press Update in the installer on a copy of your install folder that has an own voice in `data\reference_audio`.
-   - Expected: the voice is still there. Calibration templates are gone (known fault D1).
+   - Expected: the voice is still there. With 3.x the calibration templates are gone (D1); see 17 for 2.0.
 9. **The tests on Windows.** They ran on Linux only.
    - Run `uv run --with pytest pytest` in the project folder.
    - Expected: no failures. Tests that need Tesseract are skipped when it is not installed.
@@ -66,3 +66,18 @@ Checked here with the real 3.x code on Linux: voices from both engines, then an 
     - Start with engine 2. Expected: OmniVoice voices are kept from now on, also after using engine 1.
 16. **A name with accents in settings from 3.x on Windows.** Old files use the Windows character set, new files UTF-8.
     - Update with a character name such as `Lúthien`. Expected: the name is still right in `config.ini`.
+
+## Ticket #5: your own files
+
+Checked here on Linux with real installs of 3.0.1 and 3.1.0, and with the update code of those versions. Not checked:
+
+17. **The first start after an update on Windows.** Make a copy of your install folder and of
+    `%USERPROFILE%\.khazad-voice-tts` first.
+    - Press Update in the 3.x installer once 2.0 is on GitHub `main`, and start Retail.
+    - Expected: `Copied your retail calibration`, and `Copied ... voices` if you have own voices. `templates`, `voices` and
+      `npc_manual.csv` are in the user folder. NPCs you know keep their voice. A second start copies nothing.
+18. **A Windows user name with an accent, such as `Zoë`.** Calibration is now below the user folder, and OpenCV cannot open
+    such paths on Windows. The program reads the file itself now. Here that was only imitated.
+    - Calibrate in Voice Lab as such a user and start Retail. Expected: the quest window is found.
+19. **Own voices with OmniVoice on your graphics card.** Only the choice of the recording was checked.
+    - Save a voice in Voice Lab, choose it as narrator, and start with engine 2. Expected: the narrator has that voice.
