@@ -26,7 +26,6 @@ import pytest
 from khazad.screen.static_calibration import update_config
 from khazad.settings.config import ConfigManager
 from tests.driver import (
-    ECHOES_SHOTS,
     LHAN_GARAN,
     LHAN_GARAN_BOX,
     LHAN_GARAN_TEXT,

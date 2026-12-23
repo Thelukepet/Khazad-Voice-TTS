@@ -73,9 +73,8 @@ class TestAutoCalibrateRetail:
             img = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
             assert img is not None and img.size > 0
 
-    def test_writes_layout_json(self, tmp_path, monkeypatch):
-        layout_path = tmp_path / "layout_retail.json"
-        monkeypatch.setattr("khazad.screen.calibration.get_layout_file", lambda mode: layout_path)
+    def test_writes_layout_json(self, user_folder):
+        layout_path = user_folder / "layout_retail.json"
         ok, report = calibration.auto_calibrate_retail(_make_retail_screenshot())
         assert ok
         layout = json.loads(layout_path.read_text())
@@ -129,9 +128,8 @@ class TestAutoCalibrateEchoes:
         assert ok, report["message"]
         assert set(report["anchors"]) == {"left_plant", "right_plant", "tl_corner", "br_corner"}
 
-    def test_writes_files_and_preserves_npc_box(self, tmp_path, monkeypatch):
-        layout_path = tmp_path / "layout_echoes.json"
-        monkeypatch.setattr("khazad.screen.calibration.get_layout_file", lambda mode: layout_path)
+    def test_writes_files_and_preserves_npc_box(self, user_folder):
+        layout_path = user_folder / "layout_echoes.json"
         ok, report = calibration.auto_calibrate_echoes(self._make_echoes_screenshot())
         assert ok
         layout = json.loads(layout_path.read_text())
@@ -178,12 +176,9 @@ class TestAutoCalibrateEchoes:
         )
         return canvas
 
-    def test_detects_npc_nameplate(self, tmp_path, monkeypatch):
+    def test_detects_npc_nameplate(self, user_folder):
         """The black nameplate must be found and saved as the npc_box."""
-        layout_path = tmp_path / "layout_echoes.json"
-        monkeypatch.setattr(
-            "khazad.screen.calibration.get_layout_file", lambda mode: layout_path
-        )
+        layout_path = user_folder / "layout_echoes.json"
         ok, report = calibration.auto_calibrate_echoes(
             self._make_echoes_screenshot_with_plate()
         )
@@ -194,12 +189,9 @@ class TestAutoCalibrateEchoes:
         layout = json.loads(layout_path.read_text())
         assert layout["npc_box"] == [300, 900, 274, 26]
 
-    def test_nameplate_not_found_keeps_previous_box(self, tmp_path, monkeypatch):
+    def test_nameplate_not_found_keeps_previous_box(self, user_folder):
         """Without a visible nameplate the previous npc_box survives."""
-        layout_path = tmp_path / "layout_echoes.json"
-        monkeypatch.setattr(
-            "khazad.screen.calibration.get_layout_file", lambda mode: layout_path
-        )
+        layout_path = user_folder / "layout_echoes.json"
         layout_path.write_text(
             json.dumps({"npc_box": [10, 20, 200, 30], "offsets": {}})
         )
@@ -212,14 +204,11 @@ class TestAutoCalibrateEchoes:
         assert layout["npc_box"] == [10, 20, 200, 30]
 
     def test_nameplate_not_found_and_no_previous_writes_unset_box(
-        self, tmp_path, monkeypatch
+        self, user_folder
     ):
         """No plate and no previous calibration: the layout must
         record an explicitly unset box, not a guessed default."""
-        layout_path = tmp_path / "layout_echoes.json"
-        monkeypatch.setattr(
-            "khazad.screen.calibration.get_layout_file", lambda mode: layout_path
-        )
+        layout_path = user_folder / "layout_echoes.json"
         ok, report = calibration.auto_calibrate_echoes(
             self._make_echoes_screenshot()
         )
@@ -245,7 +234,7 @@ class TestEngineRoundTrip:
     """After auto-calibration, the engine's template loader must pick up
     the written files (user templates preferred over defaults)."""
 
-    def test_written_templates_load_as_user_templates(self, tmp_path, monkeypatch):
+    def test_written_templates_load_as_user_templates(self, user_folder):
         ok, report = calibration.auto_calibrate_retail(_make_retail_screenshot())
         assert ok
 

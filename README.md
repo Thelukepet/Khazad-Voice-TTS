@@ -52,7 +52,7 @@
     * Includes a **Calibration Tool** for custom UI skins.
     * Works on **1080p, 1440p, 4K**, and Ultrawide monitors.
     * Supports dynamic window resizing (you can widen/shorten the quest window and the bot adapts automatically).
-    * Supports static quest window mode (reads from the same part of the screen for higher resolutions / custom skins at the cost of being able to move / resize the quest window)
+    * Supports static quest window mode (reads from the same part of the screen for custom skins at the cost of being able to move / resize the quest window)
 * **Dual Game Support:**
     * Compatible with **Official Servers (Retail)** via automatic detection.
     * Compatible with **Private Servers (Echoes of Angmar/Classic)** via manual selection.
@@ -100,7 +100,7 @@ Required for Retail mode to identify NPC metadata (Race/Gender) for accurate voi
    * Download all dependencies and voice models.
    * Detect your GPU and install the correct PyTorch drivers.
    * Create desktop shortcuts for launching and configuring.
-3. Once complete, the installer will give you new instructions to calibrate the program before your first use (see [Calibration](#calibration-important) below).
+3. Once complete, you can start playing. The installer also explains calibration, which is only needed for Echoes of Angmar or when the quest window is not found (see [Calibration](#calibration-important) below).
 
 That's it! No manual Python or Git installation required.
 
@@ -181,7 +181,7 @@ Khazad locates the quest-window anchors on your screenshot, writes the calibrati
 
 ### Static Quest Window Mode (Fallback)
 
-Use this if template matching doesn't work on your screen resolution or UI skin. It manually defines a fixed reading zone. The trade-off is that the quest window must NOT be moved after calibration.
+Use this if the quest window is not found with your UI skin, also after calibration. It manually defines a fixed reading zone. The trade-off is that the quest window must NOT be moved after calibration.
 
 1. Open LOTRO with a quest window visible.
 2. Run the static calibration script.

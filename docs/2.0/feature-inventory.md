@@ -91,7 +91,7 @@ calibration still saves the chosen key in `quest_trigger_key`, for ticket #11.
 | Section | Keys in use | Written but read by nothing |
 |---|---|---|
 | Paths | `ref_audio_dir`, `templates_dir`, `npc_data_path`, `quests_xml_path`, `quest_labels_xml_path` | `data_dir` (since ticket #3), `user_data_dir`, `screenshots_dir` |
-| Detection | `base_resolution_x/y`, `template_threshold` | `static_template_threshold` |
+| Detection | `base_resolution_x`, `template_threshold` | `static_template_threshold`, and since #9 `base_resolution_y` |
 | TextBoxOffsets | | all five |
 | DefaultRetailMode | `plugin_script_log_path`, four `layout_*` offsets | |
 | DefaultRetailOffsets | four `body_*` values (used for **Echoes**, despite the name) | |

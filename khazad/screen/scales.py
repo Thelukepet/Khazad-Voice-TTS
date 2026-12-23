@@ -4,9 +4,8 @@ The game does not tell, and the size of the screen says little: on an ultrawide 
 sizes are tried until the quest window is found, and the size that worked is remembered.
 """
 
-from typing import Callable, List, Optional, Protocol, Tuple, TypeVar
+from typing import Callable, List, Optional, Protocol, TypeVar
 
-import cv2
 import numpy as np
 
 from khazad.screen.matching import best_match, resize
@@ -38,7 +37,7 @@ def width_scale(width: int) -> float:
 
 
 def try_scales(mode: str, gray: np.ndarray, attempt: Callable[[float], Optional[F]], search: bool = True) -> Optional[F]:
-    """Call ``attempt`` with one scale after another, until it finds the quest window.
+    """Call ``attempt`` with one scale after another, until it finds the quest window without doubt.
 
     First the scale that worked before on a screen of this size, then the one from the width, then 1. All other scales
     come after that, and only with ``search``, because looking for them takes seconds.
@@ -51,6 +50,13 @@ def try_scales(mode: str, gray: np.ndarray, attempt: Callable[[float], Optional[
         The whole screenshot in grayscale.
     attempt : callable
         Gets a scale and returns what it found, or None.
+    search : bool
+        Also try the scales that are not known.
+
+    Returns
+    -------
+    Found or None
+        The first find that is not in doubt, otherwise the best of the known scales.
     """
     height, width = gray.shape
     known = _known_scales(mode, width, height)

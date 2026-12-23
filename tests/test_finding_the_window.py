@@ -124,8 +124,10 @@ def test_a_wrong_memory_is_replaced(retail, user_folder):
 def test_the_corner_on_the_right_side_is_not_taken_for_the_real_one(name):
     """At this size the right one fits a little better."""
     image = cv2.imread(str(RETAIL_SHOTS / f"Screenshot {name}.png"))
-    title, text = extract_quest_areas(cv2.resize(image, (1920, 1080), interpolation=cv2.INTER_AREA), search=False)
+    image = cv2.resize(image, (1920, 1080), interpolation=cv2.INTER_AREA)
+    title, text = extract_quest_areas(image, search=False)
     assert title and text and text.width > 200
+    assert auto_calibrate(image, "retail")[0]
 
 
 # --- Calibration ---

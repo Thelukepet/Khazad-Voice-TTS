@@ -1,6 +1,6 @@
 """Finds the retail quest window in a screenshot and cuts out its title and text."""
 
-from typing import Dict, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import cv2
 import numpy as np
@@ -36,20 +36,26 @@ def _locate(img_gray: np.ndarray, tmpls: Dict, offsets: Dict) -> Optional[QuestW
     """Look for the window with one set of templates and distances."""
     threshold = ConfigManager().get_float("Detection", "template_threshold", fallback=0.7)
     # Nothing is found without the corner, so a screen without a window costs one look
-    corner = best_match(img_gray, tmpls["corner"])
-    if corner[0] <= threshold:
+    corners = find_corners(img_gray, tmpls["corner"], threshold)
+    if not corners:
         return None
 
     title = _title_between_leaves(img_gray, tmpls, threshold)
-    window = _locate_from(corner, title, img_gray, tmpls, offsets, threshold)
-    if window is None:
-        # The right side of the window has a corner that looks the same. The real one is on the same row
-        _, x, y = corner
-        height, width = tmpls["corner"].shape
-        twin = match_template_in_roi(img_gray, tmpls["corner"], 0, y - 4, x - width, height + 8)
-        if twin[0] > threshold:
-            window = _locate_from(twin, title, img_gray, tmpls, offsets, threshold)
-    return window
+    found = (_locate_from(corner, title, img_gray, tmpls, offsets, threshold) for corner in corners)
+    return next((window for window in found if window), None)
+
+
+def find_corners(img_gray: np.ndarray, template: np.ndarray, threshold: float) -> List[Tuple[float, int, int]]:
+    """Where the upper left corner of the body can be, best first: (score, x, y).
+
+    The right side of the window has a corner that looks the same, and sometimes that one fits best. The real one is
+    then on the same row, more to the left.
+    """
+    best = best_match(img_gray, template)
+    _, x, y = best
+    height, width = template.shape
+    twin = match_template_in_roi(img_gray, template, 0, y - 4, x - width, height + 8)
+    return [corner for corner in (best, twin) if corner[0] > threshold]
 
 
 def _title_between_leaves(img_gray: np.ndarray, tmpls: Dict, template_threshold: float) -> Optional[Box]:

@@ -51,21 +51,15 @@ def match_template_fallback(
     Tuple[float, int, int]
         (max_val, match_x, match_y). Returns (0.0, 0, 0) if nothing matches.
     """
-    h, w = template.shape[:2]
     img_h, img_w = img_gray.shape
 
     best_val = 0.0
     best_x, best_y = 0, 0
 
     for scale in [0.85, 0.90, 0.95, 1.00, 1.05, 1.10, 1.15]:
-        new_w = max(5, int(w * scale))
-        new_h = max(5, int(h * scale))
-
-        if new_w > img_w or new_h > img_h:
+        scaled_tmpl = resize(template, scale)
+        if scaled_tmpl.shape[1] > img_w or scaled_tmpl.shape[0] > img_h:
             continue
-
-        interpolation = cv2.INTER_AREA if scale < 1.0 else cv2.INTER_CUBIC
-        scaled_tmpl = cv2.resize(template, (new_w, new_h), interpolation=interpolation)
 
         result = cv2.matchTemplate(img_gray, scaled_tmpl, cv2.TM_CCOEFF_NORMED)
         _, max_val, _, max_loc = cv2.minMaxLoc(result)
@@ -97,14 +91,9 @@ def match_template_in_roi_multiscale(
     (max_val, match_x, match_y) of the best scale.
     """
     best_val, best_x, best_y = 0.0, 0, 0
-    th, tw = template.shape[:2]
 
     for scale in [0.85, 0.90, 0.95, 1.00, 1.05, 1.10, 1.15]:
-        new_w = max(5, int(tw * scale))
-        new_h = max(5, int(th * scale))
-        interpolation = cv2.INTER_AREA if scale < 1.0 else cv2.INTER_CUBIC
-        scaled = cv2.resize(template, (new_w, new_h), interpolation=interpolation)
-        val, mx, my = match_template_in_roi(img_gray, scaled, x, y, w, h)
+        val, mx, my = match_template_in_roi(img_gray, resize(template, scale), x, y, w, h)
         if val > best_val:
             best_val, best_x, best_y = val, mx, my
         if val >= 0.99:
