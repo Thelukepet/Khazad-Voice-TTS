@@ -6,6 +6,7 @@ from typing import Dict, List, Tuple
 
 from khazad.settings.config import ConfigManager
 from khazad.settings.logs import setup_logger
+from khazad.voices.peoples import gender_of, voice_group
 
 log = setup_logger("VOICES")
 
@@ -22,23 +23,18 @@ class ClonedVoices:
     voice_library: Dict[str, List[Dict]]
 
     def pick_voice(self, gender: str, race: str) -> Tuple[str, str]:
-        g_clean = (gender or "").lower().strip()
-        r_clean = (race or "").lower().strip()
+        """A random recording from the group that fits, or a narrator voice."""
+        for group in (*self._own_groups(gender, race), voice_group(gender, race), "narrator"):
+            if self.voice_library.get(group):
+                sample = random.choice(self.voice_library[group])
+                return f"{group}|{sample['id']}", group
+        return "default", "fallback"
 
-        if "narrator" in r_clean or "narrator" in g_clean:
-            key = "narrator"
-        else:
-            key = f"{r_clean}_{g_clean}"
-
-        if key not in self.voice_library or not self.voice_library[key]:
-            if "narrator" in self.voice_library and self.voice_library["narrator"]:
-                key = "narrator"
-            else:
-                return "default", "fallback"
-
-        sample = random.choice(self.voice_library[key])
-        voice_id = f"{key}|{sample['id']}"
-        return voice_id, key
+    @staticmethod
+    def _own_groups(gender: str, race: str) -> Tuple[str, str]:
+        """Names of a group that the user can add for exactly this race, such as ``high elf_male`` or ``high_elf_male``."""
+        group = f"{race.strip()}_{gender_of(gender) or gender.strip()}".lower()
+        return group, group.replace(" ", "_")
 
     def pick_narrator_voice(self) -> Tuple[str, str]:
         """Returns the configured narrator voice for narration lines.

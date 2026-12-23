@@ -58,7 +58,7 @@ class NarratorEngine:
         if not reading.window_found:
             log.info("Quest Window not found.")
         elif reading.text:
-            voice = self.voices.choose(reading.npc_name or "Unknown")
+            voice = self.voices.choose(reading.npc_name)
             reading.spoken = self.speaker.speak(_quest_text(reading), voice, wanted)
         return reading
 

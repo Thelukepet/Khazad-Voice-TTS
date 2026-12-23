@@ -3,13 +3,15 @@
 import random
 from typing import Tuple
 
+from khazad.voices.peoples import voice_group
+
 
 class KokoroVoices:
     """Picks from the voices that come with Kokoro."""
 
-    # Voice mapping constants
+    # The voices per voice group
     VOICES = {
-        "man male": [
+        "man_male": [
             "am_echo",
             "am_eric",
             "am_fenrir",
@@ -19,47 +21,21 @@ class KokoroVoices:
             "am_santa",
             "am_michael",
         ],
-        "elf male": ["am_onyx", "am_puck"],
-        "dwarf male": ["bm_daniel", "am_santa", "am_michael"],
-        "hobbit male": ["bm_fable", "bm_george", "bm_lewis"],
-        "man female": ["af_alloy", "af_aoede", "af_heart", "af_jessica"],
-        "elf female": ["af_bella", "af_kore", "af_nova"],
-        "dwarf female": ["af_river", "af_sarah"],
-        "hobbit female": ["af_sky", "bf_alice", "bf_emma", "bf_isabella", "bf_lily"],
-    }
-
-    RACE_MAP = {
-        "Men": "man",
-        "Man": "man",
-        "Human": "man",
-        "Beorning": "man",
-        "Elf": "elf",
-        "High Elf": "elf",
-        "Dwarf": "dwarf",
-        "Stout-axe": "dwarf",
-        "Hobbit": "hobbit",
-        "River Hobbit": "hobbit",
+        "elf_male": ["am_onyx", "am_puck"],
+        "dwarf_male": ["bm_daniel", "am_santa", "am_michael"],
+        "hobbit_male": ["bm_fable", "bm_george", "bm_lewis"],
+        "man_female": ["af_alloy", "af_aoede", "af_heart", "af_jessica"],
+        "elf_female": ["af_bella", "af_kore", "af_nova"],
+        "dwarf_female": ["af_river", "af_sarah"],
+        "hobbit_female": ["af_sky", "bf_alice", "bf_emma", "bf_isabella", "bf_lily"],
     }
 
     def pick_voice(self, gender: str, race: str) -> Tuple[str, str]:
-        """
-        Selects a predefined Kokoro voice profile based on race and gender.
-        """
-        g_clean = (gender or "male").lower().strip()
-        r_clean = (race or "man").strip()
-
-        r_key = self.RACE_MAP.get(r_clean, "man")
-
-        if "narrator" in r_clean.lower() or "narrator" in g_clean.lower():
-            return "am_echo", "narrator"
-
-        key = f"{r_key} {g_clean}"
-
-        if key in self.VOICES:
-            voice = random.choice(self.VOICES[key])
-            return voice, key
-
-        return "am_echo", "fallback"
+        """A random voice from the group that fits, or the narrator voice."""
+        group = voice_group(gender, race)
+        if group is None:
+            return self.pick_default_voice()
+        return random.choice(self.VOICES[group]), group
 
     def pick_narrator_voice(self) -> Tuple[str, str]:
         """

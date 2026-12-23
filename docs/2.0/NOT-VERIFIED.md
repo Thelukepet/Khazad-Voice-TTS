@@ -180,3 +180,16 @@ Checked here: all three modes with imitated keys and mouse buttons, and Voice La
 44. **Stop and read again quickly.** Press the stop key during a long quest, and the read key right after it.
     - Expected: the sound stops, and the quest starts again from the top. Try it with OmniVoice too: it may first finish
       the sentence it is making, so a short wait is normal.
+
+## Ticket #12: a fitting voice for every people
+
+Checked here: the choice of voice for all 6,373 NPCs with both engines, and the nameplates in 13 screenshots. Not checked:
+
+45. **OmniVoice with your own voice memory.** Start Retail with the GPU and click an NPC that always had the narrator voice,
+    for example in Rohan or Gondor.
+    - Expected: it now has a voice for a man or a woman, and keeps it after a restart. NPCs with another voice keep theirs.
+46. **Nameplates in Echoes at your own interface size.** Read a quest of an NPC with a short name (Dori) and of a trainer,
+    whose nameplate has a second line.
+    - Expected: the log says `NPC Name:` with the right name.
+47. **Echoes without a nameplate.** Read a quest while the name box shows no name. Expected: the narrator voice, unless the
+    quest text in the database tells who speaks.

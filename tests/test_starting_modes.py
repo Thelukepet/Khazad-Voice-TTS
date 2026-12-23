@@ -24,7 +24,6 @@ from tests.driver import (
     Button,
     Key,
     click,
-    fault,
     needs_tesseract,
     press_key,
     wait_until,
@@ -171,7 +170,7 @@ class TestEchoes:
         "picture",
         [
             OTUR,
-            pytest.param(DORI, marks=fault("B12", "The nameplate Dori is read as Dior, a man")),
+            DORI,
         ],
     )
     def test_the_nameplate_decides_the_voice(self, app, caplog, picture):
@@ -183,7 +182,6 @@ class TestEchoes:
         assert speech_ended(app, caplog)
         assert app.speaker.voices == {"Male Dwarf"}
 
-    @fault("B11", "The stand-in name Unknown is matched to an NPC called Lunwen")
     def test_the_narrator_reads_without_a_nameplate(self, app, caplog, user_folder):
         (user_folder / "layout_echoes.json").unlink()
         app.screen.show(DORI)
@@ -232,7 +230,6 @@ class TestStatic:
         assert speech_ended(static_app, caplog)
         assert static_app.speaker.voices == {"Male Dwarf"}
 
-    @fault("B11", "The stand-in name [MANUAL] is matched to an NPC called Maendal")
     def test_the_narrator_reads_when_no_npc_was_clicked(self, static_app, caplog):
         static_app.start("--mode", "static")
 
@@ -251,8 +248,7 @@ class TestStatic:
         click(Button.middle)
 
         assert speech_ended(static_app, caplog)
-        # After a minute it should be the narrator, see fault B11
-        assert ("Male Man" in static_app.speaker.voices) is used
+        assert static_app.speaker.voices == ({"Male Man"} if used else {"narrator"})
 
 
 @needs_tesseract

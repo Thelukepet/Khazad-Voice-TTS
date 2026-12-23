@@ -302,7 +302,7 @@ Want to add a specific voice to the game? The **Configuration Suite** allows you
 
 **Q: An NPC has the voice of the wrong race or gender. Can I correct that?**
 
-* Yes. Make a file `npc_manual.csv` in your user folder with one line per NPC, for example `Golodir,Male,Man`. The race is Dwarf, Elf, Hobbit or Man. Then remove the NPC from the files whose names start with `npc_memory_`, so it gets a new voice.
+* Yes. Make a file `npc_manual.csv` in your user folder with one line per NPC, for example `Golodir,Male,Man`. The race is Dwarf, Elf, Hobbit or Man, or Object for a thing that the narrator should read. If the NPC had the narrator voice, that is all. Otherwise remove the NPC from the files whose names start with `npc_memory_`, so it gets a new voice.
 
 **Q: What happens to my own files when I update?**
 

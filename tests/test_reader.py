@@ -5,6 +5,7 @@ import csv
 import cv2
 import numpy as np
 import pytest
+from PIL import Image
 
 from khazad.reading.quest_text import TextSourceType
 from khazad.reading.reader import Reader
@@ -136,7 +137,7 @@ def test_the_read_key_without_a_click_is_not_an_npc(read, monkeypatch, database)
     monkeypatch.setattr("khazad.reading.reader.run_title_ocr_candidates", lambda image: [passage.title])
     monkeypatch.setattr("khazad.reading.reader.run_ocr", lambda image, **kwargs: [passage.text])
 
-    reading = read(np.zeros((10, 10, 3), dtype=np.uint8), "retail", "[MANUAL]")
+    reading = read(np.zeros((10, 10, 3), dtype=np.uint8), "retail", None)
 
     assert reading.npc_name in ("Santtu", "Valtteri", "Eija")
 
@@ -266,3 +267,31 @@ def test_colour_codes_are_not_spoken(read):
     text = read(RETAIL_SHOTS / "Screenshot 2026-10-11 194426.png").text
     assert "Completing this quest will make the game significantly more difficult" in text
     assert "rgb" not in text
+
+
+@needs_tesseract
+@pytest.mark.parametrize(
+    "time, box, name",
+    [
+        ("19-53-21", (780, 809, 278, 30), "GLOIN"),
+        ("20-04-11", (613, 802, 278, 30), "GANDALF"),
+        ("20-04-54", (613, 802, 278, 30), "BOLLI"),
+        ("20-05-21", (613, 802, 278, 30), "DORI"),
+        ("20-08-41", (613, 802, 278, 30), "OTUR"),
+        ("20-11-03", (1407, 519, 278, 30), "SELUR"),
+        # The plate of a trainer has a second line, "Hunter Trainer". A smaller box cuts it in half
+        ("20-05-59", (613, 802, 278, 44), "REKLAR"),
+        ("20-05-59", (613, 803, 275, 28), "REKLAR"),
+    ],
+)
+def test_the_name_on_an_echoes_nameplate(time, box, name):
+    from khazad.reading.ocr import run_nameplate_ocr
+
+    x, y, w, h = box
+    image = cv2.imread(str(ECHOES_SHOTS / f"lotroclient 2026-10-15 {time}.png"))[y : y + h, x : x + w]
+    assert run_nameplate_ocr(Image.fromarray(image[:, :, ::-1])).upper() == name
+
+
+def test_a_name_that_the_game_never_filled_in_is_no_name(database):
+    speakers = {passage.npc_name for passages in database._passages_by_title.values() for passage in passages}
+    assert "I NEED A NAME" not in speakers

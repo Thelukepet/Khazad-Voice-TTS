@@ -2,6 +2,7 @@
 
 # > Standard Library
 import re
+from collections import Counter
 from typing import List
 
 # > Third-party Libraries
@@ -168,33 +169,12 @@ def run_title_ocr_candidates(img_pil: Image.Image) -> list:
 
 
 def run_nameplate_ocr(img_pil: Image.Image) -> str:
-    """
-    Runs OCR on an Echoes NPC nameplate: a solid black box with bright
-    text (white/gold). The retail title preprocessing is wrong for this
-    (it expects the dark blue window background), so the plate gets its
-    own pipeline: grayscale, 2x upscale, bright-text threshold inverted
-    to black-on-white, white border padding, PSM 7 with a letters-only
-    whitelist.
+    """Reads the name on an Echoes NPC nameplate: a solid black box with bright text (white or gold).
 
-    Parameters
-    ----------
-    img_pil : Image.Image
-        Nameplate crop (the black box, tightly or generously framed).
+    The crop may include surroundings, because a calibrated box is rarely tight. So the dark plate is looked up
+    in it first: its border spoils the reading. Trainers and such have a second line, which is left out.
 
-    The crop may include surroundings (a calibrated box is rarely
-    pixel-tight), so the solid dark plate is located inside the crop
-    and the OCR runs on the trimmed plate only - the plate's border
-    edge corrupts the read when it slips into the thresholded image.
-
-    Parameters
-    ----------
-    img_pil : Image.Image
-        Nameplate crop (the black box, tightly or generously framed).
-
-    Returns
-    -------
-    str
-        The name read from the plate (may be empty).
+    Returns the name, or an empty string.
     """
     _ensure_initialized()
     gray = np.array(img_pil.convert("L"))
@@ -210,14 +190,20 @@ def run_nameplate_ocr(img_pil: Image.Image) -> str:
         if pw > 20 and ph > 8:
             gray = gray[py : py + ph, px : px + pw]
 
-    big = cv2.resize(gray, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
+    # Which enlargement reads well differs per name and interface size: "Dor" for "Dori" at 2, "QTUR" for "OTUR" at 3.
+    # So the name that most of them give counts, and the first one when they all differ
+    names = [name for name in (_read_plate(gray, factor) for factor in (3, 2, 4)) if name]
+    votes = Counter(name.lower() for name in names)
+    return max(names, key=lambda name: votes[name.lower()], default="")
+
+
+def _read_plate(gray: np.ndarray, factor: int) -> str:
+    """The first line on a nameplate that is enlarged by this factor."""
+    big = cv2.resize(gray, None, fx=factor, fy=factor, interpolation=cv2.INTER_CUBIC)
     _, thresh = cv2.threshold(big, 90, 255, cv2.THRESH_BINARY_INV)
-    thresh = cv2.copyMakeBorder(
-        thresh, 10, 10, 10, 10, cv2.BORDER_CONSTANT, value=255
-    )
+    thresh = cv2.copyMakeBorder(thresh, 10, 10, 10, 10, cv2.BORDER_CONSTANT, value=255)
     raw = pytesseract.image_to_string(
         thresh,
-        config="--psm 7 -c tessedit_char_whitelist="
-        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz ",
+        config="--psm 6 -c tessedit_char_whitelist=ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz ",
     )
-    return raw.strip().replace("\n", " ")
+    return raw.strip().partition("\n")[0].strip()

@@ -10,6 +10,7 @@ import soundfile as sf
 from khazad.settings.folders import ASSETS
 from khazad.speech.engines import get_tts_backend
 from khazad.voices.library import load_all_voices, load_voice_library
+from khazad.voices.peoples import NARRATED, gender_of, voice_group
 
 
 @pytest.fixture
@@ -48,7 +49,7 @@ class TestKokoro:
             ("Male", "River Hobbit", {"bm_fable", "bm_george", "bm_lewis"}),
             ("Female", "Hobbit", {"af_sky", "bf_alice", "bf_emma", "bf_isabella", "bf_lily"}),
             ("Female", "Beorning", {"af_alloy", "af_aoede", "af_heart", "af_jessica"}),
-            # A race without its own voices sounds like a human
+            # Peoples without their own voices sound like humans
             ("Female", "Orc", {"af_alloy", "af_aoede", "af_heart", "af_jessica"}),
         ],
     )
@@ -57,7 +58,7 @@ class TestKokoro:
         assert picked == voices
 
     @pytest.mark.parametrize(
-        "gender, race", [("Narrator", "Narrator"), ("Unknown", "Dog"), ("varies", "Elf")]
+        "gender, race", [("Narrator", "Narrator"), ("Unknown", "Dog"), ("Male", "Dog"), ("varies", "Elf")]
     )
     def test_the_narrator_voice_is_used_otherwise(self, kokoro, gender, race):
         assert kokoro.pick_voice(gender, race)[0] == "am_echo"
@@ -76,6 +77,83 @@ def test_kokoro_takes_over_when_the_gpu_engine_fails(kokoro, monkeypatch):
     monkeypatch.setitem(sys.modules, "omnivoice", None)
     monkeypatch.delitem(sys.modules, "khazad.speech.omnivoice", raising=False)
     assert get_tts_backend("gpu").backend_id == "kokoro"
+
+
+@pytest.fixture
+def omnivoice(monkeypatch):
+    """The OmniVoice engine with the shipped voices and without its model."""
+    model = types.SimpleNamespace(generate=lambda **kwargs: [np.zeros(10, dtype=np.float32)])
+    package = types.SimpleNamespace(OmniVoice=types.SimpleNamespace(from_pretrained=lambda *args, **kwargs: model))
+    torch = types.SimpleNamespace(
+        float16="float16",
+        Tensor=type("Tensor", (), {}),
+        cuda=types.SimpleNamespace(is_available=lambda: False),
+    )
+    monkeypatch.setitem(sys.modules, "torch", torch)
+    monkeypatch.setitem(sys.modules, "omnivoice", package)
+    monkeypatch.delitem(sys.modules, "khazad.speech.omnivoice", raising=False)
+    engine = get_tts_backend("gpu")
+    assert engine.backend_id == "omnivoice"
+    yield engine
+    sys.modules.pop("khazad.speech.omnivoice", None)
+
+
+class TestPeoples:
+    @pytest.mark.parametrize("engine", ["omnivoice", "kokoro"])
+    @pytest.mark.parametrize(
+        "gender, race, group",
+        [
+            ("Male", "Man", "man_male"),
+            ("Male", "Men", "man_male"),
+            ("Female", "Race of Man", "man_female"),
+            ("Male", "Gondorian", "man_male"),
+            ("Female", "Rohirrim", "man_female"),
+            ("Male", "Beorning", "man_male"),
+            ("Male", "High Elf", "elf_male"),
+            ("Dwarf", "Zhélruka", "dwarf_male"),
+            ("Feale", "Dwarf", "dwarf_female"),
+            ("Make", "Hobbit", "hobbit_male"),
+            ("Woman", "Elf", "elf_female"),
+            ("Male", "Dog", "narrator"),
+            ("varies", "Elf", "narrator"),
+            ("Male", "A new race", "narrator"),
+        ],
+    )
+    def test_both_engines_use_the_same_groups(self, request, engine, gender, race, group):
+        assert request.getfixturevalue(engine).pick_voice(gender, race)[1] == group
+
+    def test_every_race_in_the_database_is_in_the_table(self, database):
+        races = {race for (race,) in database.conn.execute("SELECT DISTINCT race FROM npcs")}
+        assert len(races) > 60
+        assert [race for race in races if not voice_group("Male", race) and race.lower() not in NARRATED] == []
+
+    def test_every_gender_in_the_database_is_understood_or_left_out_on_purpose(self, database):
+        genders = {gender for (gender,) in database.conn.execute("SELECT DISTINCT gender FROM npcs")}
+        assert {gender for gender in genders if not gender_of(gender)} == {
+            "varies", "varios", "Unknown", "Neutral", "Beast",
+        }  # fmt: skip
+
+    @pytest.mark.parametrize("folder", ["high elf_male", "high_elf_male"])
+    def test_a_group_that_the_user_made_for_one_race_goes_first(self, omnivoice, folder):
+        omnivoice.voice_library[folder] = [{"id": 0, "audio": "mine.wav", "text": "Mine"}]
+        assert omnivoice.pick_voice("Male", "High Elf") == (f"{folder}|0", folder)
+        assert omnivoice.pick_voice("Male", "Elf")[1] == "elf_male"
+
+    @pytest.mark.parametrize(
+        "name, group",
+        [
+            ("Aragorn", "man_male"),
+            ("Éowyn", "man_female"),
+            ("Merry", "hobbit_male"),
+            ("Lord Elrond", "elf_male"),
+            ("Tom Bombadil", "man_male"),
+            ("Gandalf", "man_male"),
+            ("Task Collection Box", None),
+        ],
+    )
+    def test_well_known_names(self, database, name, group):
+        gender, race, found = database.lookup(name)
+        assert (voice_group(gender, race), found) == (group, name)
 
 
 class TestLibrary:

@@ -207,6 +207,14 @@ One table maps every race name to a voice group, shared by both engines. `Men`, 
 `Beorning` become man, `Zhélruka` dwarf, and so on. Animals and spirits keep the narrator. Spelling faults in gender are
 mapped too.
 
+Added in ticket #12:
+- Beings that speak like people but have no voices of their own, such as ents, orcs, Gandalf (Maia) and the dead, use the
+  voices for men. Kokoro did that already. So "spirits" in the answer above no longer holds; animals, monsters and things
+  do keep the narrator, now with Kokoro too.
+- A voice group that the user made for exactly one race, such as `high_elf_male`, goes before the table.
+- The table is in `khazad/voices/peoples.py`. A test fails when the database gets a race that is not in it.
+- A remembered narrator voice is looked up again in the database, so a correction in `npc_manual.csv` works for it too.
+
 **Q28. And NPCs already remembered as narrator?**
 They get a new voice once, if the table now knows their race. All other remembered voices stay.
 
