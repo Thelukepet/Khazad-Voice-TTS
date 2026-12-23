@@ -216,6 +216,13 @@ def test_the_report_has_no_private_details(computer, capsys):
     assert str(Path.home()) not in text
 
 
+def test_a_command_with_a_name_left_out_is_explained(computer, capsys):
+    computer.voice.before_generate = lambda text: sys.exit("run /home/someone/venv/bin/python")
+    _, _, text = computer.check(capsys)
+    assert "run /home/(user)/venv/bin/python" in text
+    assert "Fill it in when you copy a command" in text
+
+
 def test_a_name_in_a_file_name(computer, capsys):
     computer.settings.change("PlayerIdentity", {"character_name": "Luthred"})
     computer.voice.before_generate = lambda text: sys.exit("Cloning Luthred_1.flac, not Luthredson.flac")

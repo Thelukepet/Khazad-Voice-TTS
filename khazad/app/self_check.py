@@ -168,11 +168,14 @@ class _Report:
     def __init__(self, console: TextIO, noise: TextIO):
         self.failed: list[str] = []
         self._notes: list[str] = []
+        self._name_left_out = False
         self._console = console
         self._noise = noise  # Only shown when something failed
 
     def write(self, text: str) -> None:
-        print(_without_private_details(text), file=self._console, flush=True)
+        text = _without_private_details(text)
+        self._name_left_out = self._name_left_out or "(user)" in text
+        print(text, file=self._console, flush=True)
 
     def add(self, part: Part) -> bool:
         """Check this part and print the result. Returns whether it works."""
@@ -202,6 +205,8 @@ class _Report:
         if lines:
             self.write("\nMessages during the check:\n" + "\n".join(lines))
         self.write(f"\nDoes not work: {', '.join(self.failed)}. Follow the steps after -> and check again.")
+        if self._name_left_out:
+            self.write("(user) stands for your user name. Fill it in when you copy a command.")
 
 
     def _messages(self) -> Iterator[str]:
