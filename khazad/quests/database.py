@@ -60,6 +60,8 @@ class NPCDatabaseSQLite:
         The active SQLite connection.
     all_names : list[str]
         Sorted list of lowercase NPC names, cached for fuzzy matching.
+    title_count : int
+        How many different quest titles there are.
     """
 
     def __init__(self, db_path: Optional[str] = None):
@@ -122,6 +124,7 @@ class NPCDatabaseSQLite:
             )
             passage_count += 1
 
+        self.title_count = len(self._titles)
         log.info(
             f"Database ready: {len(self.all_names)} NPCs, "
             f"{len(quests)} quests, "

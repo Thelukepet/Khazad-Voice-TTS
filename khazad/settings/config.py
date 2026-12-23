@@ -4,6 +4,7 @@
 import configparser
 import io
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -330,10 +331,8 @@ class ConfigManager(metaclass=SingletonMeta):
                     ),
                 ]
 
-                # Default fallback
-                self._cached_tesseract_cmd = (
-                    r"C:\Program Files\Tesseract-OCR\tesseract.exe"
-                )
+                # Otherwise the one on the PATH. Without that, the first place, which then shows in the error
+                self._cached_tesseract_cmd = shutil.which("tesseract") or possible_paths[0]
 
                 for p in possible_paths:
                     if os.path.exists(p):

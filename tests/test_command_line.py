@@ -19,7 +19,7 @@ def started(monkeypatch, restart):
 
     started = []
     monkeypatch.setattr(
-        "khazad.app.command_line.start_mode",
+        "khazad.app.modes.start_mode",
         lambda mode, device, voice_mix=False: started.append((mode, device, voice_mix)),
     )
     monkeypatch.setattr(

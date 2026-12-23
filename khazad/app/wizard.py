@@ -5,7 +5,6 @@ import sys
 from pathlib import Path
 
 # > Local Dependencies
-from khazad.quests.word_choices import GENDERS
 from khazad.settings.config import ConfigManager
 from khazad.settings.logs import setup_logger
 
@@ -193,6 +192,8 @@ def _identity_choice() -> None:
     print()
     print("Is your character male or female? Some texts have a different word for each,")
     print("such as 'brother' and 'sister'.")
+    from khazad.quests.word_choices import GENDERS  # Needs a package, and the self check must start without it
+
     for i, gender in enumerate([*GENDERS, _NO_GENDER], 1):
         print(f"  {i}. {gender}")
     gender = _ask(

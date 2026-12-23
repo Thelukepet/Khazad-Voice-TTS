@@ -30,14 +30,23 @@ def install() -> Path:
 def update() -> None:
     """Replace an installed plugin that is older than the shipped one. Never stops the program."""
     try:
-        installed = _version(_installed_folder() / DESCRIPTION)
-        if installed is None or installed >= _version(SHIPPED / DESCRIPTION):
+        installed = installed_version()
+        if installed is None or installed >= shipped_version():
             return
         folder = install()
     except (OSError, UnicodeDecodeError) as error:
         log.warning(f"The game plugin could not be updated: {error}")
         return
     print(f"The game plugin in {folder} was updated. Restart the game to use the new version.")
+
+
+def installed_version() -> tuple[int, ...] | None:
+    """The version in the game folder, or None when it is not installed."""
+    return _version(_installed_folder() / DESCRIPTION)
+
+
+def shipped_version() -> tuple[int, ...]:
+    return _version(SHIPPED / DESCRIPTION)
 
 
 def _installed_folder() -> Path:

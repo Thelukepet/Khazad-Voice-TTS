@@ -34,6 +34,14 @@ def normalize_audio_rms(audio_data: np.ndarray, target_db: float = -20.0) -> np.
     return normalized
 
 
+def chosen_volume(backend_id: str) -> float:
+    """The volume that the user chose for this voice engine."""
+    settings = ConfigManager()
+    if backend_id == "omnivoice":
+        return settings.get_float("TTSSettings", "omnivoice_volume", fallback=0.5)
+    return settings.get_float("TTSSettings", "default_volume", fallback=0.4)
+
+
 def play_audio(
     audio_data: np.ndarray,
     samplerate: int,

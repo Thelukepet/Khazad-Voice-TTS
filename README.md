@@ -281,6 +281,17 @@ Want to add a specific voice to the game? The **Configuration Suite** allows you
 
 ## FAQ & Troubleshooting
 
+**Q: Something does not work. How do I find out what?**
+
+* Start Khazad without arguments and choose **Check Khazad**, or run the check in a command window in the folder of Khazad:
+  ```text
+  venv\Scripts\python.exe main.py --check        (Windows)
+  venv/bin/python main.py --check                 (Linux)
+  ```
+* It tests every part and speaks one sentence. Behind each part is `OK`, `FAIL` with a step that repairs it, or `NOTE` for something you may not need.
+* It uses the voice engine you chose last. Add `--device cpu` or `--device gpu` for the other one, and `--no-sound` to skip playing the sentence.
+* Still stuck? Paste the whole text in an [issue](https://github.com/Thelukepet/Khazad-Voice-TTS/issues). Your character name is left out and your home folder is shortened.
+
 **Q: The voices are too slow / too silent for me.**
 
 * Run the configuration script and adjust the **Volume** and **TTS Speed** sliders. You can test the changes immediately in the "Tester" tab.

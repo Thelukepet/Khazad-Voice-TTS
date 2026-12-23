@@ -12,7 +12,7 @@ from khazad.reading.quest_text import QuestText, QuestTextLine, tag_quoted_lines
 from khazad.settings.config import ConfigManager
 from khazad.settings.logs import setup_logger
 from khazad.speech.base import explain, is_silent
-from khazad.speech.playback import play_audio, stop_audio
+from khazad.speech.playback import chosen_volume, play_audio, stop_audio
 from khazad.voices.selection import VoiceSelection
 
 log = setup_logger("SPEECH")
@@ -217,12 +217,7 @@ class Speaker:
         """Play one clip. Returns why that failed, or an empty text."""
         voice_label = "NPC" if any(line.is_quoted for line in clip.lines) else "Narrator"
         log.info(f"Speaking [{voice_label}]: {clip.text}")
-        _cfg = ConfigManager()
-        volume = (
-            _cfg.get_float("TTSSettings", "omnivoice_volume", fallback=0.5)
-            if self.backend_id == "omnivoice"
-            else _cfg.get_float("TTSSettings", "default_volume", fallback=0.4)
-        )
+        volume = chosen_volume(self.backend_id)
         try:
             play_audio(clip.audio, self.tts.samplerate, volume=volume, stop_event=stopped)
         except Exception as error:
