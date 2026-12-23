@@ -141,6 +141,9 @@ class Clock:
     def time(self) -> float:
         return time.time() + self.offset
 
+    def monotonic(self) -> float:
+        return time.monotonic() + self.offset
+
     def advance(self, seconds: float) -> None:
         self.offset += seconds
 
@@ -159,6 +162,7 @@ class FakeVoice:
     """A voice engine whose voice IDs say whom they were picked for, such as ``Male Dwarf``."""
 
     samplerate = 24000
+    notice = ""
 
     def __init__(self):
         self.backend_id = "kokoro"

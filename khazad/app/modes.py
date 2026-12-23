@@ -14,6 +14,7 @@ from khazad.screen.grab import take_screenshot
 from khazad.screen.layout import static_box_is_drawn
 from khazad.settings.config import ConfigManager
 from khazad.settings.logs import setup_logger
+from khazad.speech.base import explain
 from khazad.speech.engines import get_tts_backend
 from khazad.triggers import plugin
 from khazad.triggers.keys import Keys, chosen_keys, label, listen
@@ -46,14 +47,17 @@ READ_KEY = object()
 def start_mode(mode: str, device: str, voice_mix: bool = False) -> None:
     """Load the voices and run ``retail``, ``static`` or ``echoes`` until the user closes the program."""
     try:
-        narrator = NarratorEngine(NPCDatabaseSQLite(), get_tts_backend(device_choice=device), mode, voice_mix)
-    except Exception as e:
-        log.error(f"Initialization Failed: {e}")
+        voice_engine = get_tts_backend(device_choice=device)
+        narrator = NarratorEngine(NPCDatabaseSQLite(), voice_engine, mode, voice_mix)
+    except (Exception, SystemExit) as e:
+        log.error(f"Initialization Failed: {explain(e)}")
         input("Press Enter to exit...")
         sys.exit(1)
     cfg = ConfigManager()
     max_age = cfg.get_int("TTSSettings", "npc_name_max_age", fallback=60)
     session = Session(mode, narrator, chosen_keys(mode), cfg.script_log_path, max_age)
+    if voice_engine.notice:
+        print(f"\n[PLEASE NOTE] {voice_engine.notice}")
     try:
         session.run()
     except KeyboardInterrupt:

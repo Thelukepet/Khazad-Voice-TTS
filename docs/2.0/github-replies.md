@@ -31,3 +31,9 @@ For Luke to edit and post. Do not post before the fixes are released.
 > Until then you can install from the source code with `Windows/install.bat`.
 
 Before posting: scan the released file and submit it at https://www.microsoft.com/wdsi/filesubmission.
+
+## #44 Closes after opening
+
+> Thanks for reporting this. A likely cause: Kokoro needs an English language model that the installer did not install.
+> When it could not download that itself, the program closed without a message. The next version says what is missing and
+> how to repair it. If it still closes, please send the text from the window.

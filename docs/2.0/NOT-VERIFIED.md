@@ -193,3 +193,21 @@ Checked here: the choice of voice for all 6,373 NPCs with both engines, and the 
     - Expected: the log says `NPC Name:` with the right name.
 47. **Echoes without a nameplate.** Read a quest while the name box shows no name. Expected: the narrator voice, unless the
     quest text in the database tells who speaks.
+
+## Ticket #13: speech that fails
+
+Checked here: Kokoro on the CPU with torch 2.12 and 2.16, with imitated errors, silence and a hang, and Kokoro taking over
+when the OmniVoice package is missing. OmniVoice itself was imitated. Not checked:
+
+48. **OmniVoice on your graphics card.** Start Retail with the GPU and let it read a long quest.
+    - Expected: it speaks as before, without `Not spoken:` in the window.
+49. **OmniVoice that cannot start.** Fill the memory of the graphics card first, for example with a game on high settings.
+    - Expected: Khazad starts with Kokoro, and `[PLEASE NOTE]` in the window says why.
+50. **A slow PC.** One piece of speech may take 120 seconds. After that Khazad skips the rest of the text and says so.
+    - Try OmniVoice without a graphics card if you can. If normal speech takes longer than that, the limit is too low.
+51. **No sound device.** Turn off all output devices in Windows and read a quest.
+    - Expected: `Not spoken:` with the reason, and after three times the rest of the text is skipped. Turn a device on again
+      and read another quest. If it stays silent, restart Khazad: the sound package may keep its old device list.
+52. **The repair commands under Windows.** Only when Khazad says that the English language model is missing: copy the two
+    commands from the window into a command window (cmd). Expected: Khazad starts after that. In PowerShell a line that
+    starts with a quoted path needs `& ` in front of it.

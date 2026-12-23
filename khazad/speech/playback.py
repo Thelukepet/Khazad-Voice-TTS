@@ -43,6 +43,7 @@ def play_audio(
     """
     Plays audio using sounddevice.
     Uses a polling loop instead of sd.wait() to ensure it can be interrupted immediately.
+    Raises when there is no working sound device.
 
     Parameters
     ----------
@@ -62,33 +63,29 @@ def play_audio(
         _cfg = ConfigManager()
         volume = _cfg.get_float("TTSSettings", "default_volume", fallback=0.4)
 
-    try:
-        # 1. Normalize & Apply Volume
-        clean_audio = normalize_audio_rms(audio_data)
-        final_audio = clean_audio * volume
+    # 1. Normalize & Apply Volume
+    clean_audio = normalize_audio_rms(audio_data)
+    final_audio = clean_audio * volume
 
-        # 2. Calculate Duration
-        duration = len(final_audio) / samplerate
+    # 2. Calculate Duration
+    duration = len(final_audio) / samplerate
 
-        # 3. Start Playback (Non-blocking)
-        sd.play(final_audio, samplerate)
+    # 3. Start Playback (Non-blocking)
+    sd.play(final_audio, samplerate)
 
-        # 5. Smart Sleep Loop (Interruptible)
-        start_time = time.time()
-        while time.time() - start_time < duration:
-            # Check if the stop key was pressed
-            if stop_event is not None and stop_event.is_set():
-                sd.stop()  # Kill hardware stream immediately
-                return
+    # 4. Smart Sleep Loop (Interruptible)
+    start_time = time.time()
+    while time.time() - start_time < duration:
+        # Check if the stop key was pressed
+        if stop_event is not None and stop_event.is_set():
+            sd.stop()  # Kill hardware stream immediately
+            return
 
-            # Sleep in small chunks to remain responsive
-            time.sleep(0.05)
+        # Sleep in small chunks to remain responsive
+        time.sleep(0.05)
 
-        # Ensure stream is totally finished before returning (optional but safe)
-        sd.stop()
-
-    except Exception as e:
-        log.error(f"Audio Playback Error: {e}")
+    # Ensure stream is totally finished before returning (optional but safe)
+    sd.stop()
 
 
 def stop_audio() -> None:

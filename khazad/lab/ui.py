@@ -9,6 +9,7 @@ from khazad.lab import preview
 from khazad.lab import settings_page as cfg
 from khazad.quests.word_choices import GENDERS
 from khazad.settings.config import DEFAULT_READ_KEY, DEFAULT_STOP_KEY
+from khazad.speech.base import explain
 from khazad.triggers.keys import OFFERED
 
 
@@ -145,9 +146,11 @@ def create_ui() -> gr.Blocks:
                             else "**Quest giver:** unknown, so this is the narrator "
                             "voice. In the game the NPC you click gets its own voice."
                         )
+                        if voice["notice"]:
+                            info += f"\n\n**Please note:** {voice['notice']}"
                         return info, (rate, wav)
-                    except Exception as e:
-                        return (f"*Preview failed: {e}*", None)
+                    except (Exception, SystemExit) as e:
+                        return f"Preview failed:\n\n```\n{explain(e)}\n```", None
 
                 def gs_save(vol, speed, shown):
                     msg, shown["guided"] = cfg.save_changes(

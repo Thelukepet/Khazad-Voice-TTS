@@ -12,12 +12,12 @@ Line numbers are for `f7072a5`. Since ticket #2 most faults have a test that fai
 
 | ID | Problem | Checked | Issue |
 |---|---|---|---|
-| A1 | **Kokoro closes the program on a one-click install.** The installer makes the environment with `uv`, which has no `pip`. On first start Kokoro's text library asks `pip` for a language model, fails, and calls `SystemExit(1)`. `except Exception` in `engine_startup.py:45` does not catch that, so there is no message | Ran, on Linux with the same `uv` steps | #44, #47 likely |
-| A2 | **A fresh install picks untested versions.** `uv.lock` is ignored by all three installers. Today that gives torch 2.16, where Kokoro stops with `torch.jit has no attribute 'script'`. With the locked torch 2.12 plus the language model it speaks: 11 s to start, 2.5 s to make 3 s of audio | Ran | #47, #40, #42 |
+| A1 | **Kokoro closes the program on a one-click install.** The installer makes the environment with `uv`, which has no `pip`. On first start Kokoro's text library asks `pip` for a language model, fails, and calls `SystemExit(1)`. `except Exception` in `engine_startup.py:45` does not catch that, so there is no message. Fixed in ticket #13: Khazad says how to repair it. The installers get the model in ticket #15 | Ran, on Linux with the same `uv` steps | #44, #47 likely |
+| A2 | **A fresh install picks untested versions.** `uv.lock` is ignored by all three installers. Today that gives torch 2.16, where Kokoro stops with `torch.jit has no attribute 'script'`. With the locked torch 2.12 plus the language model it speaks: 11 s to start, 2.5 s to make 3 s of audio. Kokoro speaks with torch 2.16 since ticket #13. Fixed versions: ticket #15 | Ran | #47, #40, #42 |
 | A3 | `nltk` 3.10.1 contains the import block from issue #42. Versions 3.9.4, 3.10.0, 3.10.2 and 3.10.3 do not have that file, and 3.10.4 imports fine. Same cause as A2: nothing is pinned | Ran | #42 |
 | A4 | Installers say "complete" after required packages failed (`installer/setup.py:1124`, `Windows/install.bat:91`, `Linux/install.sh:119`) | Read | #47 |
-| A5 | If speech generation raises an error, the program waits forever (`engine.py:557-611`) | Ran | #47 |
-| A6 | OmniVoice turns errors into empty audio, and the engine skips it silently and counts it as played (`omnivoice.py:192`, `engine.py:627`) | Ran for the engine, read for OmniVoice | #47 |
+| A5 | If speech generation raises an error, the program waits forever (`engine.py:557-611`). Fixed in ticket #13 | Ran | #47 |
+| A6 | OmniVoice turns errors into empty audio, and the engine skips it silently and counts it as played (`omnivoice.py:192`, `engine.py:627`). Fixed in ticket #13 | Ran for the engine, read for OmniVoice | #47 |
 | A7 | `Windows/configure.bat` calls bare `pip`, which `uv` environments lack. Its `&` in `title` runs `LAB` as a command. Its FFmpeg "y" answer never works, because `!install_choice!` needs delayed expansion | Read | #42 |
 | A8 | If the screen grab fails in Echoes, two values are returned where three are expected, and the program stops (`utils.py:1155`). Fixed in ticket #6 | Ran for the return value | |
 | A9 | Reading stops when the NLTK sentence data is missing. The app downloads `punkt`, but NLTK needs `punkt_tab`. Only the installers fetch that one. Fixed in ticket #8 | Ran, in an empty home folder | |
