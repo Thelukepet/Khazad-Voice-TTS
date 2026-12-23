@@ -211,3 +211,16 @@ when the OmniVoice package is missing. OmniVoice itself was imitated. Not checke
 52. **The repair commands under Windows.** Only when Khazad says that the English language model is missing: copy the two
     commands from the window into a command window (cmd). Expected: Khazad starts after that. In PowerShell a line that
     starts with a quoted path needs `& ` in front of it.
+
+## Ticket #14: the check command
+
+Checked here: the whole check on Linux with Kokoro, also without internet, and with parts broken on purpose. There is no
+sound device here, so playing was only imitated. Not checked:
+
+53. **The check on your Windows PC.** In the folder of Khazad run `venv\Scripts\python.exe main.py --check`.
+    - Expected: `OK` for every part, and you hear one sentence. `echo %ERRORLEVEL%` right after it says 0.
+    - Your Windows user name and character name are nowhere in the text. The home folder is `%USERPROFILE%`.
+54. **With your graphics card.** Run it with `--device gpu`.
+    - Expected: `OmniVoice (GPU) made ... seconds of speech`, and you hear it.
+55. **Tesseract somewhere else.** With Tesseract on the PATH but not in `Program Files`, and `tesseract_cmd = auto`.
+    - Expected: the check finds it.

@@ -8,7 +8,7 @@ For Luke to edit and post. Do not post before the fixes are released.
 > get versions that do not work together. It also said "complete" when a package had failed. The next version installs
 > tested versions, checks that the voices load before it finishes, and shows an error when no sound could be made.
 >
-> If it still fails after that, please send the text from the installer window and tell me CPU or GPU.
+> If it still fails after that, start Khazad, choose "Check Khazad" in the menu and paste the text here.
 
 ## #46 Hotkeys, auto-trigger and capture resolution
 
@@ -36,4 +36,4 @@ Before posting: scan the released file and submit it at https://www.microsoft.co
 
 > Thanks for reporting this. A likely cause: Kokoro needs an English language model that the installer did not install.
 > When it could not download that itself, the program closed without a message. The next version says what is missing and
-> how to repair it. If it still closes, please send the text from the window.
+> how to repair it. If it still closes, run `main.py --check` in a command window and paste the text here.

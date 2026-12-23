@@ -1,9 +1,22 @@
 """Log lines on the console."""
 
 import logging
+import sys
 
 _loggers = {}
 _level = "INFO"
+
+
+class _Console(logging.StreamHandler):
+    """Writes to what the console is at that moment, because the self check catches what is written."""
+
+    @property
+    def stream(self):
+        return sys.stderr
+
+    @stream.setter
+    def stream(self, _):
+        pass
 
 
 def setup_logger(name: str) -> logging.Logger:
@@ -11,7 +24,7 @@ def setup_logger(name: str) -> logging.Logger:
     logger = logging.getLogger(name)
     logger.setLevel(_level)
     if not logger.handlers:
-        handler = logging.StreamHandler()
+        handler = _Console()
         handler.setFormatter(
             logging.Formatter(
                 "%(asctime)s - [%(name)s] - %(levelname)s - %(message)s",

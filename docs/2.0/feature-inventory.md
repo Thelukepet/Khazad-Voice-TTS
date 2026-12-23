@@ -9,7 +9,7 @@ Step D checks the final product against this list. Baseline: branch `main` at `f
 
 | ID | Entry point | What the user gets | Protected |
 |---|---|---|---|
-| E1 | `python main.py` (no arguments) | First run: setup wizard, then the narrator starts. Later: menu with 9 choices | wizard partly, menu no |
+| E1 | `python main.py` (no arguments) | First run: setup wizard, then the narrator starts. Later: menu with 9 choices. Since #14 choice 10 is E14 | wizard partly, menu no |
 | E2 | `--mode retail\|static\|echoes` | Starts that mode directly, never the wizard | no |
 | E3 | `--device cpu\|gpu` | Skips the audio engine question. Without it the user is asked at every start | no |
 | E4 | `--voice-mix` | Two voices: NPC for quoted text, narrator for the rest (experimental) | partly |
@@ -22,6 +22,7 @@ Step D checks the final product against this list. Baseline: branch `main` at `f
 | E11 | `Linux/*.sh`, same six names | Same as E9 and E10. `install.sh` also takes `--python-bin` and writes three `.desktop` files | no |
 | E12 | `Khazad-Voice-Setup.exe` | Install, update or reinstall wizard; GPU detection; launch buttons; four desktop shortcuts | no |
 | E13 | `khazad` console command | Declared in `pyproject.toml`; the built wheel has no `main.py`, so it does not work outside a source tree | no |
+| E14 | `--check`, with `--device` and `--no-sound` | New in #14. Tests every part, speaks one sentence, and returns 0 when all required parts work | yes |
 
 **Outside contracts.** Desktop shortcuts already on users' machines run `venv\Scripts\python.exe main.py --mode ...` from
 the install folder. The released 3.x installer downloads GitHub `main` when a user presses Update, reads

@@ -1,27 +1,34 @@
-"""The arguments and the menu."""
+"""The arguments and the menu.
+
+Modules that need other packages are imported where they are used. So ``--check`` can start when a package is missing.
+"""
 
 # > Standard Library
 import argparse
 import os
+import sys
 
 # > Local Dependencies
-from khazad.app import wizard
-from khazad.app.modes import start_mode
+from khazad.app import self_check, wizard
 from khazad.settings.config import ConfigManager
 from khazad.settings.logs import set_log_level
-from khazad.settings.migration import take_over_files_of_version_3
 from khazad.triggers import plugin
+
+
+def _keep_models_in_user_folder() -> None:
+    """Force AI models to download into the user data directory."""
+    models = ConfigManager.USER_DATA_DIR / "models"
+    os.environ["HF_HOME"] = str(models / "huggingface")
+    os.environ["TORCH_HOME"] = str(models / "torch")
 
 
 def _prepare_settings() -> None:
     """Apply the settings that must be known before the first step runs."""
+    from khazad.settings.migration import take_over_files_of_version_3
+
     cfg = ConfigManager()
     set_log_level(cfg.get_str("LogSettings", "log_level", fallback="INFO"))
     take_over_files_of_version_3()
-    # Force AI models to download into the user data directory
-    models = cfg.USER_DATA_DIR / "models"
-    os.environ["HF_HOME"] = str(models / "huggingface")
-    os.environ["TORCH_HOME"] = str(models / "torch")
 
 
 def _run_calibration(mode: str):
@@ -57,6 +64,11 @@ def _run_install_plugin():
     print("Restart the game, or type /plugins refresh in the chat when it was not installed before.")
 
 
+def _run_check(device: str | None = None, play: bool = True) -> None:
+    """Check every part, and end the program with 0 only when all required parts work."""
+    sys.exit(0 if self_check.run(device, play) else 1)
+
+
 def _start_engine(mode: str, device: str, voice_mix: bool = False) -> None:
     """Start the narrator, ensuring the character identity is known.
 
@@ -66,6 +78,8 @@ def _start_engine(mode: str, device: str, voice_mix: bool = False) -> None:
     it has never been configured, the user is asked now - this is what
     replaces the generic 'Traveler' fallback with the real name.
     """
+    from khazad.app.modes import start_mode
+
     wizard.ensure_player_identity()
     start_mode(mode, device, voice_mix=voice_mix)
 
@@ -115,6 +129,16 @@ def get_args():
         action="store_true",
         help="Run the first-time setup wizard again",
     )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Check every part and speak one sentence. Paste the result in an issue when something is wrong",
+    )
+    parser.add_argument(
+        "--no-sound",
+        action="store_true",
+        help="With --check: make the sentence, but do not play it",
+    )
     return parser.parse_args()
 
 
@@ -153,9 +177,10 @@ def _interactive_menu():
     print("  7. Start Retail Mode + Voice Mix (Experimental)")
     print("  8. Start Echoes Mode + Voice Mix (Experimental)")
     print("  9. Start Static Mode + Voice Mix (Experimental)")
+    print(" 10. Check Khazad (says what is wrong)")
     print()
 
-    choice = input("Enter choice (1-9): ").strip()
+    choice = input("Enter choice (1-10): ").strip()
 
     match choice:
         case "1":
@@ -176,16 +201,21 @@ def _interactive_menu():
             _start_engine("echoes", _select_device(), voice_mix=True)
         case "9":
             _start_engine("static", _select_device(), voice_mix=True)
+        case "10":
+            _run_check()
         case _:
             print(f"Invalid choice: {choice}")
 
 
 def main():
     """Main entry point for Khazad-Voice TTS."""
-    _prepare_settings()
-    print_header()
-
     args = get_args()
+    print_header()
+    _keep_models_in_user_folder()
+    if args.check:
+        # Before the settings are prepared, because that can fail when something is wrong
+        _run_check(args.device, play=not args.no_sound)
+    _prepare_settings()
 
     # First-run wizard (also via --setup): only gates the bare
     # interactive launch. An explicit command (--mode, --voice-lab,

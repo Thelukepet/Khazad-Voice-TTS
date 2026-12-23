@@ -240,3 +240,11 @@ def test_the_standard_key_of_retail_cannot_be_the_stop_key(save_keys):
     assert "cannot both read and stop" in save_keys(False, "", "mouse4", "mouse4", "middle_mouse")
     assert key_settings() == [False, *KEYS[1:]]
     assert "cannot both" not in save_keys(True, "", "mouse4", "mouse4", "middle_mouse")
+
+
+def test_tesseract_on_the_path_is_found_on_windows(monkeypatch, restart):
+    settings = restart()
+    monkeypatch.setattr("khazad.settings.config.sys.platform", "win32")
+    monkeypatch.setattr("khazad.settings.config.os.path.exists", lambda path: False)
+    monkeypatch.setattr("khazad.settings.config.shutil.which", lambda name: r"D:\Tools\tesseract.exe")
+    assert settings.tesseract_cmd == r"D:\Tools\tesseract.exe"
