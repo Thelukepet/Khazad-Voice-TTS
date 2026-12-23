@@ -893,7 +893,7 @@ class InstallerApp:
 
 def main():
     root = tk.Tk()
-    app = InstallerApp(root)
+    InstallerApp(root)
     root.mainloop()
 
 

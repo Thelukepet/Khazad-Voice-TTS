@@ -36,7 +36,8 @@
 * [Configuration & Performance Test](#-configuration--performance-test)
 * [Calibration (Important)](#calibration-important)
 * [Usage & Modes](#usage--modes)
-* [🧪 TTS Tester & Custom Voices](#-tts-tester--custom-voices)
+   * [Keys](#keys)
+* [🧪 OmniVoice Tester & Custom Voices](#-omnivoice-tester--custom-voices)
 * [FAQ & Troubleshooting](#faq--troubleshooting)
 * [Credits](#credits)
 
@@ -107,13 +108,13 @@ Required for Retail mode to identify NPC metadata (Race/Gender) for accurate voi
 
 That's it! No manual Python or Git installation required.
 
-> **Manual alternative:** If you prefer, clone this repository and run **`Windows/install.bat`**. You will need **Python 3.12** installed and on your PATH. Python 3.13 and newer do not work. The steps are the same as in the one-click installer.
+> **Manual alternative:** If you prefer, download the zip of this repository (**Code**, then **Download ZIP**), unpack it and run **`Windows/install.bat`**. You will need **Python 3.12** installed and on your PATH. Python 3.13 and newer do not work. The steps are the same as in the one-click installer.
 
 > **Is the download the real one?** Next to the installer is `Khazad-Voice-Setup.exe.sha256`. Run `certutil -hashfile Khazad-Voice-Setup.exe SHA256` in a command window and compare the two texts.
 
 ### Linux (Manual)
 
-1.  Clone or download this repository.
+1.  Download the zip (**Code**, then **Download ZIP**) and unpack it. A clone also works, but is much larger: it includes the test screenshots.
 2.  Install Python3.12 _specifically_.
     * If your Distribution doesn't provide this version of Python, use `pyenv` or `uv` to install it. Python 3.13 and newer do not work.
     * On Debian and Ubuntu you also need the package `python3.12-venv`.
@@ -153,13 +154,13 @@ Use this tab to adjust volume, speed, and quality settings.
     * Stick to the **CPU Mode** panel.
 * **GPU Users (OmniVoice):**
     * Use the **GPU Mode** panel.
-    * **Diffusion Steps:** Default is `16`. Lower to `8` for speed, raise to `32` for higher audio fidelity.
+    * **Diffusion Steps:** Default is `16`, the best quality. Lower to `8` for more speed.
     * Set **Chunk Size** to `1 (Ultra Fast)` if the speed is still too slow after lowering the Diffusion Steps.
 * **Detection:**
     * If you did not install Tesseract in the default `C:/` drive (Windows), enter your custom path here. Linux users generally do not need to change this if installed via package manager.
 
 ### 2. Performance Check (OmniVoice)
-If you are using the GPU model, switch to the **TTS Tester** tab to verify your system speed.
+If you are using the GPU model, switch to the **OmniVoice Tester & Custom Voice Adder** tab to verify your system speed.
 
 ![OmniVoice Tester Screenshot](docs/images/tts_tester.png)
 
@@ -182,8 +183,8 @@ The easiest way: take a screenshot of your game with a quest window open and let
 1. Open the game and a quest window (fully visible, not covered by other panels).
 2. Take a screenshot (e.g. `Win + Print Screen` on Windows).
 3. Either:
-   - open the **Voice Lab** (`khazad --voice-lab`), go to the **Screenshot Tester** tab, upload the screenshot and press **✨ Calibrate from this screenshot**, or
-   - run the setup wizard (`khazad --setup`) and answer **y** when it offers screenshot calibration, then enter the screenshot's file path.
+   - open the **Voice Lab** (`Windows/configure.bat` or `./Linux/configure.sh`), go to the **Screenshot Tester** tab, upload the screenshot and press **✨ Calibrate from this screenshot**, or
+   - run the setup wizard (`venv/bin/python main.py --setup`, on Windows `venv\Scripts\python.exe main.py --setup`) and answer **y** when it offers screenshot calibration, then enter the screenshot's file path.
 
 Khazad locates the quest-window anchors on your screenshot, writes the calibration files, and reports the match quality. If it cannot find the window reliably, it tells you what was weak - retake the screenshot with the window fully visible, or fall back to Static Mode (below).
 
@@ -192,8 +193,11 @@ Khazad locates the quest-window anchors on your screenshot, writes the calibrati
 Use this if the quest window is not found with your UI skin, also after calibration. It manually defines a fixed reading zone. The trade-off is that the quest window must NOT be moved after calibration.
 
 1. Open LOTRO with a quest window visible.
-2. Run the static calibration script.
-3. Draw a single box around the quest text body area (inside the main text area).
+2. Run `Windows/calibrate_static.bat` (or `./Linux/calibrate_static.sh`).
+3. Draw a single box around the quest text, like the blue one here:
+
+   ![A quest window with a blue box around the text on the left](docs/images/static_quest_window_mode.png)
+
 4. Choose the key or mouse button that reads the text.
 5. Launch using `Windows/start_static.bat` (or `./Linux/start_static.sh`).
 
@@ -264,7 +268,7 @@ You can use a letter or another single character, `f1` to `f20`, `insert`, `dele
 
 ---
 
-## 🧪 TTS Tester & Custom Voices
+## 🧪 OmniVoice Tester & Custom Voices
 
 Want to add a specific voice to the game? The **Configuration Suite** allows you to test audio samples, verify how they sound with the AI, and automatically install them into the correct game folders.
 
@@ -272,7 +276,7 @@ Want to add a specific voice to the game? The **Configuration Suite** allows you
 
 1.  Run **`Windows/configure.bat`** (or `./Linux/configure.sh`).
     * *Note: This may ask to install FFmpeg via Winget/package manager on the first run. You can say no and install it later.*
-2.  Switch to the **TTS Tester & Voice Adder** tab.
+2.  Switch to the **OmniVoice Tester & Custom Voice Adder** tab.
 3.  **Input Audio:**
     * **Upload:** Drag and drop a `.wav` or `.mp3` file of a voice you want to clone. Should be at least 4 seconds long and ideally around 20 seconds. Longer audio samples will be trimmed to 20s.
     * **Library:** Or select an existing voice from the library to test.
@@ -314,7 +318,7 @@ Want to add a specific voice to the game? The **Configuration Suite** allows you
 
 **Q: Can I add my own custom voice references?**
 
-* Yes! Use the **TTS Tester & Voice Adder** in the configuration suite. It handles the file placement and transcription for you.
+* Yes! Use the **OmniVoice Tester & Custom Voice Adder** in the configuration suite. It handles the file placement and transcription for you.
 * Your voices are saved in `voices` in your user folder, with one folder per group, such as `elf_male`. Next to each recording is a `.txt` file with what is said in it.
 
 **Q: An NPC has the voice of the wrong race or gender. Can I correct that?**
@@ -352,6 +356,8 @@ Want to add a specific voice to the game? The **Configuration Suite** allows you
 * **Voice Reference (Dr John Hall):** "[Voice of Dr John Hall](https://commons.wikimedia.org/wiki/File:Dr_John_Hall_voice.ogg)" by VocalEyes, via Wikimedia Commons. Used under Creative Commons Attribution (CC BY) license. Modified for use as a voice cloning reference.
 
 ## Contributions
+Want to change something yourself? [CONTRIBUTING.md](CONTRIBUTING.md) shows where each step lives and how to test it.
+
 * **Linux Port:** Thanks to [Marco Di Fresco](https://github.com/marcodifresco) for porting the application to Linux (Bash scripts and cross-platform compatibility).
 * **GPU Driver & CUDA Improvements:** Thanks to [cyberox](https://github.com/cyberox) for adding CUDA 12.6 support, improving GPU auto-detection, and modernizing the installer's driver selection across all platforms.
 * **Linux Fixes & Improvements:** Thanks to [Jonas-Schoenbach](https://github.com/Jonas-Schoenbach) for desktop file integration, `--python-bin` and `--device` CLI arguments, Tesseract Linux support, and various Linux usability fixes.

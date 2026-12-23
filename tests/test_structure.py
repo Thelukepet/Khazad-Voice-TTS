@@ -1,9 +1,12 @@
 """What the folders of the code promise."""
 
+import io
 import os
+import re
 import sqlite3
 import subprocess
 import sys
+import tarfile
 
 import pytest
 
@@ -96,3 +99,60 @@ def test_a_step_does_not_know_who_uses_it(step):
     for path in (PROJECT_ROOT / "khazad" / step).glob("*.py"):
         text = path.read_text(encoding="utf-8")
         assert "khazad.app" not in text and "khazad.lab" not in text, path.name
+
+
+@pytest.fixture(scope="module")
+def download():
+    """The names of the files that a player downloads. GitHub makes the zip in the same way."""
+    if not (PROJECT_ROOT / ".git").exists():
+        pytest.skip("needs git")
+    archive = subprocess.run(
+        ["git", "archive", "--worktree-attributes", "HEAD"], cwd=PROJECT_ROOT, capture_output=True, check=True
+    )
+    with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as files:
+        return {member.name for member in files if member.isfile()}
+
+
+def test_the_download_has_nothing_that_only_developers_need(download):
+    unwanted = ("experiments/", "tests/", "eval/", "docs/2.0/", "docs/review/", "docs/agents/", ".github/")
+    assert [name for name in download if name.startswith(unwanted) or name.endswith(".ipynb")] == []
+
+
+def test_the_download_has_everything_that_the_program_needs(download):
+    needed = ["khazad", "installer", "Linux", "Windows", "main.py", "pyproject.toml", "logo.ico", "LICENSE", "README.md"]
+    shipped = subprocess.run(
+        ["git", "ls-tree", "-r", "-z", "--name-only", "HEAD", *needed], cwd=PROJECT_ROOT, capture_output=True, check=True
+    )
+    assert set(shipped.stdout.decode().rstrip("\0").split("\0")) - download == set()
+
+
+def test_links_in_the_readme_work_in_the_download(download):
+    text = (PROJECT_ROOT / "README.md").read_text(encoding="utf-8")
+    links = re.findall(r'\]\(([^)#:]+)\)|src="([^":]+)"', text)
+    assert links
+    for link in {a or b for a, b in links}:
+        assert link in download, link
+
+
+def test_every_shipped_template_is_used():
+    source = "".join(path.read_text(encoding="utf-8") for path in (PROJECT_ROOT / "khazad" / "screen").glob("*.py"))
+    for file in (ASSETS / "templates").iterdir():
+        assert file.name in source, file.name
+
+
+def test_git_ignores_no_shipped_file():
+    """Such a file works for the developer, but is silently missing for everyone else."""
+    result = subprocess.run(
+        ["git", "ls-files", "--others", "--ignored", "--exclude-standard", "khazad"],
+        cwd=PROJECT_ROOT, capture_output=True, text=True,
+    )
+    assert [name for name in result.stdout.splitlines() if "__pycache__" not in name] == []
+
+
+def test_the_guide_names_every_folder():
+    text = (PROJECT_ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
+    for folder in (PROJECT_ROOT / "khazad").iterdir():
+        if folder.is_dir() and folder.name != "__pycache__":
+            assert f"`khazad/{folder.name}/`" in text, folder.name
+    for name in re.findall(r"`((?:khazad|tests|installer|eval|docs|experiments|Linux|Windows)/[\w./-]*)`", text):
+        assert (PROJECT_ROOT / name).exists(), name

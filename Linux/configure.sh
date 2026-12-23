@@ -1,13 +1,7 @@
 #!/bin/bash
 
-# Define Colors (Matches the "0B" Aqua/Cyan vibe)
-CYAN='\033[0;36m'
-GREEN='\033[0;32m'
-RED='\033[0;31m'
-NC='\033[0m' # No Color
-
-# Ensure we run from the script folder
-cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit
+source "$(dirname "$(readlink -f "$0")")/_shared.sh"
+prepare "CONFIGURATION"
 
 # Clear screen to mimic cls/@echo off
 clear
@@ -17,14 +11,6 @@ echo -e "${CYAN}                KHAZAD VOICE CONFIGURATION                ${NC}"
 echo -e "${CYAN}    \"Forge your settings. Config your settings for CPU or GPU.\"${NC}"
 echo -e "${CYAN}==========================================================${NC}"
 echo ""
-
-# --- Check for Venv ---
-if [ ! -x venv/bin/python ]; then
-    echo -e "${RED}[ERROR] Virtual environment not found. Run install.sh first.${NC}"
-    echo "Note: Do not copy a 'venv' folder from Windows; it must be recreated on Linux."
-    read -rp "Press Enter to exit..."
-    exit 1
-fi
 
 # --- 1. CHECK FFMPEG ---
 if ! command -v ffmpeg &> /dev/null; then
@@ -50,6 +36,6 @@ fi
 # --- 2. LAUNCH APP ---
 echo ""
 echo -e "${GREEN}[INFO] Starting Voice Lab...${NC}"
-if ! venv/bin/python main.py --voice-lab; then
-    read -rp "An error occurred. Press Enter to exit..."
-fi
+venv/bin/python main.py --voice-lab
+result=$?
+if [ $result -ne 0 ]; then finish $result; fi

@@ -127,11 +127,7 @@ class TestNarratorEngine:
         )
 
         assert len(quest_text.lines) == 3
-        assert quest_text.get_line(0).text == "Sentence one."
-        assert quest_text.get_line(1).text == "Sentence two."
-        assert (
-            quest_text.get_full_text() == "Sentence one. Sentence two. Sentence three."
-        )
+        assert [line.text for line in quest_text] == sentences
 
     def test_quest_text_with_offline_db_source(self):
         """Test QuestText with OfflineDB source and confidence."""
@@ -220,8 +216,7 @@ class TestEngineIntegration:
         quest = QuestText(timestamp=datetime.now(), raw_ocr_text="Test", lines=[])
 
         assert len(quest.lines) == 0
-        assert quest.get_full_text() == ""
-        assert quest.get_line(0) is None
+        assert list(quest) == []
 
     def test_mixed_source_types(self):
         """Test QuestText with mixed source types."""

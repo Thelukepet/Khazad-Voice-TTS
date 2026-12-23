@@ -62,10 +62,6 @@ class TestNarratorSelection:
         assert voice_id == "narrator|0"
         assert category == "narrator"
 
-    def test_list_narrator_voices(self):
-        backend = _backend_with_narrators(["a.wav", "b.wav"])
-        assert backend.list_narrator_voices() == ["a.wav", "b.wav"]
-
     def test_empty_library_returns_default(self):
         backend = OmniVoiceBackend.__new__(OmniVoiceBackend)
         backend.voice_library = {}

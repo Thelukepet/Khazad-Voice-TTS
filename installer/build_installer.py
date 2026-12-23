@@ -48,8 +48,8 @@ def convert_logo_to_ico():
         return False
 
     if not HAS_PILLOW:
-        print(f"  [WARN] Pillow not installed - cannot convert logo.jpg to .ico.")
-        print(f"         Install with: pip install Pillow")
+        print("  [WARN] Pillow not installed - cannot convert logo.jpg to .ico.")
+        print("         Install with: pip install Pillow")
         return False
 
     try:
@@ -159,12 +159,12 @@ def build(pi_cmd: list):
     if exe_path.exists():
         size_mb = exe_path.stat().st_size / (1024 * 1024)
         print(f"\n{'═' * 60}")
-        print(f"  ✅  Build successful!")
+        print("  ✅  Build successful!")
         print(f"{'═' * 60}")
         print(f"  Output : {exe_path}")
         print(f"  Size   : {size_mb:.1f} MB")
-        print(f"\n  Distribute this .exe to end users.")
-        print(f"  It downloads Python + uv + all dependencies at runtime.\n")
+        print("\n  Distribute this .exe to end users.")
+        print("  It downloads Python + uv + all dependencies at runtime.\n")
     else:
         print(f"\n[ERROR] Expected output not found: {exe_path}")
         sys.exit(1)

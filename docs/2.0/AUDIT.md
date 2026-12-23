@@ -77,9 +77,9 @@ Line numbers are for `f7072a5`. Since ticket #2 most faults have a test that fai
 | E5 | `EngineStartup.__init__` never returns, so it cannot be tested. The three modes repeat the listener code. Fixed in ticket #11 |
 | E6 | Unused: `text_splitter.py`, `_build_quest_from_db`, `NPC` model, `load_coords`, `save_coords`, `run_name_ocr`, `run_title_ocr`, `get_random_npcs`, `soundcard`, and the config keys in the inventory. Removed in ticket #3, and the package `soundcard` in ticket #15 |
 | E7 | `templates/` is in `.gitignore` although its files are tracked, so a new template is silently left out. Fixed in ticket #5 |
-| E8 | Four near-identical launchers per platform; the Linux desktop files point to a missing `installer/logo.ico`. The icon is fixed in ticket #16 |
+| E8 | Four near-identical launchers per platform; the Linux desktop files point to a missing `installer/logo.ico`. The icon is fixed in ticket #16, the launchers in ticket #17 |
 | E9 | The installer contains a private LAN address and Gitea token code (no token value). Removed in ticket #16 |
-| E10 | The zip that installers download contains 237 MB of test screenshots |
+| E10 | The zip that installers download contains 237 MB of test screenshots. Fixed in ticket #17 |
 
 ## Earlier review: what changed after checking
 

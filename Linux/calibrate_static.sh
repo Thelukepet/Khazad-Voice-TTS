@@ -1,10 +1,6 @@
 #!/bin/bash
+source "$(dirname "$(readlink -f "$0")")/_shared.sh"
 
-# Change working directory to the project root
-cd "$(dirname "$0")/.."
-
-echo "Khazad-Voice: Static Quest Window Calibration"
-source venv/bin/activate
-python main.py --calibrate static
-
-read -p "Press Enter to close this window..."
+prepare "STATIC CALIBRATION"
+venv/bin/python main.py --calibrate static
+finish $?

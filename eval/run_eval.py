@@ -65,7 +65,7 @@ def read_ground_truth(gt_path: Path, shots: list, default_mode: str = "retail") 
     if gt_path.exists():
         with open(gt_path, newline="", encoding="utf-8") as f:
             reader = csv.reader(f)
-            header = next(reader, None)
+            next(reader, None)  # The names of the columns
             for row in reader:
                 if not row:
                     continue

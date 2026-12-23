@@ -2,7 +2,7 @@
 
 Reads quest text in The Lord of the Rings Online aloud. Start with `docs/2.0/` for the current state and plans.
 
-- Code: `khazad/`, with one folder per step from trigger to sound. The folder names are explained in `docs/2.0/grilling.md`, Q6.
+- Code: `khazad/`, with one folder per step from trigger to sound. `CONTRIBUTING.md` shows each step with its tests.
 - Importing a module must not create files or folders.
 - Tests: `uv run --with pytest pytest`
 - Work on branch `2.0`, not on `main`.
