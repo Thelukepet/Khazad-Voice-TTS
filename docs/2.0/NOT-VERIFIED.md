@@ -95,3 +95,17 @@ Checked here on all 38 screenshots: the same text is spoken as before, and Voice
     - Expected: it reads. If a grab fails, the log says `Could not take a screenshot` and the next click works.
 22. **The time until Echoes speaks.** Reading the title now takes four OCR passes instead of one, as in retail.
     - Middle click with a quest open, in 3.x and in 2.0. Expected: no delay that you notice.
+
+## Ticket #7: quests that share a title
+
+Checked here: all texts of all 1,307 quests with a shared title, also with 3% of the letters misread, and the 38 screenshots.
+Not checked:
+
+23. **Such a quest in the game.** One retail screenshot shows one ("Prologue, Chapter 2: Skills of an Adventurer", where each class
+    has its own text). 3.x spoke the text for a Mariner to a Rune-keeper.
+    - Open a quest whose title comes back in several chapters or versions, and compare the speech with the window.
+    - Expected: the words on the screen. The log says `Source: OfflineDB (9x%)`.
+24. **Several NPCs with the same text, retail.** The plugin has to give the name of the NPC that was clicked.
+    - Example: "Venturing Forth" from Santtu, Valtteri or Eija. Expected: the voice of the one you clicked.
+25. **Echoes quests that were reworded.** Only 14 screenshots, all from the dwarf start area.
+    - Expected: always the words on the screen. OCR junk such as `1h ia,` at the start is still spoken until ticket #8.

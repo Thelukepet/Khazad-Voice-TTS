@@ -1,6 +1,7 @@
 """Finds NPCs by name, and quests by title and text."""
 
 import re
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -18,6 +19,21 @@ from khazad.settings.logs import setup_logger
 
 log = setup_logger("DATABASE")
 
+# How well a text must fit the OCR text, from 0 to 1. On the retail screenshots the right text scores
+# at least 0.93 and a wrong one at most 0.43. On the Echoes screenshots a wrong one scores at most 0.52.
+MINIMUM_SCORE = 0.6
+
+
+@dataclass(frozen=True)
+class Passage:
+    """One text of a quest, and who says it."""
+
+    quest_id: str
+    title: str
+    text_type: str
+    npc_name: Optional[str]
+    text: str
+    compare_text: str  # In lowercase, without the marks for the player's name, race and class
 
 class NPCDatabaseSQLite:
     """
@@ -69,54 +85,39 @@ class NPCDatabaseSQLite:
 
         # --- Load quest data into memory for fast lookups ---
 
-        # title_lower → (quest_id, canonical_title)
-        cursor = self.conn.execute("SELECT quest_id, title, title_lower FROM quests")
-        self._quest_by_title: Dict[str, tuple] = {}
-        self._quest_by_norm: Dict[str, tuple] = {}  # normalized title → result
-        for quest_id, title, title_lower in cursor.fetchall():
-            entry = (quest_id, title)
-            self._quest_by_title[title_lower] = entry
-            # Index every quest under its normalized title, not just the
-            # ones where normalization changed something: the fuzzy layer
-            # searches only this index, so punctuation-free titles must be
-            # present here too or OCR noise on them can never be corrected.
-            self._quest_by_norm[self._normalize(title_lower)] = entry
+        # Normalized title → the passages of all quests with it. Many quests share a title, and OCR
+        # loses the punctuation in which others differ.
+        self._passages_by_title: Dict[str, List[Passage]] = {}
+        # Normalized title → the title as the game writes it
+        self._titles: Dict[str, str] = {}
+        quests = {}
+        for quest_id, title, title_lower in self.conn.execute(
+            "SELECT quest_id, title, title_lower FROM quests"
+        ):
+            key = self._normalize(title_lower)
+            quests[quest_id] = (key, title)
+            self._titles.setdefault(key, title)
 
-        # quest_id → list of (text_type, npc_name, text_content, order_index)
-        cursor = self.conn.execute(
-            "SELECT quest_id, text_type, npc_name, text_content, order_index "
+        passage_count = 0
+        for quest_id, text_type, npc_name, text in self.conn.execute(
+            "SELECT quest_id, text_type, npc_name, text_content "
             "FROM quest_text ORDER BY quest_id, order_index"
-        )
-        self._segments_by_quest: Dict[str, List[tuple]] = {}
-        seg_count = 0
-        for (
-            quest_id,
-            text_type,
-            npc_name,
-            text_content,
-            order_index,
-        ) in cursor.fetchall():
-            self._segments_by_quest.setdefault(quest_id, []).append(
-                (text_type, npc_name, text_content)
+        ):
+            if quest_id not in quests:
+                continue
+            key, title = quests[quest_id]
+            compare_text = text
+            for var in ALL_IDENTITY_VARS:
+                compare_text = compare_text.replace(var, "")
+            self._passages_by_title.setdefault(key, []).append(
+                Passage(quest_id, title, text_type, npc_name, text, compare_text.lower())
             )
-            seg_count += 1
-
-        # Pre-compute lowercase comparison text for each segment
-        # (avoids repeated .lower() calls during matching)
-        self._seg_cmp_text: Dict[str, List[str]] = {}
-        for quest_id, segments in self._segments_by_quest.items():
-            cmp_list = []
-            for text_type, npc_name, text_content in segments:
-                cmp = text_content.lower()
-                for var in ALL_IDENTITY_VARS:
-                    cmp = cmp.replace(var, "")
-                cmp_list.append(cmp)
-            self._seg_cmp_text[quest_id] = cmp_list
+            passage_count += 1
 
         log.info(
             f"Database ready: {len(self.all_names)} NPCs, "
-            f"{len(self._quest_by_title)} quests, "
-            f"{seg_count} segments loaded in-memory"
+            f"{len(quests)} quests, "
+            f"{passage_count} passages loaded in-memory"
         )
 
     def _load_manual_additions(self, shipped: Path) -> None:
@@ -216,161 +217,124 @@ class NPCDatabaseSQLite:
         """Strip punctuation and collapse whitespace."""
         return cls._MULTI_SPACE.sub(" ", cls._NON_ALPHA.sub("", title)).strip()
 
-    def _resolve_quest_id(self, ocr_title: str):
-        """Find a quest by OCR title. Returns (quest_id, canonical_title) or (None, None)."""
-        if not ocr_title:
-            return None, None
+    def _closest_title_key(self, ocr_title: str) -> Optional[str]:
+        """The normalized title in the database that looks most like the OCR title."""
+        norm = self._normalize(ocr_title.lower())
+        if not norm or norm in self._titles:
+            return norm or None
 
-        raw = ocr_title.lower().strip()
-
-        # Layer 1: exact match
-        if raw in self._quest_by_title:
-            return self._quest_by_title[raw]
-
-        # Layer 2: normalised match (strips quotes, semicolons, etc.)
-        norm = self._normalize(raw)
-        if norm in self._quest_by_norm:
-            return self._quest_by_norm[norm]
-
-        # Also try normalised as a plain key (handles case where DB title
-        # has no punctuation but OCR added some)
-        if norm in self._quest_by_title:
-            return self._quest_by_title[norm]
-
-        # Layer 3: RapidFuzz across all normalized titles
-        # We drop the old word-overlap pre-filter because RapidFuzz is fast enough
-        # to check all quests instantly, and it handles split/mutated words perfectly.
         match = process.extractOne(
-            norm, self._quest_by_norm.keys(), scorer=fuzz.ratio, score_cutoff=60.0
+            norm, self._titles.keys(), scorer=fuzz.ratio, score_cutoff=60.0
         )
+        if match is None:
+            return None
+        log.info(f"Quest title match: '{ocr_title}' -> '{match[0]}' (score={match[1]:.1f}%)")
+        return match[0]
 
-        if match:
-            best_norm_tl, score, _ = match
-            result = self._quest_by_norm.get(best_norm_tl)
-            if result:
-                log.info(
-                    f"Quest title match: '{ocr_title}' -> '{result[1]}' "
-                    f"(score={score:.1f}%)"
-                )
-                return result
+    def find_title(self, candidates: List[str]) -> Optional[str]:
+        """Find the quest title that fits one of several OCR readings best.
 
-        return None, None
-
-    def resolve_quest_id_best(self, candidates: List[str]):
-        """Resolve the best-matching quest from several OCR title candidates.
-
-        Different threshold passes read dim/bright title bars differently;
-        each candidate is resolved against the database and ranked by the
-        fuzzy score it achieved, so the most plausible reading wins.
-
-        Parameters
-        ----------
-        candidates : list[str]
-            OCR readings of the quest title (e.g. from
-            ``run_title_ocr_candidates``).
-
-        Returns
-        -------
-        tuple
-            (quest_id, canonical_title) or (None, None).
+        The colour passes read dim and bright title bars differently, so each reading is looked up
+        and the one closest to a title in the database wins.
         """
-        best = (None, None, -1.0)
-        for cand in candidates:
-            if not cand:
+        best, best_score = None, -1.0
+        for candidate in candidates:
+            found = self._closest_title_key(candidate)
+            if found is None:
                 continue
-            quest_id, title = self._resolve_quest_id(cand)
-            if not quest_id:
-                continue
-            score = fuzz.ratio(
-                self._normalize(cand.lower()), self._normalize(title.lower())
-            )
-            if score > best[2]:
-                best = (quest_id, title, score)
-        return best[0], best[1]
+            score = fuzz.ratio(self._normalize(candidate.lower()), found)
+            if score > best_score:
+                best, best_score = found, score
+        return self._titles[best] if best else None
 
-    def match_quest_text(self, ocr_title: str, ocr_body: str) -> Optional[Dict]:
-        """Fuzzy-match OCR body text against in-memory DB to find pristine text.
+    def match_quest_text(
+        self, title: str, ocr_body: str, npc_name: Optional[str] = None
+    ) -> Optional[Dict]:
+        """Find the database text that is on the screen.
 
-        Resolves the quest by title via dict lookup, then compares the OCR
-        body against every text segment using :class:`difflib.SequenceMatcher`.
-        Segment comparison text is pre-computed at init time.
+        The OCR text is compared with every text of every quest with this title.
 
         Parameters
         ----------
-        ocr_title : str
-            The quest title as read by OCR.
+        title : str
+            The quest title, as OCR read it or from :meth:`find_title`.
         ocr_body : str
-            The quest body text as read by OCR.
+            The quest text as OCR read it.
+        npc_name : str, optional
+            The NPC that was clicked. Decides between texts that fit equally well.
 
         Returns
         -------
         dict | None
-            ``{text, npc_name, text_type, is_dialogue, player_name, score}``
-            or ``None`` when no quest or no segment matches.
+            ``{quest_id, title, text, npc_name, text_type, is_dialogue, player_name, score}``.
+            ``npc_name`` is ``None`` when the database cannot tell who speaks.
+            ``None`` when no text fits for at least ``MINIMUM_SCORE``.
         """
-        if not ocr_body:
+        title_key = self._closest_title_key(title) if ocr_body else None
+        if title_key is None:
             return None
 
-        quest_id, canonical_title = self._resolve_quest_id(ocr_title)
-        if not quest_id:
-            return None
-
-        segments = self._segments_by_quest.get(quest_id)
-        if not segments:
-            return None
-
-        cmp_texts = self._seg_cmp_text[quest_id]
-
-        # Fuzzy match: find the DB segment that best matches the OCR body
         ocr_clean = ocr_body.lower().strip()
         best_score = 0.0
-        best_idx = -1
-
-        for i, cmp in enumerate(cmp_texts):
-            score = fuzz.ratio(ocr_clean, cmp) / 100.0
+        best: List[Passage] = []  # Every passage with the best score
+        for passage in self._passages_by_title.get(title_key, []):
+            score = fuzz.ratio(ocr_clean, passage.compare_text) / 100.0
             if score > best_score:
-                best_score = score
-                best_idx = i
+                best_score, best = score, []
+            if score == best_score:
+                best.append(passage)
 
-        if best_score < 0.5 or best_idx < 0:
-            if best_score >= 0.4:
-                # Near-miss: worth seeing in logs to tune the threshold
-                log.info(
-                    f"Quest DB: near-miss for '{canonical_title}' "
-                    f"(best={best_score:.1%}, below 0.5 floor)"
-                )
-            else:
-                log.info(
-                    f"Quest DB: no segment matched '{canonical_title}' "
-                    f"(best={best_score:.1%})"
-                )
+        if not best or best_score < MINIMUM_SCORE:
+            log.info(f"Quest DB: no text fits '{title}' (best={best_score:.1%}, needed {MINIMUM_SCORE:.0%})")
             return None
 
-        text_type, npc_name, db_text = segments[best_idx]
+        passage, speaker = self._choose_speaker(best, npc_name)
 
         # Extract identity values (name/race/class) from OCR and
         # resolve variables, falling back to configured character identity
-        var_values = extract_var_values(ocr_body, db_text)
-        clean_text = replace_player_vars(db_text, var_values, self._identity_fallbacks)
+        var_values = extract_var_values(ocr_body, passage.text)
+        clean_text = replace_player_vars(passage.text, var_values, self._identity_fallbacks)
         player_name = (
             var_values.get("${PLAYER}")
             or self._identity_fallbacks.get("${PLAYER}")
             or "Traveler"
         )
 
-        is_dialogue = text_type in ("bestower", "dialog")
+        is_dialogue = passage.text_type in ("bestower", "dialog")
 
         log.info(
-            f"Quest DB match: '{canonical_title}' "
-            f"[{text_type}] score={best_score:.1%} "
+            f"Quest DB match: '{passage.title}' "
+            f"[{passage.text_type}] score={best_score:.1%} "
             f"player={player_name} vars={var_values or '-'}"
         )
 
         return {
+            "quest_id": passage.quest_id,
+            "title": passage.title,
             "text": clean_text,
-            "npc_name": npc_name,
-            "text_type": text_type,
+            "npc_name": speaker,
+            "text_type": passage.text_type,
             "is_dialogue": is_dialogue,
             "player_name": player_name,
             "score": best_score,
         }
+
+    @staticmethod
+    def _choose_speaker(
+        passages: List[Passage], clicked: Optional[str]
+    ) -> Tuple[Passage, Optional[str]]:
+        """Choose between passages that fit equally well. Returns one, and the name of who speaks."""
+        named = [passage for passage in passages if passage.npc_name]
+        if not named:
+            return passages[0], None
+        if not clicked or len({passage.npc_name for passage in named}) == 1:
+            return named[0], named[0].npc_name
+
+        def likeness(passage: Passage) -> float:
+            return fuzz.ratio(clicked.lower(), passage.npc_name.lower())
+
+        closest = max(named, key=likeness)
+        # Not exact: OCR reads the nameplate "Dori" as "Dor"
+        if likeness(closest) < 70:
+            return named[0], None
+        return closest, closest.npc_name

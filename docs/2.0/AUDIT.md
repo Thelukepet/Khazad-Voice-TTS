@@ -26,8 +26,8 @@ Line numbers are for `f7072a5`. Since ticket #2 most faults have a test that fai
 
 | ID | Problem | Checked | Issue |
 |---|---|---|---|
-| B1 | **736 quests can never be found.** 571 titles are shared by 1,307 quests, and only the last one with each title is kept (`db_sqlite.py:412`). "Book 5, Chapter 1: Separate Ways" exists 7 times | Ran (database counts) | #41 likely |
-| B2 | **Echoes reads retail text.** Only 4 of 14 screenshots match the database, and one of those, at 52%, speaks a different passage than the one on screen. The 50% limit is too low for Echoes | Ran | #41 |
+| B1 | **736 quests can never be found.** 571 titles are shared by 1,307 quests, and only the last one with each title is kept (`db_sqlite.py:412`). "Book 5, Chapter 1: Separate Ways" exists 7 times. Fixed in ticket #7 | Ran (database counts) | #41 likely |
+| B2 | **Echoes reads retail text.** Only 4 of 14 screenshots match the database, and one of those, at 52%, speaks a different passage than the one on screen. The 50% limit is too low for Echoes. Fixed in ticket #7 | Ran | #41 |
 | B3 | Echoes OCR starts with junk such as `1h ia,` in 10 of 14 screenshots, and can end with objective text such as `Follow Otur`. Both are spoken | Ran | #15 |
 | B4 | `<rgb=#FFFF00>` is spoken for 227 text parts. The cleanup pattern misses markup that spans lines. Seen on the screenshot "Difficulty 1: Adventurous" | Ran | |
 | B5 | OCR cleanup breaks good text: `'Tis` becomes `'Iis`, `'let` becomes `Iet`, `1 piece of Ore` becomes `I piece of Orc` | Ran | #21 |
@@ -38,6 +38,7 @@ Line numbers are for `f7072a5`. Since ticket #2 most faults have a test that fai
 | B10 | An unknown NPC is stored as Narrator for good, so later database fixes never reach it. Fixed in ticket #4 | Ran | |
 | B11 | **The narrator voice is not used when there is no NPC name.** The stand-in names are looked up as if they were NPCs, and the closest name wins: `[MANUAL]` (static mode) becomes Maendal, a Gondorian man, and `Unknown` (Echoes, nameplate not read) becomes Lunwen, a woman. Found in ticket #2 | Ran | |
 | B12 | The Echoes nameplate "Dori" is read as "Dor", which becomes Dior, a man instead of a dwarf. In 2 of the 12 screenshots with a visible nameplate. Found in ticket #2 | Ran | |
+| B13 | The marks for the player's name, race and class were compared as letters, because they were removed after the text was made lowercase (`${PLAYER}` against `${player}`). Good matches scored lower: 86% instead of 99% on one screenshot. Found and fixed in ticket #7 | Ran | |
 
 ## C. Detection and triggers
 

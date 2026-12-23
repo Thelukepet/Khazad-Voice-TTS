@@ -9,6 +9,7 @@ from threading import Event
 # > Local Dependencies
 from khazad.app.narrator import NarratorEngine
 from khazad.quests.database import NPCDatabaseSQLite
+from khazad.reading.reader import NOBODY_CLICKED
 from khazad.screen.grab import take_screenshot
 from khazad.settings.config import ConfigManager
 from khazad.settings.logs import setup_logger
@@ -215,7 +216,7 @@ class EngineStartup:
         listener = on_read_key(retail_capture_trigger.set)
 
         # --- NPC name tracking (voice resolution only, not a trigger) ---
-        npc_tracking = {"name": "[MANUAL]", "time": 0.0}
+        npc_tracking = {"name": NOBODY_CLICKED, "time": 0.0}
 
         def npc_log_callback(name: str):
             npc_tracking["name"] = name
@@ -241,14 +242,14 @@ class EngineStartup:
                     if screenshot is not None:
                         # Resolve NPC name from the log (with staleness check)
                         if (
-                            npc_tracking["name"] != "[MANUAL]"
+                            npc_tracking["name"] != NOBODY_CLICKED
                             and time.time() - npc_tracking["time"]
                             <= self.npc_name_max_age
                         ):
                             npc_name = f"{npc_tracking['name']}"
                             log.info(f"Using tracked NPC: {npc_name}")
                         else:
-                            npc_name = "[MANUAL]"
+                            npc_name = NOBODY_CLICKED
                             if npc_tracking["time"] > 0:
                                 log.info(
                                     "NPC name stale (%.1fs old), "

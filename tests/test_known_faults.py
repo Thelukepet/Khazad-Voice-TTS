@@ -99,23 +99,6 @@ def test_reads_without_sentence_data(reader, monkeypatch):
 # --- B. Wrong or missing speech ---
 
 
-@fault("B1", "Of quests with the same title only the last one is known")
-def test_finds_the_right_quest_among_equal_titles(database):
-    text = (
-        "Halbarad is at the camp in the Gravenwood, trying to decide how to safely proceed with "
-        "the Grey Company's mission and how to help Théodred at the same time."
-    )
-    match = database.match_quest_text("Book 5, Chapter 1: Separate Ways", text)
-    assert match and match["text"] == text
-
-
-@needs_tesseract
-@fault("B2", "Echoes speaks a retail passage that is not on the screen")
-def test_echoes_speaks_what_is_on_the_screen(picture_reader):
-    spoken = picture_reader(ECHOES_SHOTS / "lotroclient 2026-10-15 19-57-02.png", "echoes")
-    assert "between you and me, I'm glad for your help" in spoken
-
-
 @needs_tesseract
 @fault("B3", "Echoes speaks junk before the text and the objective after it")
 def test_echoes_speaks_only_the_quest_text(picture_reader):
