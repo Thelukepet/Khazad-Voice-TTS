@@ -3,11 +3,11 @@
 from datetime import datetime
 from typing import Optional
 
-import nltk
 import numpy as np
 
 from khazad.reading.quest_text import QuestText, QuestTextLine
 from khazad.reading.reader import Reader, Reading
+from khazad.reading.sentences import split_sentences
 from khazad.settings.logs import setup_logger
 from khazad.speech.speaker import Speaker
 from khazad.voices.choosing import VoiceChooser
@@ -61,7 +61,7 @@ def _quest_text(reading: Reading) -> QuestText:
         raw_ocr_text=reading.ocr_text,
         lines=[
             QuestTextLine(text=sentence, line_number=i, source=reading.source)
-            for i, sentence in enumerate(nltk.sent_tokenize(reading.text))
+            for i, sentence in enumerate(split_sentences(reading.text))
         ],
         npc_name=reading.npc_name,
         quest_title=reading.title,

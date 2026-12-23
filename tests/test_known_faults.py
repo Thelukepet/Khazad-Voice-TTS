@@ -30,7 +30,6 @@ from tests.driver import (
     LHAN_GARAN,
     LHAN_GARAN_BOX,
     LHAN_GARAN_TEXT,
-    RETAIL_SHOTS,
     Button,
     FakeScreen,
     Key,
@@ -85,52 +84,7 @@ def test_silence_is_reported(reader, caplog):
     assert [r for r in caplog.records if r.levelname in ("WARNING", "ERROR")]
 
 
-@fault("A9", "Reading stops without the NLTK sentence data", raises=LookupError)
-def test_reads_without_sentence_data(reader, monkeypatch):
-    monkeypatch.setattr("nltk.data.path", [])
-    # The tokenizer is remembered after the first use
-    import nltk.tokenize
-
-    nltk.tokenize._get_punkt_tokenizer.cache_clear()
-    reader.read("One.", "Two.")
-    assert reader.speaker.text == "One. Two."
-
-
 # --- B. Wrong or missing speech ---
-
-
-@needs_tesseract
-@fault("B3", "Echoes speaks junk before the text and the objective after it")
-def test_echoes_speaks_only_the_quest_text(picture_reader):
-    spoken = picture_reader(ECHOES_SHOTS / "lotroclient 2026-10-15 20-08-41.png", "echoes")
-    assert spoken.startswith("'Remember our time in the Silver Deep?")
-    assert spoken.endswith("around the frozen pond and through the doors.'")
-
-
-@needs_tesseract
-@fault("B4", "Colour codes are spoken")
-def test_colour_codes_are_not_spoken(picture_reader):
-    spoken = picture_reader(RETAIL_SHOTS / "Screenshot 2026-10-11 194426.png")
-    assert "Completing this quest will make the game significantly more difficult" in spoken
-    assert "rgb" not in spoken
-
-
-@fault("B5", "OCR cleanup breaks good text")
-@pytest.mark.parametrize("text", ["'Tis a fine day.", "'let us go.'", "Bring me 1 piece of Ore."])
-def test_cleanup_keeps_good_text(text):
-    from khazad.reading.cleanup import clean_ocr_errors
-
-    assert clean_ocr_errors([text]) == [text]
-
-
-@fault("B6", "A choice between two words is not resolved")
-def test_a_choice_by_gender_is_resolved(database):
-    # Without a known gender the form without a mark is used: ${PLAYER:sister[f]|brother}
-    match = database.match_quest_text(
-        "Instance: Hatred of Bear and Man",
-        "'Ofolmóth was last seen among the ruins just ahead. Let us go forward with caution, my brother.'",
-    )
-    assert match["text"].endswith("with caution, my brother.'")
 
 
 @pytest.fixture

@@ -5,6 +5,8 @@ from collections import defaultdict
 
 import pytest
 
+from khazad.quests.building import remove_markup
+from khazad.quests.word_choices import Player, fill_choices
 from khazad.settings.folders import SHIPPED
 
 DATABASE = SHIPPED["npc_data_path"].with_suffix(".db")
@@ -25,7 +27,8 @@ def query(sql: str, *values) -> list:
 
 
 def on_screen(text: str) -> str:
-    """The text as the game shows it."""
+    """The text as the game shows it to a man."""
+    text = fill_choices(remove_markup(text), Player())
     for mark, value in ON_SCREEN.items():
         text = text.replace(mark, value)
     return text
@@ -54,8 +57,8 @@ def test_every_quest_with_a_shared_title_is_found_by_each_of_its_texts(database,
     for title, quests in shared_titles.items():
         for text in {text for texts in quests.values() for text in texts}:
             match = database.match_quest_text(title, on_screen(text))
-            # Another quest is fine when it has the same text
-            if not match or text.lower() not in [t.lower() for t in quests[match["quest_id"]]]:
+            # Another quest is fine when it shows the same text
+            if not match or on_screen(text).lower() not in [on_screen(t).lower() for t in quests[match["quest_id"]]]:
                 wrong.append((title, text[:60]))
     assert wrong == []
 

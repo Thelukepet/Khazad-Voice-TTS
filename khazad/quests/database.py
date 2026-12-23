@@ -7,13 +7,14 @@ from typing import Dict, List, Optional, Tuple
 
 from rapidfuzz import fuzz, process
 
-from khazad.quests.building import open_database
+from khazad.quests.building import open_database, remove_markup
 from khazad.quests.corrections import read_corrections, user_corrections_file
 from khazad.quests.player_names import (
     ALL_IDENTITY_VARS,
     extract_var_values,
     replace_player_vars,
 )
+from khazad.quests.word_choices import Player, all_versions, fill_choices_from_screen
 from khazad.settings.config import ConfigManager
 from khazad.settings.logs import setup_logger
 
@@ -33,7 +34,10 @@ class Passage:
     text_type: str
     npc_name: Optional[str]
     text: str
-    compare_text: str  # In lowercase, without the marks for the player's name, race and class
+    # In lowercase, without the marks for the player's name, race and class. A text with choices, such as
+    # ${PLAYER:sister[f]|brother}, has a passage for each version.
+    compare_text: str
+
 
 class NPCDatabaseSQLite:
     """
@@ -106,12 +110,13 @@ class NPCDatabaseSQLite:
             if quest_id not in quests:
                 continue
             key, title = quests[quest_id]
-            compare_text = text
-            for var in ALL_IDENTITY_VARS:
-                compare_text = compare_text.replace(var, "")
-            self._passages_by_title.setdefault(key, []).append(
-                Passage(quest_id, title, text_type, npc_name, text, compare_text.lower())
-            )
+            text = remove_markup(text)
+            for compare_text in all_versions(text):
+                for var in ALL_IDENTITY_VARS:
+                    compare_text = compare_text.replace(var, "")
+                self._passages_by_title.setdefault(key, []).append(
+                    Passage(quest_id, title, text_type, npc_name, text, compare_text.lower())
+                )
             passage_count += 1
 
         log.info(
@@ -292,8 +297,9 @@ class NPCDatabaseSQLite:
 
         # Extract identity values (name/race/class) from OCR and
         # resolve variables, falling back to configured character identity
-        var_values = extract_var_values(ocr_body, passage.text)
-        clean_text = replace_player_vars(passage.text, var_values, self._identity_fallbacks)
+        text = fill_choices_from_screen(passage.text, ocr_body, self._player())
+        var_values = extract_var_values(ocr_body, text)
+        clean_text = replace_player_vars(text, var_values, self._identity_fallbacks)
         player_name = (
             var_values.get("${PLAYER}")
             or self._identity_fallbacks.get("${PLAYER}")
@@ -318,6 +324,14 @@ class NPCDatabaseSQLite:
             "player_name": player_name,
             "score": best_score,
         }
+
+    @staticmethod
+    def _player() -> Player:
+        """The player in the settings. Read each time, because Voice Lab can change it."""
+        settings = ConfigManager()
+        return Player.from_settings(
+            *(settings.get_str("PlayerIdentity", f"character_{key}").strip() for key in ("gender", "race", "class"))
+        )
 
     @staticmethod
     def _choose_speaker(

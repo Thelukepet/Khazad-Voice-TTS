@@ -25,6 +25,7 @@ def get_current_settings() -> Settings:
         - 'threshold': float
         - 'tesseract': str
         - 'chunk_size': int
+        - 'gender': str, empty when not given
     """
     cfg = ConfigManager()
 
@@ -45,6 +46,7 @@ def get_current_settings() -> Settings:
         "narrator_voice_file": cfg.config.get(
             "TTSSettings", "narrator_voice_file", fallback="narrator_1.flac"
         ),
+        "gender": cfg.get_str("PlayerIdentity", "character_gender"),
     }
 
     return settings
@@ -59,6 +61,7 @@ _PLACES = {
     "chunk_size": ("TTSSettings", "omnivoice_chunk_size"),
     "narrator_voice_file": ("TTSSettings", "narrator_voice_file"),
     "threshold": ("Detection", "template_threshold"),
+    "gender": ("PlayerIdentity", "character_gender"),
 }
 
 
@@ -117,4 +120,4 @@ def save_changes(values: Settings, shown: Settings) -> Tuple[str, Settings]:
 
 
 def _describe(settings: Settings) -> str:
-    return ", ".join(f"{name.replace('_', ' ')} {value}" for name, value in settings.items())
+    return ", ".join(f"{name.replace('_', ' ')} {value or 'not given'}" for name, value in settings.items())

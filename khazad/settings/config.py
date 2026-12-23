@@ -207,6 +207,7 @@ class ConfigManager(metaclass=SingletonMeta):
                 "character_name": "",
                 "character_race": "",
                 "character_class": "",
+                "character_gender": "",  # Male, Female, or empty
             },
             # OCR settings
             "OCRSettings": {

@@ -1,4 +1,4 @@
-"""Tests for narrator voice selection and OCR word-boundary fixes."""
+"""Tests for narrator voice selection."""
 
 import sys
 import types
@@ -13,7 +13,6 @@ for mod_name in ("torch", "omnivoice"):
             stub.OmniVoice = MagicMock()
         sys.modules[mod_name] = stub
 
-from khazad.reading.cleanup import clean_ocr_errors  # noqa: E402
 from khazad.speech.omnivoice import OmniVoiceBackend  # noqa: E402
 
 
@@ -77,19 +76,3 @@ class TestNarratorSelection:
         assert voice_id == "default"
         assert category == "fallback"
 
-
-class TestOcrWordBoundaries:
-    def test_standalone_digit_one_becomes_I(self):
-        assert clean_ocr_errors(["1 am here"]) == ["I am here"]
-
-    def test_ordinal_numbers_preserved(self):
-        assert clean_ocr_errors(["The 1st Age ended"]) == ["The 1st Age ended"]
-
-    def test_ore_to_orc_only_as_word(self):
-        assert clean_ocr_errors(["Slay the Ore"]) == ["Slay the Orc"]
-        assert "iron ore" in " ".join(
-            clean_ocr_errors(["Collect iron ore from the mine"])
-        ).lower()
-
-    def test_pipe_becomes_i(self):
-        assert clean_ocr_errors(["| am here"]) == ["I am here"]

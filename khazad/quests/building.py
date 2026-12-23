@@ -27,6 +27,15 @@ _COUNTER_VARS = {
 }
 
 
+# Colour, bold and underline. One text in the game data has a colour without the word rgb.
+_MARKUP = re.compile(r"</?(?:rgb|b|u)\b[^>]*>|<#[0-9A-Fa-f]+>|\\t")
+
+
+def remove_markup(text: str) -> str:
+    """Remove the codes for colour and letter style. The words between them stay."""
+    return _MARKUP.sub("", text) if "<" in text or "\\" in text else text
+
+
 def _clean_xml_text(text: str) -> str:
     """Clean resolved text from the XML database.
 
@@ -39,8 +48,7 @@ def _clean_xml_text(text: str) -> str:
     if not text:
         return ""
 
-    text = re.sub(r"<rgb=[^>]*>(.*?)</rgb>", r"\1", text)
-    text = text.replace("\\q", '"')
+    text = remove_markup(text).replace("\\q", '"')
 
     for var in _COUNTER_VARS:
         text = text.replace(var, "")

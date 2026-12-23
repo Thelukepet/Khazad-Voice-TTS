@@ -285,6 +285,16 @@ def create_ui() -> gr.Blocks:
                             scale=1,
                         )
 
+                with gr.Group():
+                    gr.Markdown("### 🧝 Your character")
+                    gender_radio = gr.Radio(
+                        choices=[("Male", "Male"), ("Female", "Female"), ("Do not say", "")],
+                        value=defaults["gender"] if defaults["gender"] in ("Male", "Female") else "",
+                        label="Gender (optional)",
+                        info="For texts with a different word for each, such as 'brother' and 'sister'. "
+                        "Only used when the word cannot be read from the screen.",
+                    )
+
                 save_btn = gr.Button("💾 Save Configuration", variant="primary")
                 save_output = gr.Textbox(label="Status", interactive=False)
 
@@ -408,7 +418,7 @@ def create_ui() -> gr.Blocks:
                 # --- EVENTS & LOGIC ---
 
                 # 1. Save Configuration
-                def save_wrapper(vol, omnivoice_vol, spd, stp, tess, chk_idx, thresh, narrator_file, shown):
+                def save_wrapper(vol, omnivoice_vol, spd, stp, tess, chk_idx, thresh, narrator_file, gender, shown):
                     values = {
                         "volume": vol,
                         "omnivoice_volume": omnivoice_vol,
@@ -418,6 +428,7 @@ def create_ui() -> gr.Blocks:
                         "chunk_size": 2 if chk_idx == 0 else 1,
                         "threshold": thresh,
                         "narrator_voice_file": (narrator_file or "").strip(),
+                        "gender": gender or "",
                     }
                     msg, shown["configuration"] = cfg.save_changes(values, shown["configuration"])
                     return msg + "\n\n🚀 Switch tabs to test.", spd, stp, shown
@@ -433,6 +444,7 @@ def create_ui() -> gr.Blocks:
                         chunk_radio,
                         thresh_slider,
                         narrator_dropdown,
+                        gender_radio,
                         shown,
                     ],
                     outputs=[save_output, lab_speed, lab_steps, shown],

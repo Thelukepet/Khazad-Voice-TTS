@@ -20,7 +20,7 @@ Line numbers are for `f7072a5`. Since ticket #2 most faults have a test that fai
 | A6 | OmniVoice turns errors into empty audio, and the engine skips it silently and counts it as played (`omnivoice.py:192`, `engine.py:627`) | Ran for the engine, read for OmniVoice | #47 |
 | A7 | `Windows/configure.bat` calls bare `pip`, which `uv` environments lack. Its `&` in `title` runs `LAB` as a command. Its FFmpeg "y" answer never works, because `!install_choice!` needs delayed expansion | Read | #42 |
 | A8 | If the screen grab fails in Echoes, two values are returned where three are expected, and the program stops (`utils.py:1155`). Fixed in ticket #6 | Ran for the return value | |
-| A9 | Reading stops when the NLTK sentence data is missing. The app downloads `punkt`, but NLTK needs `punkt_tab`. Only the installers fetch that one | Ran, in an empty home folder | |
+| A9 | Reading stops when the NLTK sentence data is missing. The app downloads `punkt`, but NLTK needs `punkt_tab`. Only the installers fetch that one. Fixed in ticket #8 | Ran, in an empty home folder | |
 
 ## B. Wrong or missing speech
 
@@ -28,10 +28,10 @@ Line numbers are for `f7072a5`. Since ticket #2 most faults have a test that fai
 |---|---|---|---|
 | B1 | **736 quests can never be found.** 571 titles are shared by 1,307 quests, and only the last one with each title is kept (`db_sqlite.py:412`). "Book 5, Chapter 1: Separate Ways" exists 7 times. Fixed in ticket #7 | Ran (database counts) | #41 likely |
 | B2 | **Echoes reads retail text.** Only 4 of 14 screenshots match the database, and one of those, at 52%, speaks a different passage than the one on screen. The 50% limit is too low for Echoes. Fixed in ticket #7 | Ran | #41 |
-| B3 | Echoes OCR starts with junk such as `1h ia,` in 10 of 14 screenshots, and can end with objective text such as `Follow Otur`. Both are spoken | Ran | #15 |
-| B4 | `<rgb=#FFFF00>` is spoken for 227 text parts. The cleanup pattern misses markup that spans lines. Seen on the screenshot "Difficulty 1: Adventurous" | Ran | |
-| B5 | OCR cleanup breaks good text: `'Tis` becomes `'Iis`, `'let` becomes `Iet`, `1 piece of Ore` becomes `I piece of Orc` | Ran | #21 |
-| B6 | 55 text parts contain `${PLAYER:she[f]\|he}` style choices that are never resolved | Ran (counts) | |
+| B3 | Echoes OCR starts with junk such as `1h ia,` in 10 of 14 screenshots, and can end with objective text such as `Follow Otur`. Both are spoken. Fixed in ticket #8 | Ran | #15 |
+| B4 | `<rgb=#FFFF00>` is spoken for 227 text parts. The cleanup pattern misses markup that spans lines. Seen on the screenshot "Difficulty 1: Adventurous". Fixed in ticket #8 | Ran | |
+| B5 | OCR cleanup breaks good text: `'Tis` becomes `'Iis`, `'let` becomes `Iet`, `1 piece of Ore` becomes `I piece of Orc`. Fixed in ticket #8 | Ran | #21 |
+| B6 | 55 text parts contain `${PLAYER:she[f]\|he}` style choices that are never resolved. Fixed in ticket #8 | Ran (counts) | |
 | B7 | **35% of NPCs (2,216 of 6,373) get the narrator voice on GPU**, because races like `Men`, `Race of Man`, `Beorning` have no voice folder (`omnivoice.py:92`). Kokoro does map most of them | Ran (counts), not on a GPU | #23 |
 | B8 | Kokoro voices are saved in the OmniVoice file (`engine.py:321,377,417`). They are forgotten at the next start, and they overwrite the OmniVoice voices. Fixed in ticket #4 | Ran | #5 |
 | B9 | One quest window is matched to one text part. **Earlier review overstated this:** all 23 matched retail screenshots showed one part, and only notes such as "This is a repeatable quest" were dropped | Ran | |

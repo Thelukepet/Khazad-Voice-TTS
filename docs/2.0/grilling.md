@@ -130,6 +130,16 @@ Add an optional gender to the character settings. When empty, use the form witho
 **Q19. What if NLTK data is missing?**
 Fetch the right file. If that fails, split sentences with a simple rule and keep reading.
 
+Settled while building Q16 to Q19 (ticket #8):
+- The word on the screen decides between two forms, as it already did for the player's name. The gender in the settings is
+  used when OCR did not read that word. So a second character of the other gender also hears the right word.
+- Some of these texts depend on race. They work the same way, with the race from the wizard.
+- The objective in Echoes is found by its place and its missing full stop, not only by the last quote mark. OCR reads that
+  mark as `!` in three of the screenshots.
+- The junk rule also runs in retail. It replaces an older rule there that could remove good words.
+- A loose `1` becomes `I` only before or after words that go with "I". Else it is a number.
+- The download of the sentence data gets 10 seconds at most, and is only tried when the data is missing.
+
 ## Round 4: triggers and keys
 
 **Q20. Keys (wish #46)?**
