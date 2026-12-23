@@ -4,6 +4,7 @@
 import sys
 
 # > Local Dependencies
+from khazad.quests.word_choices import GENDERS
 from khazad.settings.config import ConfigManager
 from khazad.settings.logs import setup_logger
 
@@ -107,6 +108,7 @@ def _wizard_mode_chosen() -> str | None:
 
 # Character races and classes as rendered by the game for ${RACE}/${CLASS}
 _RACES = ["Man", "Elf", "Dwarf", "Hobbit"]
+_NO_GENDER = "Do not say"
 _CLASSES = [
     "Guardian",
     "Champion",
@@ -123,17 +125,20 @@ _CLASSES = [
 
 
 def _identity_choice() -> None:
-    """Ask for the character's name, race and class.
+    """Ask for the character's name, race, class and, optionally, gender.
 
     These values replace the ``${PLAYER}``, ``${RACE}`` and ``${CLASS}``
     placeholders in database quest text whenever OCR cannot read the
-    rendered values off the screen. Existing values (if any) are offered
+    rendered values off the screen. Race and gender also decide between
+    words such as brother and sister. Existing values (if any) are offered
     as defaults, so re-running the wizard keeps them on Enter.
     """
     cfg = ConfigManager()
     cur_name = cfg.get_str("PlayerIdentity", "character_name", fallback="").strip()
     cur_race = cfg.get_str("PlayerIdentity", "character_race", fallback="").strip()
     cur_class = cfg.get_str("PlayerIdentity", "character_class", fallback="").strip()
+
+    cur_gender = cfg.get_str("PlayerIdentity", "character_gender", fallback="").strip()
 
     print()
     print("A few questions about your character.")
@@ -170,15 +175,32 @@ def _identity_choice() -> None:
         default=cur_class if cur_class in _CLASSES else "Hunter",
     )
 
-    _store_identity(name, race, char_class)
+    # Gender (optional)
+    print()
+    print("Is your character male or female? Some texts have a different word for each,")
+    print("such as 'brother' and 'sister'.")
+    for i, gender in enumerate([*GENDERS, _NO_GENDER], 1):
+        print(f"  {i}. {gender}")
+    gender = _ask(
+        "Your choice (or just press Enter): ",
+        choices=[*GENDERS, _NO_GENDER],
+        default=cur_gender if cur_gender in GENDERS else _NO_GENDER,
+    )
+
+    _store_identity(name, race, char_class, "" if gender == _NO_GENDER else gender)
     print(f"  -> Got it: {name} the {race} {char_class}.")
 
 
-def _store_identity(name: str, race: str, char_class: str) -> None:
+def _store_identity(name: str, race: str, char_class: str, gender: str) -> None:
     """Persist the character identity to the PlayerIdentity config."""
     ConfigManager().change(
         "PlayerIdentity",
-        {"character_name": name, "character_race": race, "character_class": char_class},
+        {
+            "character_name": name,
+            "character_race": race,
+            "character_class": char_class,
+            "character_gender": gender,
+        },
     )
 
 

@@ -108,4 +108,20 @@ Not checked:
 24. **Several NPCs with the same text, retail.** The plugin has to give the name of the NPC that was clicked.
     - Example: "Venturing Forth" from Santtu, Valtteri or Eija. Expected: the voice of the one you clicked.
 25. **Echoes quests that were reworded.** Only 14 screenshots, all from the dwarf start area.
-    - Expected: always the words on the screen. OCR junk such as `1h ia,` at the start is still spoken until ticket #8.
+    - Expected: always the words on the screen. Junk in front of it is removed since ticket #8.
+
+## Ticket #8: clean spoken text
+
+Checked here: all 106,011 database texts and the 38 screenshots. Not checked:
+
+26. **Echoes outside the dwarf start area.** All 14 screenshots are from there, at one screen size.
+    - Read some quests elsewhere, also one with several objectives. Expected: nothing before the first word, and no objective.
+    - If something is still spoken or missing, keep the screenshot: it shows which rule to change.
+27. **A quest with a word for your gender, retail.** No screenshot shows one.
+    - Example: "Instance: Hatred of Bear and Man" says `my brother` or `my sister`.
+    - Expected: the word on your screen.
+28. **A first start without internet on Windows.** Here the missing data was imitated.
+    - Rename the folders `nltk_data` in `%APPDATA%` and in the user folder, disconnect, and read a quest.
+    - Expected: at most 10 seconds later it reads. The log says `Sentences are split with a simple rule`.
+29. **The gender setting in your own settings.** Checked here in a browser and with tests.
+    - Start as usual. Expected: no new question. Voice Lab, tab Configuration, has `Gender (optional)`.

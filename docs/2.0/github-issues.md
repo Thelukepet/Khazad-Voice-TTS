@@ -22,7 +22,7 @@ IDs such as A1 refer to [AUDIT.md](AUDIT.md).
 | #37 Long install trouble | Wrong Python and wrong CUDA for a GTX 1070; `install.bat` accepts any Python version |
 | #31 Playback does not always start | C8: only the first 3 seconds after the click are checked |
 | #12, #6 Reads chat, repeats | C7 |
-| #21 Says "ore" for "orc" | B5: the fix turns real ore into orcs. The database text avoids it in retail |
+| #21 Says "ore" for "orc" | B5: the fix turned real ore into orcs, and missed "Ores". Both fixed in ticket #8 |
 
 ## Closed and fixed or not a program fault
 

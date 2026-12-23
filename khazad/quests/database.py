@@ -7,13 +7,14 @@ from typing import Dict, List, Optional, Tuple
 
 from rapidfuzz import fuzz, process
 
-from khazad.quests.building import open_database
+from khazad.quests.building import open_database, remove_markup
 from khazad.quests.corrections import read_corrections, user_corrections_file
 from khazad.quests.player_names import (
     ALL_IDENTITY_VARS,
     extract_var_values,
     replace_player_vars,
 )
+from khazad.quests.word_choices import Player, all_versions, fill_choices_from_screen
 from khazad.settings.config import ConfigManager
 from khazad.settings.logs import setup_logger
 
@@ -33,7 +34,10 @@ class Passage:
     text_type: str
     npc_name: Optional[str]
     text: str
-    compare_text: str  # In lowercase, without the marks for the player's name, race and class
+    # In lowercase, without the marks for the player's name, race and class. More than one when the text has
+    # choices, such as ${PLAYER:sister[f]|brother}.
+    compare_texts: Tuple[str, ...]
+
 
 class NPCDatabaseSQLite:
     """
@@ -106,11 +110,10 @@ class NPCDatabaseSQLite:
             if quest_id not in quests:
                 continue
             key, title = quests[quest_id]
-            compare_text = text
-            for var in ALL_IDENTITY_VARS:
-                compare_text = compare_text.replace(var, "")
+            text = remove_markup(text)
+            compare_texts = tuple(self._without_identity(version).lower() for version in all_versions(text))
             self._passages_by_title.setdefault(key, []).append(
-                Passage(quest_id, title, text_type, npc_name, text, compare_text.lower())
+                Passage(quest_id, title, text_type, npc_name, text, compare_texts)
             )
             passage_count += 1
 
@@ -278,7 +281,7 @@ class NPCDatabaseSQLite:
         best_score = 0.0
         best: List[Passage] = []  # Every passage with the best score
         for passage in self._passages_by_title.get(title_key, []):
-            score = fuzz.ratio(ocr_clean, passage.compare_text) / 100.0
+            score = max(fuzz.ratio(ocr_clean, text) for text in passage.compare_texts) / 100.0
             if score > best_score:
                 best_score, best = score, []
             if score == best_score:
@@ -292,8 +295,9 @@ class NPCDatabaseSQLite:
 
         # Extract identity values (name/race/class) from OCR and
         # resolve variables, falling back to configured character identity
-        var_values = extract_var_values(ocr_body, passage.text)
-        clean_text = replace_player_vars(passage.text, var_values, self._identity_fallbacks)
+        text = fill_choices_from_screen(passage.text, ocr_body, self._player())
+        var_values = extract_var_values(ocr_body, text)
+        clean_text = replace_player_vars(text, var_values, self._identity_fallbacks)
         player_name = (
             var_values.get("${PLAYER}")
             or self._identity_fallbacks.get("${PLAYER}")
@@ -318,6 +322,20 @@ class NPCDatabaseSQLite:
             "player_name": player_name,
             "score": best_score,
         }
+
+    @staticmethod
+    def _without_identity(text: str) -> str:
+        for var in ALL_IDENTITY_VARS:
+            text = text.replace(var, "")
+        return text
+
+    @staticmethod
+    def _player() -> Player:
+        """The player in the settings. Read each time, because Voice Lab can change it."""
+        settings = ConfigManager()
+        return Player.from_settings(
+            *(settings.get_str("PlayerIdentity", f"character_{key}").strip() for key in ("gender", "race", "class"))
+        )
 
     @staticmethod
     def _choose_speaker(

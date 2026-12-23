@@ -134,7 +134,7 @@ def test_no_click_in_static_mode_is_not_an_npc(read, monkeypatch, database):
     passage = next(p for p in database._passages_by_title["venturing forth"] if p.npc_name == "Santtu")
     monkeypatch.setattr("khazad.reading.reader.extract_quest_areas", lambda image: ("title", "text"))
     monkeypatch.setattr("khazad.reading.reader.run_title_ocr_candidates", lambda image: [passage.title])
-    monkeypatch.setattr("khazad.reading.reader.run_ocr", lambda image: [passage.text])
+    monkeypatch.setattr("khazad.reading.reader.run_ocr", lambda image, **kwargs: [passage.text])
 
     reading = read(np.zeros((10, 10, 3), dtype=np.uint8), "static", "[MANUAL]")
 
@@ -232,3 +232,37 @@ def test_only_the_reader_finds_windows_and_runs_ocr(file):
     text = (PROJECT_ROOT / file).read_text(encoding="utf-8")
     for step in ("khazad.reading.ocr", "khazad.screen.retail", "khazad.screen.echoes", "khazad.screen.static_box", "match_quest_text"):
         assert step not in text
+
+
+# How the quest text ends in each Echoes screenshot. OCR reads the last quote mark of some as "!"
+ECHOES_ENDS = {
+    "19-53-21": "give him a hand.'",
+    "19-57-02": "Thorin wants everyone there!!",
+    "19-57-41": "caught unawares and detenceless.'",
+    "19-58-11": "Let's gol!",
+    "19-59-43": "'Follow me!'",
+    "20-04-11": "Time is wasting!'",
+    "20-04-54": "he's been waiting for you.'",
+    "20-05-21": "sharpen your skills.'",
+    "20-05-59": "that won't be a problem!\"",
+    "20-07-36": "about those pesky Dourhands....'",
+    "20-08-23": "to keep away the chill.'",
+    "20-08-41": "around the frozen pond and through the doors.'",
+    "20-11-03": "The entrance to the Pit is there.'",
+    "20-11-08": "The entrance to the Pit is there.'",
+}
+
+
+@needs_tesseract
+@pytest.mark.parametrize("time", ECHOES_ENDS)
+def test_echoes_speaks_only_the_quest_text(read, time):
+    text = read(ECHOES_SHOTS / f"lotroclient 2026-10-15 {time}.png", "echoes").text
+    assert text.startswith("'")
+    assert text.endswith(ECHOES_ENDS[time])
+
+
+@needs_tesseract
+def test_colour_codes_are_not_spoken(read):
+    text = read(RETAIL_SHOTS / "Screenshot 2026-10-11 194426.png").text
+    assert "Completing this quest will make the game significantly more difficult" in text
+    assert "rgb" not in text

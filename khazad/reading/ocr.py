@@ -6,26 +6,25 @@ from typing import List
 
 # > Third-party Libraries
 import cv2
-import nltk
 import numpy as np
 import pytesseract
 from PIL import Image
 
 # > Local Dependencies
-from khazad.reading.cleanup import clean_ocr_errors, remove_leading_artifacts
+from khazad.reading.cleanup import clean_ocr_errors, remove_leading_junk, remove_objective
+from khazad.reading.sentences import split_sentences
 from khazad.settings.config import ConfigManager
 
 _ocr_initialized = False
 
 
 def _ensure_initialized():
-    """Lazy one-time setup for OCR: configure Tesseract path and download NLTK data."""
+    """Lazy one-time setup for OCR: configure Tesseract path."""
     global _ocr_initialized
     if _ocr_initialized:
         return
     _cfg = ConfigManager()
     pytesseract.pytesseract.tesseract_cmd = _cfg.tesseract_cmd
-    nltk.download("punkt", quiet=True)
     _ocr_initialized = True
 
 
@@ -98,9 +97,11 @@ def preprocess_title_image(
     return cv2.bitwise_not(binary)
 
 
-def run_ocr(img_pil: Image.Image) -> List[str]:
+def run_ocr(img_pil: Image.Image, objective_below: bool = False) -> List[str]:
     """
     Runs OCR on the Quest Body.
+
+    ``objective_below`` says that the crop can also hold the objective, below the quest text.
     """
     _ensure_initialized()
     thresh = preprocess_image(img_pil)
@@ -108,19 +109,19 @@ def run_ocr(img_pil: Image.Image) -> List[str]:
     # PSM 6 = Assume a single uniform block of text
     raw = pytesseract.image_to_string(thresh, config="--psm 6")
 
-    # 1. Merge newlines into spaces to treat as one block
+    # 1. Cut off at "REWARDS"
+    # This discards "REWARDS" and everything following it. (otherwise it will start reading the rewards)
+    raw = raw.split("REWARDS")[0]
+
+    # 2. Cut off the objective. This needs the lines
+    if objective_below:
+        raw = remove_objective(raw)
+
+    # 3. Merge newlines into spaces to treat as one block
     merged_block = re.sub(r"\s*\n\s*", " ", raw).strip()
 
-    # 2. Cut off at "REWARDS"
-    # This discards "REWARDS" and everything following it. (otherwise it will start reading the rewards)
-    if "REWARDS" in merged_block:
-        merged_block = merged_block.split("REWARDS")[0].strip()
-
-    # 3. Remove "Leaf Artifacts" from the very start of the block
-    merged_block = remove_leading_artifacts(merged_block)
-
-    # 4. Tokenize into sentences
-    sentences = nltk.sent_tokenize(merged_block)
+    # 4. Remove what OCR made of the leaf icon, and split into sentences
+    sentences = split_sentences(remove_leading_junk(merged_block))
 
     # 5. Clean specific word errors
     final_lines = clean_ocr_errors(sentences)

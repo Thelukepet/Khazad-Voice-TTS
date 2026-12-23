@@ -130,7 +130,9 @@ class Reader:
         reading.title = self.db.find_title(reading.title_candidates)
         log.info(f"Quest Title candidates: {reading.title_candidates}")
 
-        reading.ocr_text = reading.text = " ".join(run_ocr(crops.text))
+        reading.ocr_text = reading.text = " ".join(
+            run_ocr(crops.text, objective_below=self.mode == "echoes")
+        )
         if not reading.text:
             log.warning("Quest body OCR empty.")
             return reading

@@ -77,6 +77,7 @@ def test_voice_lab_settings_survive_a_restart(restart):
         "tesseract": "/opt/tesseract",
         "chunk_size": 1,
         "narrator_voice_file": "narrator_2.flac",
+        "gender": "Female",
     }
     save_settings(chosen)
     restart()
@@ -112,7 +113,7 @@ def voice_lab():
 
 def test_saving_one_page_keeps_what_the_other_page_saved(voice_lab, restart):
     guided, configuration, shown = voice_lab
-    page = [0.4, 0.9, 1.4, 12, "tesseract", 0, 0.7, "narrator_1.flac"]
+    page = [0.4, 0.9, 1.4, 12, "tesseract", 0, 0.7, "narrator_1.flac", ""]
 
     *_, shown = configuration(*page, shown)  # OmniVoice volume, speed and steps
     _, shown = guided(0.3, 1.1, shown)  # Volume. Still shows the old speed
@@ -148,7 +149,7 @@ def test_an_outdated_page_says_so_and_can_still_be_saved(voice_lab):
 def test_saving_does_not_pin_the_tesseract_that_was_found(voice_lab, user_folder):
     _, configuration, shown = voice_lab
     found = shown["configuration"]["tesseract"]
-    configuration(0.5, 0.5, 1.1, 16, found, 0, 0.7, "narrator_1.flac", shown)
+    configuration(0.5, 0.5, 1.1, 16, found, 0, 0.7, "narrator_1.flac", "", shown)
     assert on_disk(user_folder)["OCRSettings"]["tesseract_cmd"] == "auto"
 
 
@@ -163,3 +164,12 @@ def test_saving_keeps_what_another_window_saved(user_folder, restart):
 
     assert on_disk(user_folder)["PlayerIdentity"]["character_name"] == "Luthred"
     assert on_disk(user_folder)["TTSSettings"]["tts_speed"] == "0.9"
+
+
+def test_voice_lab_saves_the_gender(voice_lab, restart):
+    _, configuration, shown = voice_lab
+    page = [0.4, 0.5, 1.1, 16, shown["configuration"]["tesseract"], 0, 0.7, "narrator_1.flac"]
+    *_, shown = configuration(*page, "Female", shown)
+    assert restart().get_str("PlayerIdentity", "character_gender") == "Female"
+    configuration(*page, "", shown)
+    assert restart().get_str("PlayerIdentity", "character_gender") == ""

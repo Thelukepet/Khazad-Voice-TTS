@@ -48,8 +48,8 @@ flags, and that dependency list are contracts, and new code must start with an o
 |---|---|---|
 | V1 | Offline quest database: 14,974 quests, 106,011 text parts | partly |
 | V2 | NPC lookup: `npc_manual.csv`, exact, fuzzy with surname guard; 6,373 NPCs | partly |
-| V3 | `${PLAYER}`, `${RACE}`, `${CLASS}`: read from screen, else wizard answers, else a generic word | yes |
-| V4 | OCR cleanup of known misreads, cut at `REWARDS` | partly |
+| V3 | `${PLAYER}`, `${RACE}`, `${CLASS}`: read from screen, else wizard answers, else a generic word. Since ticket #8 also words that depend on gender or race, such as brother or sister | yes |
+| V4 | OCR cleanup of known misreads, cut at `REWARDS`. Since ticket #8 Echoes also leaves out the icon in front and the objective below | yes |
 | V5 | Kokoro (CPU) voices by race and gender | no |
 | V6 | OmniVoice (GPU) voice cloning, 217 reference samples in 9 categories | no |
 | V7 | GPU failure falls back to Kokoro | no |
@@ -74,6 +74,7 @@ flags, and that dependency list are contracts, and new code must start with an o
 | Where | File | Written by | Note for 2.0 |
 |---|---|---|---|
 | `~/.khazad-voice-tts/` | `config.ini` | every start, wizard, Voice Lab, static calibration | Stores **absolute paths** to `data/`, `templates/` and voices. Moving folders breaks existing users unless migrated. Since ticket #5 only paths that the user chose are in it |
+| `~/.khazad-voice-tts/nltk_data/` | sentence data | first reading, only when it is missing | Since ticket #8. Can be deleted, it is downloaded again |
 | `~/.khazad-voice-tts/` | `layout_retail.json`, `layout_echoes.json` | calibration | Keep format, including `npc_box` |
 | `~/.khazad-voice-tts/` | `npc_memory_<mode>_<engine>.json` | narrator | Up to 3.x Kokoro voices were saved in the `omnivoice` file. Since ticket #4 they are moved at the first start |
 | `~/.khazad-voice-tts/` | `npc_memory_<mode>.json`, `npc_memory_<mode>_lux.json` | old versions | Migration exists, keep it |
@@ -95,7 +96,7 @@ calibration still saves the chosen key in `quest_trigger_key`, for ticket #11.
 | DefaultRetailMode | `plugin_script_log_path`, four `layout_*` offsets | |
 | DefaultRetailOffsets | four `body_*` values (used for **Echoes**, despite the name) | |
 | TTSSettings | volumes, `tts_speed`, `tts_wave_steps`, `sample_rate`, `quest_window_*`, `npc_name_max_age`, `omnivoice_chunk_size`, `narrator_voice_file` | `quest_trigger_mode`, `quest_trigger_key` |
-| PlayerIdentity | name, race, class | |
+| PlayerIdentity | name, race, class, and since ticket #8 an optional gender | |
 | OCRSettings, LogSettings | `tesseract_cmd`, `log_level`, `debug_template_scores` | |
 | Wizard, System | `game_mode` (only as "wizard was done"), `device` | |
 

@@ -88,9 +88,9 @@ def generate_snippet(
     tuple
         (sample_rate, waveform) for Gradio's Audio component.
     """
-    import nltk
+    from khazad.reading.sentences import split_sentences
 
-    sentences = nltk.sent_tokenize(narrated_text)
+    sentences = split_sentences(narrated_text)
     snippet = " ".join(sentences[:max_sentences]) if sentences else narrated_text
     if len(snippet) > 400:
         snippet = snippet[:400]

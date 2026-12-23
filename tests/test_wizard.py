@@ -2,6 +2,7 @@
 
 import sys
 import types
+import pytest
 from unittest.mock import MagicMock, patch
 
 # Stub heavy deps so imports work without torch installed
@@ -115,7 +116,7 @@ class TestWizardFlow:
 class TestIdentityChoice:
     def test_prompts_and_stores(self):
         cfg = ConfigManager()
-        answers = iter(["Luke", "2", "3"])  # name, Elf, Hunter
+        answers = iter(["Luke", "2", "3", "2"])  # name, Elf, Hunter, Female
 
         with patch(
             "builtins.input", side_effect=lambda _: next(answers)
@@ -125,6 +126,16 @@ class TestIdentityChoice:
         assert cfg.get_str("PlayerIdentity", "character_name") == "Luke"
         assert cfg.get_str("PlayerIdentity", "character_race") == "Elf"
         assert cfg.get_str("PlayerIdentity", "character_class") == "Hunter"
+        assert cfg.get_str("PlayerIdentity", "character_gender") == "Female"
+
+    @pytest.mark.parametrize("answer, gender", [("", "Female"), ("1", "Male"), ("3", "")])
+    def test_gender_is_optional_and_can_be_changed(self, answer, gender):
+        cfg = ConfigManager()
+        cfg.change("PlayerIdentity", {"character_name": "Luke", "character_gender": "Female"})
+        answers = iter(["", "", "", answer])
+        with patch("builtins.input", side_effect=lambda _: next(answers)):
+            _identity_choice()
+        assert cfg.get_str("PlayerIdentity", "character_gender") == gender
 
     def test_existing_values_are_defaults(self):
         """Re-running the wizard keeps stored values on Enter."""
@@ -145,7 +156,7 @@ class TestIdentityChoice:
 
     def test_empty_name_reasks(self):
         cfg = ConfigManager()
-        answers = iter(["", "Luke", "1", "1"])
+        answers = iter(["", "Luke", "1", "1", ""])
 
         with patch(
             "builtins.input", side_effect=lambda _: next(answers)

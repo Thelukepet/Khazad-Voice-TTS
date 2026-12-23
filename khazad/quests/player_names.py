@@ -274,4 +274,5 @@ def replace_player_vars(
     for var in ALL_IDENTITY_VARS:
         replacement = values.get(var) or fallbacks.get(var) or _VAR_FALLBACKS[var]
         text = text.replace(var, replacement)
-    return text
+    # A mark that the program does not know. Leave it out, so that the code is not spoken
+    return re.sub(r"\s*\$\{[^}]*\}?", "", text)
