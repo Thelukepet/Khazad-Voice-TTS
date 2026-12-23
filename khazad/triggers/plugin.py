@@ -34,19 +34,19 @@ def update() -> None:
         if installed is None or installed >= _version(SHIPPED / DESCRIPTION):
             return
         folder = install()
-    except OSError as error:
-        log.warning(f"The game plugin could not be updated, the old one still works: {error}")
+    except (OSError, UnicodeDecodeError) as error:
+        log.warning(f"The game plugin could not be updated: {error}")
         return
     print(f"The game plugin in {folder} was updated. Restart the game to use the new version.")
 
 
 def _installed_folder() -> Path:
     """The folder of the plugin, beside the Script.log that the game writes."""
-    return _find(ConfigManager().script_log_path.parent, "plugins") / "Dt192"
+    return _find_any_capitals(ConfigManager().script_log_path.parent, "plugins") / "Dt192"
 
 
-def _find(folder: Path, name: str) -> Path:
-    """``name`` in this folder, with the capitals it has on disk. Under Linux ``Plugins`` is another folder."""
+def _find_any_capitals(folder: Path, name: str) -> Path:
+    """``name``, in small letters, in this folder, with the capitals it has on disk. Under Linux ``Plugins`` is another folder."""
     if folder.is_dir():
         for path in folder.iterdir():
             if path.name.lower() == name:

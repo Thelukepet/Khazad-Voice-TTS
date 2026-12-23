@@ -101,11 +101,14 @@ def test_a_documents_folder_that_moved_is_followed(tmp_path, monkeypatch):
     assert plugin.install() == moved / "plugins" / "Dt192"
 
 
-def test_the_folder_that_version_3_made_in_the_wrong_documents_is_not_used(tmp_path, monkeypatch):
+@pytest.mark.parametrize("old_log", [False, True])
+def test_a_game_folder_left_in_the_home_documents_is_not_used(tmp_path, monkeypatch, old_log):
     real = tmp_path / "OneDrive" / "The Lord of the Rings Online"
     real.mkdir(parents=True)
     wrong = Path.home() / "Documents" / "The Lord of the Rings Online"
     (wrong / "plugins" / "Dt192").mkdir(parents=True, exist_ok=True)
+    if old_log:
+        (wrong / "Script.log").write_text("Dori\n")
     ConfigManager().change("DefaultRetailMode", {"plugin_script_log_path": wrong / "Script.log"})
     monkeypatch.setattr(ConfigManager, "_detect_script_log_path", lambda self: str(real / "Script.log"))
     assert ConfigManager().script_log_path == real / "Script.log"
@@ -160,6 +163,14 @@ def test_a_plugin_that_is_not_older_is_left_alone(game_folder, text):
 def test_a_plugin_that_was_never_installed_is_not_installed_at_start(game_folder):
     plugin.update()
     assert list(game_folder.iterdir()) == []
+
+
+def test_the_program_starts_when_the_installed_plugin_is_unreadable(game_folder, monkeypatch, caplog):
+    folder = install_old(game_folder)
+    monkeypatch.setattr("locale.getpreferredencoding", lambda do_setlocale: "utf-8")
+    (folder / "getNPCName.plugin").write_bytes(b"\xff\xfe\x00\xd8")
+    plugin.update()
+    assert "could not be updated" in caplog.text
 
 
 def test_the_program_starts_when_the_plugin_cannot_be_updated(game_folder, monkeypatch, caplog):

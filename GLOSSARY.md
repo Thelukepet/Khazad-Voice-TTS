@@ -7,6 +7,8 @@
 | Echoes | The Echoes of Angmar server. The NPC name is read from the screen | classic, EoA in code |
 | Static | Retail with a fixed box on the screen instead of finding the window | manual mode |
 | Trigger | What starts a reading: a new NPC in `Script.log`, or the read key | event |
+| Game plugin | getNPCName, a small program inside LOTRO that writes the name of the clicked NPC to `Script.log` | addon |
+| Mark | `KhazadNPC:`, which the game plugin puts in front of each name | prefix |
 | Read key, stop key | The key or mouse button that starts or stops reading | hotkey |
 | Quest window | The window in the game with title and text | dialog |
 | Template | A small image, such as a corner, used to find the quest window | anchor |

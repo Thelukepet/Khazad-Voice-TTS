@@ -39,7 +39,7 @@ class EngineStartup:
         self.npc_name_max_age = cfg.get_int(
             "TTSSettings", "npc_name_max_age", fallback=60
         )
-        self.script_log = str(cfg.script_log_path)
+        self.script_log = cfg.script_log_path
 
         try:
             db = NPCDatabaseSQLite()
@@ -67,7 +67,7 @@ class EngineStartup:
 
         Quest window is found via template matching at any screen position.
         TTS triggers automatically when the log watcher detects a new NPC
-        in Script.log (requires getNPCNames plugin installed in LOTRO).
+        in Script.log (requires getNPCName plugin installed in LOTRO).
 
         Returns
         -------
@@ -79,7 +79,7 @@ class EngineStartup:
         print("Trigger   : Automatic (NPC appears in Script.log)")
         print(f"Watching  : {self.script_log}")
         print()
-        print("1. Ensure 'getNPCNames' plugin is installed.")
+        print("1. Ensure 'getNPCName' plugin is installed.")
         print("2. Open a quest dialog with any NPC.")
         print("3. Press F12 to STOP current playback.")
         plugin.update()

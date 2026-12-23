@@ -54,7 +54,7 @@ def watch(tmp_path, monkeypatch):
         if text is not None:
             state.log.write_text(text, encoding="utf-8")
         ready = threading.Event()
-        thread = threading.Thread(target=script_log.watch_npc_file, args=(report, str(state.log), ready), daemon=True)
+        thread = threading.Thread(target=script_log.watch_npc_file, args=(report, state.log, ready), daemon=True)
         thread.start()
         threads.append(thread)
         assert ready.wait(5)
@@ -137,6 +137,18 @@ def test_follows_a_log_that_was_replaced(watch, new):
 def test_follows_a_log_that_was_removed_and_made_again(watch):
     watched = watch()
     watched.log.unlink()
+    watched.looks()
+    assert watched.names == []
+    watched.add("Ori\n")
+    assert reported(watched, "Ori")
+
+
+def test_a_log_that_was_away_for_a_moment_does_not_repeat_old_names(watch):
+    watched = watch()
+    away = watched.log.with_name("away.log")
+    watched.log.rename(away)
+    watched.looks()
+    away.rename(watched.log)
     watched.looks()
     assert watched.names == []
     watched.add("Ori\n")

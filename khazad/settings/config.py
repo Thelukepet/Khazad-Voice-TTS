@@ -121,14 +121,12 @@ class ConfigManager(metaclass=SingletonMeta):
         """The Script.log of the game: the one in the settings, or the found one when the setting is outdated.
 
         The settings keep the path of the first start, and the Documents folder may have moved since. A game folder in
-        ``~/Documents`` proves nothing: 3.x made one there to put the plugin in, also when Documents is elsewhere.
+        ``~/Documents`` proves nothing when Documents is elsewhere: it was left behind, or 3.x put the plugin there.
         """
         saved = Path(self.get_str("DefaultRetailMode", "plugin_script_log_path"))
         found = Path(self._detect_script_log_path())
-        if saved.exists() or not found.parent.is_dir():
-            return saved
         outdated = saved == self._in_home_documents() or not saved.parent.is_dir()
-        return found if outdated else saved
+        return found if outdated and found.parent.is_dir() else saved
 
     @staticmethod
     def _in_home_documents() -> Path:

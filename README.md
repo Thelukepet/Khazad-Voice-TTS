@@ -82,7 +82,7 @@ Required for converting screen captures into text.
       sudo pacman -S tesseract        # Arch
       ```
 
-### 2. getNPCNames Plugin (Retail Mode Only)
+### 2. getNPCName Plugin (Retail Mode Only)
 Required for Retail mode to identify NPC metadata (Race/Gender) for accurate voice selection.
 * **Included:** The plugin is located in the `khazad/assets/plugins/Dt192` directory of this repository *(Credit: dt192)*.
 * **Installation:** Start Khazad without arguments and choose "Install LOTRO Plugin", or run `main.py --install-retail-plugin`. You can also copy the `Dt192` folder from `khazad/assets/plugins/` into your LOTRO Plugins folder yourself.

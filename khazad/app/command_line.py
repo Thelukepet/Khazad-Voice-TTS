@@ -109,7 +109,7 @@ def get_args():
     parser.add_argument(
         "--install-retail-plugin",
         action="store_true",
-        help="Install the getNPCNames LOTRO plugin",
+        help="Install the getNPCName LOTRO plugin",
     )
     parser.add_argument(
         "--setup",

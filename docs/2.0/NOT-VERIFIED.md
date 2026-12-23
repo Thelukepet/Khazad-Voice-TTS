@@ -154,6 +154,8 @@ Checked here: the watcher on real files, and the plugin in Lua 5.1 with a stand-
     - Expected: the next NPC is read. If the game keeps the file locked, Windows refuses; that is fine.
 37. **A Documents folder in OneDrive or on another drive.** Use "Install LOTRO Plugin" in the menu.
     - Expected: the path it shows is in the Documents folder that the game uses.
+    - If Documents moved from one drive to another and the old game folder is still there, Khazad keeps the old path. It
+      cannot tell that from a path you chose. Remove the line `plugin_script_log_path` from `config.ini` then.
 38. **Processor use under Windows.** Look at Khazad in Task Manager while it waits. Expected: about 0%.
 39. **Going back to 3.x.** It does not know the mark and takes `KhazadNPC: Dori` for a name, so the voice can be wrong.
     - Use "Install LOTRO Plugin" of 3.x after going back, and restart the game.

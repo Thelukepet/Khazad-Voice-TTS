@@ -182,6 +182,8 @@ Check 5 times per second, and start again from the top when the file gets shorte
 - A last line without a line end counts after 0.2 s without change. How the game ends its lines cannot be checked here.
 - The plugin goes in the folder that holds `Script.log`, so both always belong to the same game. An outdated path in the
   settings gives way to the Documents folder that Windows reports.
+- Known and left: when the log is cleared and gets exactly the same single name within 0.2 s, that click is missed. File
+  times could show it, but they may also change without a new line, and then an old name would be read again.
 - Only an older version is replaced. A newer or unknown plugin stays.
 
 ## Round 5: voices and speech

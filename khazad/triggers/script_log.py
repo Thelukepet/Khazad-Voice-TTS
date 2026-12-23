@@ -14,13 +14,13 @@ MARK = "KhazadNPC:"
 SECONDS_BETWEEN_LOOKS = 0.2
 
 
-def watch_npc_file(callback: Callable[[str], None], log_path: str, ready_event=None):
+def watch_npc_file(callback: Callable[[str], None], log_path: Path, ready_event=None):
     """Call ``callback`` with the name of each NPC that is clicked from now on. Never returns.
 
     When several names arrived since the last look, for example during speech, only the newest is used.
-    ``ready_event`` is set once new names are noticed.
+    ``ready_event`` is set after the first look at the file.
     """
-    script_log = _ScriptLog(Path(log_path))
+    script_log = _ScriptLog(log_path)
     names = _Names()
     if script_log.exists():
         log.info(f"Watching: {log_path}")
@@ -112,8 +112,9 @@ class _ScriptLog:
                     data = f.read()
                     self._position, self._before, self._unfinished = 0, b"", b""
         except FileNotFoundError:
-            self._position, self._before, self._seen, self._problem = 0, b"", None, ""
-            return b""
+            # The place is kept: the same file may come back. A new file has other bytes there
+            self._seen, self._problem = None, ""
+            return self._unfinished
         except OSError as error:  # Such as a file that is in use. The next look tries again
             if str(error) != self._problem:
                 self._problem = str(error)
