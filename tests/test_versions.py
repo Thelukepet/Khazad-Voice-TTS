@@ -117,12 +117,6 @@ def test_packages_that_depend_on_the_graphics_card_are_only_in_the_table():
     assert "torchcodec" not in names  # Stops transcription on a computer without the libraries of FFmpeg
 
 
-def test_every_choice_in_the_menu_has_a_torch():
-    pytest.importorskip("tkinter")
-
-    assert versions.TORCH.keys() == load_installer_module("setup").TORCH_LABELS.keys()
-
-
 def test_torch_comes_from_the_download_page_of_the_choice():
     assert versions.torch_arguments(1, platform="win32") == [
         "torch==2.5.1+cu121", "torchaudio==2.5.1+cu121", "--index-url", "https://download.pytorch.org/whl/cu121",
@@ -138,57 +132,3 @@ def test_installers_can_ask_for_the_torch_of_a_choice(choice):
     ).stdout
 
     assert answer.split() == versions.torch_arguments(choice)
-
-
-@pytest.fixture
-def windows_program(monkeypatch):
-    """The Windows program without its window, and the list of commands that it runs."""
-    pytest.importorskip("tkinter")
-    setup = load_installer_module("setup")
-    if not hasattr(subprocess, "CREATE_NO_WINDOW"):  # Only on Windows
-        monkeypatch.setattr(subprocess, "CREATE_NO_WINDOW", 0, raising=False)
-    commands = []
-    monkeypatch.setattr(setup.InstallerApp, "_log", lambda *args: None)
-    monkeypatch.setattr(setup.InstallerApp, "_run_cmd", lambda self, command, **options: commands.append(command))
-
-    program = setup.InstallerApp.__new__(setup.InstallerApp)
-    program._cancel = False
-    return program, commands
-
-
-def test_the_windows_program_installs_torch_and_then_the_list(windows_program):
-    program, commands = windows_program
-
-    program._install_packages(PROJECT_ROOT, sys.executable, "uv", 2)
-
-    install = ["uv", "pip", "install", "--python", sys.executable]
-    assert commands == [
-        [*install, *versions.torch_arguments(2)],
-        [*install, "-r", str(versions.REQUIREMENTS)],
-    ]
-
-
-def test_the_windows_program_stops_after_torch_when_the_player_cancels(windows_program):
-    program, commands = windows_program
-    program._cancel = True
-
-    program._install_packages(PROJECT_ROOT, sys.executable, "uv", 2)
-
-    assert len(commands) == 1
-
-
-def test_the_windows_program_says_why_it_cannot_read_the_versions(windows_program, tmp_path):
-    program, commands = windows_program
-
-    with pytest.raises(RuntimeError, match="versions.py"):
-        program._install_packages(tmp_path, sys.executable, "uv", 2)
-    assert commands == []
-
-
-@pytest.mark.parametrize("script", ["Linux/install.sh", "Windows/install.bat"])
-def test_the_install_scripts_name_no_versions_themselves(script):
-    text = (PROJECT_ROOT / script).read_text(encoding="utf-8").replace("\\", "/")
-
-    assert "installer/versions.py --torch" in text
-    assert "pip install -r installer/requirements.txt" in text
-    assert "download.pytorch.org" not in text

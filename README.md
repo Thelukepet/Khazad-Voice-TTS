@@ -102,20 +102,24 @@ Required for Retail mode to identify NPC metadata (Race/Gender) for accurate voi
    * Download all dependencies and voice models.
    * Detect your GPU and install the correct PyTorch drivers.
    * Create desktop shortcuts for launching and configuring.
+   * Check every part and speak one sentence. It only says "complete" when that works. Otherwise it says what to do, and you can check again.
 3. Once complete, you can start playing. The installer also explains calibration, which is only needed for Echoes of Angmar or when the quest window is not found (see [Calibration](#calibration-important) below).
 
 That's it! No manual Python or Git installation required.
 
-> **Manual alternative:** If you prefer, clone this repository and run **`Windows/install.bat`**. You will need **Python 3.12** and **Git** installed and on your PATH.
+> **Manual alternative:** If you prefer, clone this repository and run **`Windows/install.bat`**. You will need **Python 3.12** installed and on your PATH. Python 3.13 and newer do not work. The steps are the same as in the one-click installer.
+
+> **Is the download the real one?** Next to the installer is `Khazad-Voice-Setup.exe.sha256`. Run `certutil -hashfile Khazad-Voice-Setup.exe SHA256` in a command window and compare the two texts.
 
 ### Linux (Manual)
 
 1.  Clone or download this repository.
 2.  Install Python3.12 _specifically_.
-    * If your Distribution doesn't provide this version of Python, use `pyenv` to install it.
-3.  Install PortAudio (requirement for PyAudio)
+    * If your Distribution doesn't provide this version of Python, use `pyenv` or `uv` to install it. Python 3.13 and newer do not work.
+    * On Debian and Ubuntu you also need the package `python3.12-venv`.
+3.  Install PortAudio, which plays the sound:
       ```bash
-      sudo apt install portaudio19-dev # Debian/Ubuntu
+      sudo apt install libportaudio2   # Debian/Ubuntu
       sudo dnf install portaudio       # Fedora
       sudo pacman -S portaudio         # Arch
       ```
@@ -124,10 +128,12 @@ That's it! No manual Python or Git installation required.
     ./Linux/install.sh [--python-bin <PATH>]
     ```
     * If needed, you can specify the Python binary to be used.
+    * `--graphics 4` answers the question about the graphics card. `--fresh` makes the Python environment again. `--help` shows all options.
 5.  Follow the on-screen prompts:
-    * The script will verify **Python 3.12** and **Git** installation.
-    * Select your CUDA version when prompted. Choose **12.6** for most cards (driver 560+), **12.1** for older drivers (527+), or **12.8** for RTX 50-series (driver 570+).
-    * The script will automatically fetch the required voice models.
+    * The script looks for a version of Python that works, and says which one you need when there is none.
+    * Select your CUDA version when prompted, or press Enter for the one that fits your card. Choose **12.6** for most cards (driver 560+), **12.1** for older drivers (527+), or **12.8** for RTX 50-series (driver 570+).
+    * At the end it checks every part and speaks one sentence. That also downloads the voice model.
+6.  To update later, download the new version over the old one and run the installer again. It keeps what is already right.
 
 ---
 
@@ -265,7 +271,7 @@ Want to add a specific voice to the game? The **Configuration Suite** allows you
 **How to use:**
 
 1.  Run **`Windows/configure.bat`** (or `./Linux/configure.sh`).
-    * *Note: This may ask to install FFmpeg via Winget/package manager on the first run.*
+    * *Note: This may ask to install FFmpeg via Winget/package manager on the first run. You can say no and install it later.*
 2.  Switch to the **TTS Tester & Voice Adder** tab.
 3.  **Input Audio:**
     * **Upload:** Drag and drop a `.wav` or `.mp3` file of a voice you want to clone. Should be at least 4 seconds long and ideally around 20 seconds. Longer audio samples will be trimmed to 20s.
@@ -283,7 +289,7 @@ Want to add a specific voice to the game? The **Configuration Suite** allows you
 
 **Q: Something does not work. How do I find out what?**
 
-* Start Khazad without arguments and choose **Check Khazad**, or run the check in a command window in the folder of Khazad:
+* Run `Windows/check.bat` or `./Linux/check.sh`. You can also start Khazad without arguments and choose **Check Khazad**, or run the check in a command window in the folder of Khazad:
   ```text
   venv\Scripts\python.exe main.py --check        (Windows)
   venv/bin/python main.py --check                 (Linux)

@@ -51,6 +51,18 @@ def _split(text: str) -> List[str]:
         return _split_simply(text)
 
 
+def prepare(wait: int = 120) -> bool:
+    """For the installer: download the sentence data now, with more time than reading has. Tells whether it is there."""
+    global DOWNLOAD_WAIT
+    DOWNLOAD_WAIT = wait
+    split_sentences("One. Two.")
+    try:
+        nltk.data.find("tokenizers/punkt_tab")
+    except LookupError:
+        return False
+    return True
+
+
 def _data_folder() -> Path:
     return ConfigManager().USER_DATA_DIR / "nltk_data"
 

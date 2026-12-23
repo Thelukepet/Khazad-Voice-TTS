@@ -18,10 +18,10 @@ Step D checks the final product against this list. Baseline: branch `main` at `f
 | E7 | `--install-retail-plugin` | Copies `khazad/assets/plugins/Dt192` to `~/Documents/The Lord of the Rings Online/plugins`. Since #10 to the folder with `Script.log`, and only its own two files. An older plugin is also updated at the start of Retail and Static | no |
 | E8 | `--setup` | Runs the wizard again | yes |
 | E9 | `Windows/start_lotro.bat`, `start_eoa.bat`, `start_static.bat` | Asks normal or voice mix, then E2 | no |
-| E10 | `Windows/configure.bat`, `calibrate_static.bat`, `install.bat` | Voice Lab, static calibration, manual install | no |
-| E11 | `Linux/*.sh`, same six names | Same as E9 and E10. `install.sh` also takes `--python-bin` and writes three `.desktop` files | no |
-| E12 | `Khazad-Voice-Setup.exe` | Install, update or reinstall wizard; GPU detection; launch buttons; four desktop shortcuts | no |
-| E13 | `khazad` console command | Declared in `pyproject.toml`; the built wheel has no `main.py`, so it does not work outside a source tree | no |
+| E10 | `Windows/configure.bat`, `calibrate_static.bat`, `install.bat` | Voice Lab, static calibration, manual install. Since #16 also `check.bat`, and `install.bat` makes the desktop shortcuts too | no |
+| E11 | `Linux/*.sh`, same six names | Same as E9 and E10. `install.sh` also takes `--python-bin` and writes three `.desktop` files. Since #16 also `check.sh` | no |
+| E12 | `Khazad-Voice-Setup.exe` | Install, update or reinstall wizard; GPU detection; launch buttons; four desktop shortcuts. Since #16 it runs the same steps as the scripts, checks at the end, and an update keeps the earlier graphics choice | no |
+| E13 | `khazad` console command | Declared in `pyproject.toml`; the built wheel has no `main.py`, so it does not work outside a source tree. Since #16 the installers link it to the install folder, and it works | no |
 | E14 | `--check`, with `--device` and `--no-sound` | New in #14. Tests every part, speaks one sentence, and returns 0 when all required parts work | yes |
 
 **Outside contracts.** Desktop shortcuts already on users' machines run `venv\Scripts\python.exe main.py --mode ...` from

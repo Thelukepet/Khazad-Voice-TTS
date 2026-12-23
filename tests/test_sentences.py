@@ -38,6 +38,12 @@ def test_the_download_is_tried_once(no_sentence_data):
     assert no_sentence_data == ["punkt_tab"]
 
 
+def test_the_installer_hears_that_the_download_failed(no_sentence_data, monkeypatch):
+    monkeypatch.setattr(sentences, "DOWNLOAD_WAIT", 10)  # Put back after the test
+
+    assert not sentences.prepare()
+
+
 def test_a_slow_download_does_not_block_reading(no_sentence_data, monkeypatch):
     forever = threading.Event()
     monkeypatch.setattr("nltk.download", lambda *args, **kwargs: forever.wait(30))

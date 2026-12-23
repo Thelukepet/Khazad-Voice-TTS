@@ -27,6 +27,9 @@ speakers, the clock and the voice engine. The voice engine's voice IDs say whom 
 
 Screenshots of the game are in `experiments/`. Tests that read them need Tesseract and are skipped without it.
 
+The installers have their own stand-ins, in `test_install_steps.py` (a command runner that only remembers the commands) and in
+`test_installer_update.py` (the windows, and files instead of downloads).
+
 ## Known faults
 
 `fault("B5", "...")` marks a test that states the right behaviour while the program still does it wrong. The ID is from

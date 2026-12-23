@@ -1,0 +1,84 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Ticket #16: one set of install steps</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:960px;margin:2rem auto;padding:0 1rem;color:#222}table{border-collapse:collapse;width:100%;margin:1rem 0}td,th{border:1px solid #ccc;padding:.45rem .6rem;text-align:left;vertical-align:top}th{background:#f3f3f3}.flow{display:flex;flex-wrap:wrap;gap:.5rem}.flow div{border:1px solid #999;padding:.6rem;flex:1 1 130px}.flow .new{background:#fff3d0;border-color:#e0b040}.bad{background:#fde4e0}.ok{background:#e4f5e4}img{max-width:100%;border:1px solid #ccc}code{font-size:.9em}</style><style>pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:.7rem;font-size:.85em}table code{overflow-wrap:anywhere}</style>
+<h1>Ticket #16: one set of install steps for Windows and Linux</h1>
+<p>Repo Khazad-Voice-TTS-2.0, branch <code>ticket/16-one-set-of-install-steps</code>. Inputs: real installations on Linux without a graphics card, speaker or desktop, 23 December 2026. Not shown: some lines of pip.</p>
+<h2>What happens now</h2>
+<div class="flow"><div class="new">The .exe gets uv, Python and Khazad. The scripts look for Python</div><div class="new">One list: <code>installer/steps.py</code></div><div class="new">A required step fails: stop, and say what to do</div><div class="new"><code>main.py --check</code> tests every part</div><div class="new">"Complete", or "not ready yet" with the repair steps</div></div>
+<h2>1. From an empty folder to a sentence</h2><p><code>Linux/install.sh --graphics 4 --no-sound</code> in a folder with a space in its name. The packages took 2 minutes. This is the run over it with the final code: look at "It is kept", and at the last line.</p><pre class=ok>                 KHAZAD VOICE TTS
+<b>[1/7] Counting the Tools (Tesseract and FFmpeg)</b>
+[NOTE] Not found: FFmpeg. Tesseract reads the screen, PortAudio plays the sound, and
+       Voice Lab uses FFmpeg for recordings.
+       To install: sudo apt install ffmpeg
+<b>[2/7] Igniting the Forge (Python environment)</b>
+The environment is already there and works. It is kept.
+<b>[3/7] Summoning the Voice (PyTorch, a large download)</b>
+<b>[4/7] Finalizing the Craft (all other packages)</b>
+<b>[5/7] Teaching the Runes (sentence data)</b>
+<b>[6/7] Opening the Gates (shortcuts)</b>
+          ********************************************************************************
+          Please be careful with folders in your working directory with the same
+          name as your package as they may take precedence during imports.
+          ********************************************************************************
+<b>[7/7] Testing the Axe (checking every part)</b>
+       LOTRO NARRATOR - AI VOICE OVER
+OK    User folder: $HOME/.khazad-voice-tts
+OK    Packages: numpy 1.26.4, opencv-python 4.11.0.86, Pillow 12.2.0, pytesseract 0.3.13, nltk 3.9.4, rapidfuzz 3.14.5, pynput 1.8.2, sounddevice 0.5.5, soundfile 0.13.1, ...
+OK    Tesseract: 5.5.0 reads text (tesseract)
+OK    Database: 6075 NPCs and 14235 quest titles
+OK    Templates: complete
+OK    Voices: 217 recordings in 9 groups
+NOTE  Script.log: the folder of the game was not found: $HOME/Documents/The Lord of the Rings Online
+      -&gt; Only needed for Retail and Static. Start the game once. Check plugin_script_log_path under [DefaultRetailMode] in config.ini.
+NOTE  Game plugin: not installed
+      -&gt; Only needed for Retail and Static. Choose Install LOTRO Plugin in the menu, or run main.py --install-retail-plugin.
+OK    Speech: Kokoro (CPU) made 3.9 seconds of speech in 8.6 seconds. It was not played
+<b>           INSTALLATION COMPLETE!</b></pre>
+<h2>2. With Python 3.13</h2><p>It stops before anything is downloaded. The old scripts started a download of gigabytes and failed somewhere in it (GitHub #37).</p><pre class=bad>[ERROR] This is Python 3.13 (/usr/bin/python3.13).
+Khazad needs Python 3.12 (64-bit). Versions 3.10 and 3.11 also work, but 3.13 and newer do not: the voice engine Kokoro does not support them.
+Install Python 3.12 next to the version you have, and run the installer again.
+Windows: https://www.python.org/downloads/release/python-31210/
+Linux: your package manager, pyenv or uv. Then: ./Linux/install.sh --python-bin &lt;path to python3.12&gt;</pre>
+<h2>3. Without internet</h2><p>The network was turned off. Look at where it stops: steps 4 to 7 are not tried. The old scripts went on after some failures.</p><pre class=bad><b>[1/7] Counting the Tools (Tesseract and FFmpeg)</b>
+<b>[2/7] Igniting the Forge (Python environment)</b>
+<b>[3/7] Summoning the Voice (PyTorch, a large download)</b>
+<b style='color:#b3261e'>[ERROR] The installation failed at step 3: Summoning the Voice (PyTorch, a large download)</b>
+This command failed with code 1: ~/n/Khazad/venv/bin/python -m pip install torch==2.12.0+cpu torchaudio==2.11.0+cpu triton==3.7.0 --index-url https://download.pytorch.org/whl/cpu
+Check your internet connection and the free space on your disk (3 GB for the CPU, 8 GB for a graphics card). Then run the installer again.
+exit 1</pre>
+<h2>4. The route of the .exe, without its windows</h2><p>The same code that is behind the windows, with the real uv, as an update. The sentence was made, but there is no speaker here. So it does not say "complete".</p><pre><b>[1/7] Counting the Tools (Tesseract and FFmpeg)</b>
+[NOTE] Not found: FFmpeg. Tesseract reads the screen, PortAudio plays the sound, and
+       Voice Lab uses FFmpeg for recordings.
+       To install: sudo apt install ffmpeg
+<b>[2/7] Igniting the Forge (Python environment)</b>
+The environment is already there and works. It is kept.
+<b>[3/7] Summoning the Voice (PyTorch, a large download)</b>
+<b>[4/7] Finalizing the Craft (all other packages)</b>
+<b>[5/7] Teaching the Runes (sentence data)</b>
+<b>[6/7] Opening the Gates (shortcuts)</b>
+<b>[7/7] Testing the Axe (checking every part)</b>
+       LOTRO NARRATOR - AI VOICE OVER
+OK    User folder: $HOME/.khazad-voice-tts
+OK    Packages: numpy 1.26.4, opencv-python 4.11.0.86, Pillow 12.2.0, pytesseract 0.3.13, nltk 3.9.4, rapidfuzz 3.14.5, pynput 1.8.2, sounddevice 0.5.5, soundfile 0.13.1, ...
+OK    Tesseract: 5.5.0 reads text (tesseract)
+OK    Database: 6075 NPCs and 14235 quest titles
+OK    Templates: complete
+OK    Voices: 217 recordings in 9 groups
+NOTE  Script.log: the folder of the game was not found: $HOME/Documents/The Lord of the Rings Online
+      -&gt; Only needed for Retail and Static. Start the game once. Check plugin_script_log_path under [DefaultRetailMode] in config.ini.
+NOTE  Game plugin: not installed
+      -&gt; Only needed for Retail and Static. Choose Install LOTRO Plugin in the menu, or run main.py --install-retail-plugin.
+<b style='color:#b3261e'>FAIL  Speech: Kokoro (CPU) made 3.9 seconds of speech in 9.1 seconds, but it could not be played: Error querying device -1</b>
+      -&gt; Check that a speaker or headphones are on and chosen in the sound settings of your computer.
+<b>     INSTALLED, BUT NOT READY YET</b>
+Then check again with ./Linux/check.sh --device cpu. You do not need to install again, unless the check says so.</pre>
+<h2>5. The suggested graphics choice</h2>
+<table><tr><th>Card and driver</th><th>Old .exe</th><th>Now</th></tr>
+<tr><td>RTX 5070, driver 572</td><td>CUDA 12.8</td><td>CUDA 12.8</td></tr>
+<tr class=ok><td>GTX 1070, driver 576</td><td>CUDA 12.8. PyTorch for 12.8 no longer supports this card</td><td>CUDA 12.6</td></tr>
+<tr class=ok><td>RTX 4070, driver 576</td><td>CUDA 12.8</td><td>CUDA 12.6, which the menu recommends</td></tr>
+<tr class=ok><td>Update, while the player chose the CPU before</td><td>The suggestion for the card, a download of gigabytes</td><td>Stays CPU</td></tr></table>
+<h2>The claims of the ticket</h2><table><tr><th>Claim</th><th>Verdict</th><th>Where</th></tr><tr class=ok><td>Install steps are separate from the windows and are tested with a fake command runner</td><td>shown</td><td><code>installer/steps.py</code> has no window code. 69 tests</td></tr><tr class=ok><td>A required step that fails stops the installation with a clear message</td><td>shown</td><td>Run 3, without internet. Four required commands were also made to fail in tests</td></tr><tr class=ok><td>The check runs at the end and decides the final message</td><td>shown</td><td>Run 1 says complete, run 4 does not</td></tr><tr class=ok><td><code>install.sh</code> works from an empty folder to a spoken sentence on the CPU</td><td>shown</td><td>Run 1. This computer has no speaker, so the sentence was made and not played</td></tr><tr class=ok><td><code>install.sh</code> keeps <code>--python-bin</code></td><td>shown</td><td>A test starts the real script with a chosen Python</td></tr><tr class=ok><td>A wrong Python version is refused with an explanation</td><td>shown</td><td>Run 2, with the real Python 3.13. Python 3.8 gives the same</td></tr><tr class=bad><td><code>configure.bat</code> starts Voice Lab without <code>pip</code></td><td>not run</td><td>A test reads the file. Batch files cannot run here: step 62</td></tr><tr class=ok><td>No private address or token code is left in the installer</td><td>shown</td><td>A test searches all files</td></tr><tr class=ok><td>uv is checked with its checksum</td><td>shown</td><td>The real file from GitHub was accepted, and refused with another checksum</td></tr><tr class=bad><td>The release job adds a checksum</td><td>not run</td><td>Only runs on GitHub, at the next tag: step 65</td></tr><tr class=bad><td>The windows of the .exe, install.bat, CUDA and OmniVoice</td><td>not run</td><td>Steps 60 to 64 in <code>NOT-VERIFIED.md</code></td></tr></table>
+<h2>Surprises</h2><ul>
+<li>The review found that a failed update could delete the old version, when a virus scanner held a file at the wrong moment. Now what cannot be put back is kept, and the next try starts with it. Tested.</li>
+<li>The sentence data step said nothing when its download failed. Now it does.</li>
+<li>Without a desktop, the check says that <code>pynput</code> does not load. That is right for this computer. The runs above used its stand-in without mouse and keyboard.</li></ul></html>

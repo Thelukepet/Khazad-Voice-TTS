@@ -245,3 +245,29 @@ on Windows and Linux, but the CUDA versions were not installed. Not checked:
     - Expected: the steps count to 7, and a failed package now stops the installation with a message.
 59. **Transcribe in Voice Lab with OmniVoice.** Add a voice recording without text and make a preview.
     - Expected: OmniVoice writes out the recording itself, also without FFmpeg.
+
+## Ticket #16: one set of install steps
+
+Checked here: `Linux/install.sh` from an empty folder to a sentence on the CPU, again over that installation, and without
+internet. The code of the `.exe` behind its windows ran on Linux with the real uv. Its windows only ran with an imitation, and
+the `.bat` files did not run at all. Not checked:
+
+60. **`Windows\install.bat`.** Run it in a folder without `venv`.
+    - Expected: it names your graphics card and suggests a choice, counts to 7, speaks a sentence and says
+      `INSTALLATION COMPLETE!`. Four shortcuts are on the desktop, also when OneDrive keeps your desktop.
+    - Run it once more: it keeps the environment and is done in a few minutes.
+61. **A wrong Python on Windows.** On a PC with only Python 3.13. Expected: it stops at once and says that 3.12 is needed.
+62. **`Windows\configure.bat` and `Windows\check.bat`.** Expected: Voice Lab opens without an error about `LAB` or `pip`. When
+    FFmpeg is missing, answer `y` once and `n` once. After `n`, Voice Lab still opens.
+63. **The windows of the new `.exe`.** Build it with `python installer/build_installer.py --clean`. It downloads GitHub `main`, so
+    before the release change `SOURCE_URL` in `installer/bootstrap.py` to the zip of a place that has 2.0.
+    - A new folder: the log shows the steps, and the last window has the launch buttons.
+    - Rename `C:\Program Files\Tesseract-OCR` first: the last window says `Installed, But Not Ready Yet`. Put the name back and
+      press Check Again.
+    - Press Cancel during the PyTorch download: it stops within seconds. Look in Task Manager that no `uv.exe` is left.
+    - Choose a folder with other files, such as Documents itself: it is refused with a message.
+    - Press Update after an installation with CPU only: it stays CPU only.
+64. **Update a real 3.1.0 with the new `.exe`** (with the changed `SOURCE_URL` of step 63). Expected: your own voices and
+    calibration work, and the graphics choice is the one you had.
+65. **A release.** After the next tag `v*`, look at the release on GitHub. Expected: `Khazad-Voice-Setup.exe.sha256` is there, and
+    `certutil -hashfile Khazad-Voice-Setup.exe SHA256` gives the same text.

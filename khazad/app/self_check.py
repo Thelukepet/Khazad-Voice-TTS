@@ -56,6 +56,7 @@ OTHER_PACKAGES = (
 )
 
 INSTALL_AGAIN = "Run the installer again. Your own settings and voices stay."
+PORTAUDIO = "Install PortAudio with your package manager (see Installation, Linux, in the README). Then check again."
 SHIPPED_FILES = f"{INSTALL_AGAIN} Did you choose another place for these files? Then check [Paths] in config.ini."
 TESSERACT = (
     "Install Tesseract with English (see Prerequisites in the README). Is it in another folder? "
@@ -260,7 +261,7 @@ def _character_names() -> set[str]:
 
 
 def _version() -> str:
-    """The version in pyproject.toml. The installers do not install the program itself as a package."""
+    """The version in pyproject.toml. The one that Python knows can be older, right after an update."""
     file = Path(__file__).resolve().parents[2] / "pyproject.toml"
     found = re.search(r'^version = "(.+)"', file.read_text(encoding="utf-8"), re.M) if file.exists() else None
     return found[1] if found else "(unknown version)"
@@ -291,7 +292,9 @@ def _packages(needed: dict[str, str]) -> str:
             reason = str(error).strip().partition("\n")[0]
             broken.append(f"{package} does not load: {reason or type(error).__name__}")
     if broken:
-        raise Problem("\n".join(broken))
+        # The installer cannot repair this one: on Linux it is not part of a Python package
+        only_portaudio = len(broken) == 1 and "PortAudio library not found" in broken[0]
+        raise Problem("\n".join(broken), PORTAUDIO if only_portaudio else "")
     versions = [f"{name} {_package_version(name) or '(unknown version)'}" for name in needed.values()]
     versions += [f"{name} {version}" for name in OTHER_PACKAGES if (version := _package_version(name))]
     return ", ".join(versions)

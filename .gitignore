@@ -34,6 +34,9 @@ MANIFEST
 *.manifest
 *.spec
 
+# The choice for the graphics card, made by the installer
+/graphics-choice.txt
+
 # Installer logs
 pip-log.txt
 pip-delete-this-directory.txt
