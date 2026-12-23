@@ -99,6 +99,14 @@ Use the size of the screenshot itself, not the reported screen size. That also r
 fault. Try the last scale that worked, then the scale from the width, then 1.0. Only if those fail, search all scales
 once per trigger. Remember the result per screen size.
 
+Added while building ticket #9:
+- In retail the search waits for the last look, because the window may still have to open. It is skipped once a window was
+  found since the start, so that a click on an NPC without a quest stays cheap. After changing the size of the game
+  interface, restart Khazad.
+- The saved distances of a calibration are only used together with its templates. 3.x updates deleted the templates and
+  left the distances, which then did not belong to the shipped templates.
+- Screenshot calibration uses the same way to find the scale.
+
 **Q13. Do calibrated templates still win?**
 Yes. They are the user's own choice. The search is used when they do not match.
 

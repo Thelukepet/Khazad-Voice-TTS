@@ -48,7 +48,8 @@
     * **CPU Mode (Kokoro):** A lightweight, fast inference model compatible with most standard CPUs.
     * **GPU Mode (OmniVoice):** A high-fidelity voice cloning engine for superior audio quality (requires an NVIDIA GPU).
 * **Resolution Independent:**
-    * Includes a **Calibration Tool** that creates a digital fingerprint of your UI.
+    * Finds the quest window at any interface size and remembers what worked. Usually no calibration is needed.
+    * Includes a **Calibration Tool** for custom UI skins.
     * Works on **1080p, 1440p, 4K**, and Ultrawide monitors.
     * Supports dynamic window resizing (you can widen/shorten the quest window and the bot adapts automatically).
     * Supports static quest window mode (reads from the same part of the screen for higher resolutions / custom skins at the cost of being able to move / resize the quest window)
@@ -162,7 +163,9 @@ If you are using the GPU model, switch to the **TTS Tester** tab to verify your 
 
 ## Calibration (Important)
 
-Before running the bot for the first time, you must calibrate it to your screen resolution and UI layout. **This only needs to be done once** (unless you change your UI skin or game resolution).
+On the official servers you usually do not need this: Khazad finds the quest window at any screen and interface size. The first time at an unusual size takes a few seconds, after that it is remembered. Calibrate when the window is not found, for example with a custom UI skin.
+
+For Echoes of Angmar calibrate once, so that Khazad knows where the NPC name is. Do it again when you move the name box or change the interface size.
 
 ### Automatic Calibration (Recommended)
 
@@ -175,8 +178,6 @@ The easiest way: take a screenshot of your game with a quest window open and let
    - run the setup wizard (`khazad --setup`) and answer **y** when it offers screenshot calibration, then enter the screenshot's file path.
 
 Khazad locates the quest-window anchors on your screenshot, writes the calibration files, and reports the match quality. If it cannot find the window reliably, it tells you what was weak - retake the screenshot with the window fully visible, or fall back to Static Mode (below).
-
-> **Note:** even without any calibration, Khazad runs on a built-in default layout that suits most setups - calibrate when detection misses your quest window (e.g. a custom UI skin).
 
 ### Static Quest Window Mode (Fallback)
 

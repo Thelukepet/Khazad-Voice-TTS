@@ -132,7 +132,7 @@ def test_a_title_made_of_noise_brings_no_text_of_another_quest(read, monkeypatch
 def test_no_click_in_static_mode_is_not_an_npc(read, monkeypatch, database):
     """Three NPCs say this text. Without a click one of them is better than the stand-in name."""
     passage = next(p for p in database._passages_by_title["venturing forth"] if p.npc_name == "Santtu")
-    monkeypatch.setattr("khazad.reading.reader.extract_quest_areas", lambda image: ("title", "text"))
+    monkeypatch.setattr("khazad.reading.reader.extract_quest_areas", lambda image, search: ("title", "text"))
     monkeypatch.setattr("khazad.reading.reader.run_title_ocr_candidates", lambda image: [passage.title])
     monkeypatch.setattr("khazad.reading.reader.run_ocr", lambda image, **kwargs: [passage.text])
 

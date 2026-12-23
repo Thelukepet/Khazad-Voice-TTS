@@ -2,7 +2,7 @@
 
 The tests build a synthetic screenshot by pasting the shipped default
 templates onto a blank canvas in the geometry the engine expects (the
-same templates load_user_templates bootstraps from), then verify that
+same templates the engine uses without calibration), then verify that
 auto-calibration finds every anchor, writes the user templates and the
 layout JSON, and - crucially - that the engine's own extraction works
 end-to-end on the newly calibrated files.
@@ -250,9 +250,9 @@ class TestEngineRoundTrip:
         assert ok
 
         templates_dir = Path(report["files"]["start"]).parent
-        from khazad.screen.templates import load_user_templates
+        from khazad.screen.templates import load_own_templates
 
-        tmpls = load_user_templates("retail")
+        tmpls = load_own_templates("retail")
         assert tmpls is not None
         assert set(tmpls) == {"start", "end", "corner", "intersect", "icon"}
         for key in ("start", "end", "corner", "intersect", "icon"):

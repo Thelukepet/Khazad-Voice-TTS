@@ -106,7 +106,7 @@ class Reader:
         self.db = db
         self.mode = mode
 
-    def read(self, image: np.ndarray, npc_name: Optional[str] = None) -> Reading:
+    def read(self, image: np.ndarray, npc_name: Optional[str] = None, search: bool = True) -> Reading:
         """Find the quest window, read it with OCR, and look for the same text in the database.
 
         Parameters
@@ -115,8 +115,10 @@ class Reader:
             The whole screenshot, in BGR.
         npc_name : str, optional
             The NPC that was clicked, when the mode knows it.
+        search : bool
+            Also look for the window at interface sizes that are not known to work. That takes seconds.
         """
-        reading = Reading(crops=self._find_window(image), npc_name=npc_name)
+        reading = Reading(crops=self._find_window(image, search), npc_name=npc_name)
         crops = reading.crops
         if not reading.window_found:
             return reading
@@ -156,12 +158,12 @@ class Reader:
         log.info(f"Source: {reading.source_label}")
         return reading
 
-    def _find_window(self, image: np.ndarray) -> Crops:
+    def _find_window(self, image: np.ndarray, search: bool) -> Crops:
         if self.mode == "echoes":
-            text, name, title = extract_echoes_areas(image)
+            text, name, title = extract_echoes_areas(image, search)
             return Crops(title=title, text=text, name=name)
         # Static mode too: this looks at the setting quest_window_mode
-        title, text = extract_quest_areas(image)
+        title, text = extract_quest_areas(image, search)
         return Crops(title=title, text=text)
 
     def _read_title(self, crops: Crops) -> List[str]:

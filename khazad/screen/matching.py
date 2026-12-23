@@ -6,6 +6,24 @@ import cv2
 import numpy as np
 
 
+def resize(picture: np.ndarray, scale: float) -> np.ndarray:
+    """The picture ``scale`` times as large. As it is when that makes no real difference."""
+    if abs(scale - 1.0) < 0.01:
+        return picture
+    height, width = picture.shape[:2]
+    return cv2.resize(
+        picture,
+        (max(5, int(width * scale)), max(5, int(height * scale))),
+        interpolation=cv2.INTER_AREA if scale < 1.0 else cv2.INTER_CUBIC,
+    )
+
+
+def best_match(img_gray: np.ndarray, template: np.ndarray) -> Tuple[float, int, int]:
+    """Where the template fits best in the whole picture: (score, x, y)."""
+    height, width = img_gray.shape
+    return match_template_in_roi(img_gray, template, 0, 0, width, height)
+
+
 def match_template_fallback(
     img_gray: np.ndarray,
     template: np.ndarray,

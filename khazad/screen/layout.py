@@ -1,14 +1,11 @@
 """Layout: the distances between the templates and the quest text."""
 
 from pathlib import Path
-from typing import Dict
+from typing import Dict, Optional, Tuple
 
-from khazad.screen.resolution import get_scale_factor, get_screen_resolution
+from khazad.screen.scales import width_scale
 from khazad.settings.config import ConfigManager
 from khazad.settings.files import read_json
-from khazad.settings.logs import setup_logger
-
-log = setup_logger("LAYOUT")
 
 
 def get_layout_file(mode: str) -> Path:
@@ -53,45 +50,23 @@ def default_offsets(mode: str, scale: float) -> Dict[str, int]:
     return {k: int(v * scale) for k, v in defaults.items()}
 
 
-def load_user_config(mode: str) -> Dict:
+def own_offsets(mode: str, width: int) -> Dict[str, int]:
+    """The distances from the user's own calibration, for a screenshot of this width.
+
+    Without a saved layout these are the standard ones.
     """
-    Loads the calibrated configuration (offsets/NPC box) from the JSON file.
+    layout = read_json(get_layout_file(mode)) or {}
+    offsets = layout.get("offsets")
+    if not offsets:
+        return default_offsets(mode, width_scale(width))
+    try:
+        ratio = width / int(layout.get("resolution", "").split("x")[0])
+    except (AttributeError, ValueError, ZeroDivisionError):  # Not known on what screen it was made
+        return offsets
+    return offsets if ratio == 1 else {key: int(value * ratio) for key, value in offsets.items()}
 
-    If the layout file is missing, returns default offsets scaled to the
-    current screen resolution so auto-detection works out-of-the-box.
 
-    Parameters
-    ----------
-    mode : str
-        Game mode.
-
-    Returns
-    -------
-    dict
-        User configuration data with 'offsets' key.
-    """
-    config = read_json(get_layout_file(mode))
-    if config and "offsets" in config:
-        # Scale offsets if the layout was calibrated at a different resolution than the
-        # current screen (e.g. calibrated at 1440p but now running at 1080p or 4K).
-        stored_res = config.get("resolution", "")
-        if stored_res:
-            try:
-                stored_w = int(stored_res.split("x")[0])
-                current_w = get_screen_resolution()[0]
-                if stored_w != current_w:
-                    ratio = current_w / stored_w
-                    config["offsets"] = {
-                        k: int(v * ratio) for k, v in config["offsets"].items()
-                    }
-                    log.info(
-                        f"📐 Scaled {mode} offsets by {ratio:.3f}x "
-                        f"(layout was {stored_res})"
-                    )
-            except (ValueError, IndexError):
-                pass
-        return config
-
-    offsets = default_offsets(mode, get_scale_factor())
-    log.info(f"📐 No layout file for {mode} — using scaled default offsets: {offsets}")
-    return {"offsets": offsets}
+def load_npc_box() -> Optional[Tuple[int, int, int, int]]:
+    """Where the NPC name is on the Echoes screen: x, y, width, height. None when that is not calibrated."""
+    box = (read_json(get_layout_file("echoes")) or {}).get("npc_box")
+    return tuple(box) if isinstance(box, list) and len(box) == 4 and box[2] > 0 and box[3] > 0 else None

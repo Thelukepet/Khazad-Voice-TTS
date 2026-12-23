@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 import soundfile as sf
 
-from khazad.screen.layout import load_user_config
+from khazad.screen.layout import own_offsets
 from khazad.settings.config import ConfigManager
 from khazad.settings.files import read_json, save_file
 
@@ -99,7 +99,7 @@ def test_settings_with_accents_from_an_older_version_on_windows(user_folder, res
 
 def test_a_broken_calibration_is_kept_and_the_default_is_used(user_folder, caplog):
     (user_folder / "layout_retail.json").write_text('{"offsets": {')
-    assert load_user_config("retail")["offsets"]
+    assert own_offsets("retail", 2560)
     assert (user_folder / "layout_retail.json.broken-1").exists()
     assert "layout_retail.json.broken-1" in caplog.text
 
