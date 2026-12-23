@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image
 
 from khazad.screen.layout import default_offsets, own_offsets
-from khazad.screen.scales import try_scales
+from khazad.screen.scales import CLEAR, try_scales
 from khazad.screen.templates import load_default_templates, load_own_templates
 
 Box = Tuple[int, int, int, int]  # x, y, width, height
@@ -43,14 +43,19 @@ def find_window(mode: str, image: np.ndarray, locate: Locate, search: bool = Tru
     """
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
     own = load_own_templates(mode)
-    if own and (window := locate(gray, own, own_offsets(mode, gray.shape[1]))):
-        return window
+    own_window = locate(gray, own, own_offsets(mode, gray.shape[1])) if own else None
+    if own_window and own_window.score >= CLEAR:
+        return own_window
 
     def attempt(scale: float) -> Optional[QuestWindow]:
         templates = load_default_templates(mode, scale)
         return locate(gray, templates, default_offsets(mode, scale)) if templates else None
 
-    return try_scales(mode, gray, attempt, search)
+    if own_window is None:
+        return try_scales(mode, gray, attempt, search)
+    # A low score, which the sensitivity setting allows. The shipped templates only win when they are not in doubt
+    shipped = try_scales(mode, gray, attempt, search=False)
+    return shipped if shipped and shipped.score >= CLEAR else own_window
 
 
 def cut(image: np.ndarray, box: Box) -> Optional[Image.Image]:

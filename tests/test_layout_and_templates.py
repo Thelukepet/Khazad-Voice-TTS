@@ -61,17 +61,14 @@ def test_pictures_are_read_under_a_name_with_accents(monkeypatch, tmp_path):
     assert load_own_templates("retail") is None
 
 
-@pytest.mark.parametrize(
-    "resolution, width, offset", [("2560x1440", 2560, 8), ("2560x1440", 1920, 6), ("", 1920, 8), (None, 1920, 8)]
-)
-def test_a_calibrated_layout_is_scaled_to_the_screenshot(user_folder, resolution, width, offset):
-    layout = {"resolution": resolution, "offsets": {"CORNER_OFFSET_X": 8}}
+def test_own_distances_stay_as_they_are_on_another_screen(user_folder):
+    """Just as the own templates. When those fit, the interface has the size it had at calibration."""
+    layout = {"resolution": "2560x1440", "offsets": {"CORNER_OFFSET_X": 8}}
     (user_folder / "layout_retail.json").write_text(json.dumps(layout))
+    assert own_offsets("retail", 3440) == {"CORNER_OFFSET_X": 8}
 
-    assert own_offsets("retail", width) == {"CORNER_OFFSET_X": offset}
 
-
-@pytest.mark.parametrize("box, usable", [([1, 2, 30, 4], True), ([0, 0, 0, 0], False), (None, False), ([1, 2], False)])
+@pytest.mark.parametrize("box, usable", [([1, 2, 30, 4], True), ([0, 0, 0, 0], False), (None, False), ([1, 2], False), ([1, 2, "3", None], False)])
 def test_the_box_of_the_npc_name(user_folder, box, usable):
     (user_folder / "layout_echoes.json").write_text(json.dumps({"npc_box": box}))
     assert load_npc_box() == (tuple(box) if usable else None)

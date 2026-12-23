@@ -114,6 +114,36 @@ def test_a_doubtful_find_does_not_hide_a_better_one(user_folder):
     assert remembered(user_folder) == {"retail": {"3440x1440": 1.0}}
 
 
+def test_a_doubtful_find_counts_after_a_search(monkeypatch, user_folder):
+    """Such as with another UI skin, where nothing fits well. It is searched once."""
+    looks = []
+    monkeypatch.setattr(scales, "_likely_scales", lambda *args: looks.append(args) or [1.2, 1.25])
+    scores = {1.0: 0.4, 1.2: 0.6, 1.25: 0.5}
+    gray = np.zeros((1440, 2560), np.uint8)
+
+    def look(search):
+        return scales.try_scales("retail", gray, lambda s: Find(s, scores[s]), search)
+
+    assert look(search=False) is None
+    assert look(search=True).scale == 1.2
+    assert look(search=False).scale == 1.2
+    assert len(looks) == 1
+
+
+def test_a_low_sensitivity_does_not_give_a_wrong_window(larger, restart):
+    normal = extract_quest_areas(larger)[1]
+    restart().config.set("Detection", "template_threshold", "0.3")
+    (scales._remembered_file()).unlink()
+
+    assert extract_quest_areas(larger, search=False) == (None, None)
+    assert np.abs(np.subtract(extract_quest_areas(larger)[1].size, normal.size)).max() <= 6
+
+
+def test_a_memory_that_cannot_be_opened_is_ignored(retail, user_folder):
+    (user_folder / "screen_scales.json").mkdir()
+    assert extract_quest_areas(on_screen(retail, 3440, 1440))[1] is not None
+
+
 def test_a_wrong_memory_is_replaced(retail, user_folder):
     (user_folder / "screen_scales.json").write_text('{"retail": {"3440x1440": 1.6}}')
     assert extract_quest_areas(on_screen(retail, 3440, 1440))[1] is not None

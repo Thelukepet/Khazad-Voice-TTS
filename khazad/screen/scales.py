@@ -4,7 +4,7 @@ The game does not tell, and the size of the screen says little: on an ultrawide 
 sizes are tried until the quest window is found, and the size that worked is remembered.
 """
 
-from typing import Callable, List, Optional, Protocol, TypeVar
+from typing import Callable, List, Optional, Protocol, Tuple, TypeVar
 
 import numpy as np
 
@@ -18,8 +18,8 @@ log = setup_logger("SCALE")
 
 SEARCHED = [0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1.0, 1.05, 1.1, 1.15, 1.2, 1.25, 1.33, 1.4, 1.5, 1.6, 1.75, 2.0]
 
-# A find with this score is not doubted. A user can allow lower scores, and then a wrong scale can seem to fit too
-_CLEAR = 0.7
+# A find with this score is not doubted
+CLEAR = 0.7
 
 
 class Found(Protocol):
@@ -42,6 +42,9 @@ def try_scales(mode: str, gray: np.ndarray, attempt: Callable[[float], Optional[
     First the scale that worked before on a screen of this size, then the one from the width, then 1. All other scales
     come after that, and only with ``search``, because looking for them takes seconds.
 
+    With a low sensitivity setting a wrong scale can seem to fit. So a find with a low score only counts when a search
+    has found nothing better, now or earlier.
+
     Parameters
     ----------
     mode : str
@@ -56,30 +59,43 @@ def try_scales(mode: str, gray: np.ndarray, attempt: Callable[[float], Optional[
     Returns
     -------
     Found or None
-        The first find that is not in doubt, otherwise the best of the known scales.
+        The first find that is not in doubt, otherwise the best one that a search has confirmed.
     """
     height, width = gray.shape
-    known = _known_scales(mode, width, height)
-    best = None
-    for scale in known:
-        found = attempt(scale)
-        if found and (best is None or found.score > best[0].score):
-            best = found, scale
-        if best and best[0].score >= _CLEAR:
-            break
-    if best is None and search:
-        log.info("Looking for the quest window at every size. This takes a few seconds.")
-        best = next(((found, scale) for scale in _likely_scales(mode, gray) if (found := attempt(scale))), None)
-    if best is None:
+    remembered = _read_remembered().get(mode, {}).get(f"{width}x{height}")
+    known = _known_scales(remembered, width)
+    best = _best_find(known, attempt)
+    if best and (best[0].score >= CLEAR or best[1] == remembered):
+        found, scale = best
+        if scale != known[0]:
+            _remember(mode, width, height, scale)
+        return found
+    if not search:
         return None
-    found, scale = best
-    if scale != known[0]:
+
+    log.info("Looking for the quest window at every size. This takes a few seconds.")
+    finds = [find for find in (best, _best_find(_likely_scales(mode, gray), attempt)) if find]
+    if not finds:
+        return None
+    found, scale = max(finds, key=lambda find: find[0].score)
+    if scale != remembered:
         _remember(mode, width, height, scale)
     return found
 
 
-def _known_scales(mode: str, width: int, height: int) -> List[float]:
-    remembered = _read_remembered().get(mode, {}).get(f"{width}x{height}")
+def _best_find(scales: List[float], attempt: Callable[[float], Optional[F]]) -> Optional[Tuple[F, float]]:
+    """The first find that is not in doubt, otherwise the one with the best score. With its scale."""
+    best = None
+    for scale in scales:
+        found = attempt(scale)
+        if found and (best is None or found.score > best[0].score):
+            best = found, scale
+        if best and best[0].score >= CLEAR:
+            break
+    return best
+
+
+def _known_scales(remembered: Optional[float], width: int) -> List[float]:
     scales = []
     for scale in (remembered, width_scale(width), 1.0):
         if scale and all(abs(scale - other) >= 0.01 for other in scales):
@@ -108,7 +124,11 @@ def _remembered_file():
 
 def _read_remembered() -> dict:
     """``{mode: {"3440x1440": scale}}``, without anything that is not a usable scale."""
-    content = read_json(_remembered_file()) or {}
+    try:
+        content = read_json(_remembered_file()) or {}
+    except OSError as error:
+        log.warning(f"Could not read which size was found before: {error}")
+        return {}
     return {
         mode: {size: s for size, s in sizes.items() if type(s) in (int, float) and SEARCHED[0] <= s <= 4}
         for mode, sizes in content.items()

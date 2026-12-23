@@ -51,22 +51,18 @@ def default_offsets(mode: str, scale: float) -> Dict[str, int]:
 
 
 def own_offsets(mode: str, width: int) -> Dict[str, int]:
-    """The distances from the user's own calibration, for a screenshot of this width.
+    """The distances from the user's own calibration.
 
-    Without a saved layout these are the standard ones.
+    They are not scaled, because the user's own templates are not scaled either. Without a saved layout these are the
+    standard distances for a screenshot of this width.
     """
     layout = read_json(get_layout_file(mode)) or {}
-    offsets = layout.get("offsets")
-    if not offsets:
-        return default_offsets(mode, width_scale(width))
-    try:
-        ratio = width / int(layout.get("resolution", "").split("x")[0])
-    except (AttributeError, ValueError, ZeroDivisionError):  # Not known on what screen it was made
-        return offsets
-    return offsets if ratio == 1 else {key: int(value * ratio) for key, value in offsets.items()}
+    return layout.get("offsets") or default_offsets(mode, width_scale(width))
 
 
 def load_npc_box() -> Optional[Tuple[int, int, int, int]]:
     """Where the NPC name is on the Echoes screen: x, y, width, height. None when that is not calibrated."""
     box = (read_json(get_layout_file("echoes")) or {}).get("npc_box")
-    return tuple(box) if isinstance(box, list) and len(box) == 4 and box[2] > 0 and box[3] > 0 else None
+    if not isinstance(box, list) or len(box) != 4 or any(type(side) is not int for side in box):
+        return None
+    return tuple(box) if box[2] > 0 and box[3] > 0 else None

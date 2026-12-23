@@ -105,6 +105,9 @@ Added while building ticket #9:
   interface, restart Khazad.
 - The saved distances of a calibration are only used together with its templates. 3.x updates deleted the templates and
   left the distances, which then did not belong to the shipped templates.
+- With a lowered sensitivity a wrong scale can seem to fit. A find below 70% only counts after a search found nothing better.
+- Own templates that fit for less than 70% give way to shipped ones that fit for 70% or more at a known scale.
+- Saved distances are no longer scaled with the screen, because the own templates are not scaled either.
 - Screenshot calibration uses the same way to find the scale.
 
 **Q13. Do calibrated templates still win?**

@@ -138,3 +138,5 @@ interface sizes by resizing. A real game draws its interface sharper than a resi
     - Expected: the first quest takes some seconds longer, the next one does not.
 33. **Sensitivity in Echoes.** The slider in Voice Lab now works there too. If you lowered it for Retail, Echoes also accepts
     weaker matches from now on.
+    - With a low setting at an unusual size, the first quest takes some seconds. After a change of the interface size,
+      calibrate again if you had calibrated: at a low setting the old templates can still seem to fit.
