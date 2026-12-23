@@ -21,16 +21,12 @@ def extract_static_box(full_img_np: np.ndarray) -> Optional[Image.Image]:
     body_w = cfg.get_int("TTSSettings", "quest_window_width", fallback=425)
     body_h = cfg.get_int("TTSSettings", "quest_window_height", fallback=539)
 
-    if body_x < 0 or body_y < 0 or body_w <= 0 or body_h <= 0:
-        box = [body_x, body_y, body_w, body_h]
-        log.warning(f"Invalid QUEST_WINDOW_BOX coordinates: {box}")
+    # Keep the box on the screen
+    width, height = min(body_w, w_img - body_x), min(body_h, h_img - body_y)
+    if body_x < 0 or body_y < 0 or width <= 0 or height <= 0:
+        log.warning(f"The box [{body_x}, {body_y}, {body_w}, {body_h}] is not on this screen. Calibrate static mode again.")
         return None
-
-    # Clamp to screen bounds to prevent crashes
-    if body_x + body_w > w_img:
-        body_w = w_img - body_x
-    if body_y + body_h > h_img:
-        body_h = h_img - body_y
+    body_w, body_h = width, height
 
     log.info(f"📦 Static mode: coordinates [{body_x}, {body_y}, {body_w}, {body_h}]")
 

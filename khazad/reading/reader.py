@@ -12,6 +12,7 @@ from khazad.reading.ocr import run_nameplate_ocr, run_ocr, run_title_ocr_candida
 from khazad.reading.quest_text import TextSourceType
 from khazad.screen.echoes import extract_echoes_areas
 from khazad.screen.retail import extract_quest_areas
+from khazad.screen.static_box import extract_static_box
 from khazad.settings.logs import setup_logger
 
 log = setup_logger("READER")
@@ -162,7 +163,8 @@ class Reader:
         if self.mode == "echoes":
             text, name, title = extract_echoes_areas(image, search)
             return Crops(title=title, text=text, name=name)
-        # Static mode too: this looks at the setting quest_window_mode
+        if self.mode == "static":
+            return Crops(text=extract_static_box(image))
         title, text = extract_quest_areas(image, search)
         return Crops(title=title, text=text)
 

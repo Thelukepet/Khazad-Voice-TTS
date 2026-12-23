@@ -5,7 +5,8 @@ import argparse
 import os
 
 # > Local Dependencies
-from khazad.app.modes import EngineStartup
+from khazad.app import wizard
+from khazad.app.modes import start_mode
 from khazad.settings.config import ConfigManager
 from khazad.settings.logs import set_log_level
 from khazad.settings.migration import take_over_files_of_version_3
@@ -65,10 +66,8 @@ def _start_engine(mode: str, device: str, voice_mix: bool = False) -> None:
     it has never been configured, the user is asked now - this is what
     replaces the generic 'Traveler' fallback with the real name.
     """
-    from khazad.app.wizard import ensure_player_identity
-
-    ensure_player_identity()
-    EngineStartup(mode, device, voice_mix=voice_mix)
+    wizard.ensure_player_identity()
+    start_mode(mode, device, voice_mix=voice_mix)
 
 
 def print_header():
@@ -120,14 +119,18 @@ def get_args():
 
 
 def _select_device() -> str:
-    """Prompt the user to choose a TTS backend."""
+    """Ask which voice engine to use. Enter takes the last choice."""
+    last = wizard.last_engine() or "cpu"
+    marks = {last: " [Default]"} if wizard.last_engine() is None else {last: " [Last choice]"}
     print("\n[SELECT AUDIO ENGINE]")
-    print("1. CPU (Kokoro) [Default]")
+    print(f"1. CPU (Kokoro){marks.get('cpu', '')}")
     print("   -> Fast, Reliable. Works on all PCs.")
-    print("2. GPU (OmniVoice)")
+    print(f"2. GPU (OmniVoice){marks.get('gpu', '')}")
     print("   -> Higher Quality. REQUIRES NVIDIA GPU.")
-    device_input = input("\nEnter choice (1 or 2): ").strip()
-    return "gpu" if device_input == "2" else "cpu"
+    answer = input(f"\nEnter choice (1 or 2), or press Enter for {last.upper()}: ").strip()
+    device = {"1": "cpu", "2": "gpu"}.get(answer, last)
+    wizard.remember_engine(device)
+    return device
 
 
 def get_device_arg(args: argparse.Namespace) -> str:
@@ -188,12 +191,10 @@ def main():
     # --calibrate, --install-retail-plugin) runs as-is - otherwise
     # the wizard hijacks e.g. the installer's Voice Lab button on a
     # fresh install and the lab never opens.
-    from khazad.app.wizard import maybe_run_wizard
-
     explicit_cmd = (
         args.mode or args.voice_lab or args.calibrate or args.install_retail_plugin
     )
-    if not explicit_cmd and maybe_run_wizard():
+    if not explicit_cmd and wizard.maybe_run_wizard():
         return
 
     if args.calibrate:

@@ -13,7 +13,6 @@ from khazad.screen.matching import (
     match_template_in_roi,
     match_template_in_roi_multiscale,
 )
-from khazad.screen.static_box import extract_static_box
 from khazad.settings.config import ConfigManager
 from khazad.settings.logs import setup_logger
 
@@ -262,46 +261,22 @@ def _locate_from(
 def extract_quest_areas(
     full_img_np: np.ndarray, search: bool = True
 ) -> Tuple[Optional[Image.Image], Optional[Image.Image]]:
-    """
-    Extracts the Quest Title and Body using the Retail logic.
-    Supports both 'auto' (template matching) and 'static' (fixed box) modes.
-
-    Modes
-    -----
-    - auto   : Template matching finds the quest window at any screen position.
-               Triggered automatically by the NPC log watcher.
-    - static : Fixed bounding box (QUEST_WINDOW_BOX). The user is responsible
-               for keeping the quest window at the calibrated position.
-               Triggered manually by the hotkey (middle mouse button).
+    """Cut the quest title and the quest text out of a screenshot.
 
     Parameters
     ----------
     full_img_np : np.ndarray
         Full screen screenshot in numpy array format (BGR).
     search : bool
-        In auto mode, also look at interface sizes that are not known to work. That takes seconds.
+        Also look at interface sizes that are not known to work. That takes seconds.
 
     Returns
     -------
     Tuple[Image, Image]
-        (Title Image, Body Image) or (None, None) if detection fails.
+        (Title Image, Body Image) or (None, None) when the window is not on the screen.
     """
-    # --- STATIC MODE ---
-    # Simple fixed-box extraction. Assumes the quest window has not moved
-    # since calibration. The user triggers capture manually via hotkey.
-    quest_window_mode = ConfigManager().get_str(
-        "TTSSettings", "quest_window_mode", fallback="auto"
-    )
-    if quest_window_mode == "static":
-        return None, extract_static_box(full_img_np)
-
-    # --- AUTO MODE ---
-    # Template matching finds the quest window anywhere on screen.
-    # Returns (None, None) if the window is not visible. The log watcher
-    # trigger means this only runs when an NPC interaction just happened,
-    # so a miss simply means the window isn't open yet.
     window = find_window("retail", full_img_np, _locate, search)
     if window is None:
-        log.info("Auto mode: Quest window not found on screen - skipping")
+        log.info("Quest window not found on screen")
         return None, None
     return cut(full_img_np, window.title), cut(full_img_np, window.text)

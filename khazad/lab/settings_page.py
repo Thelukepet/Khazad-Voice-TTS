@@ -1,12 +1,21 @@
 """Reads and saves the settings shown in Voice Lab."""
 
 # > Standard Library
-from typing import Dict, Tuple, Union
+from typing import Dict, List, Tuple, Union
 
 # > Local Dependencies
 from khazad.settings.config import ConfigManager
+from khazad.triggers.keys import DEFAULT_READ_KEY, DEFAULT_STOP_KEY, automatic_reading, key_name, label, saved_key
 
 Settings = Dict[str, Union[float, int, str]]
+
+# The key settings, with what an empty field means
+_KEYS = {
+    "retail_read_key": "",
+    "echoes_read_key": DEFAULT_READ_KEY,
+    "static_read_key": DEFAULT_READ_KEY,
+    "stop_key": DEFAULT_STOP_KEY,
+}
 
 
 def get_current_settings() -> Settings:
@@ -26,6 +35,8 @@ def get_current_settings() -> Settings:
         - 'tesseract': str
         - 'chunk_size': int
         - 'gender': str, empty when not given
+        - 'automatic_reading': bool, a clicked NPC starts a reading in retail
+        - 'retail_read_key', 'echoes_read_key', 'static_read_key', 'stop_key': str
     """
     cfg = ConfigManager()
 
@@ -47,6 +58,8 @@ def get_current_settings() -> Settings:
             "TTSSettings", "narrator_voice_file", fallback="narrator_1.flac"
         ),
         "gender": cfg.get_str("PlayerIdentity", "character_gender"),
+        "automatic_reading": automatic_reading(),
+        **{name: _shown_key(name) for name in _KEYS},
     }
 
     return settings
@@ -62,7 +75,33 @@ _PLACES = {
     "narrator_voice_file": ("TTSSettings", "narrator_voice_file"),
     "threshold": ("Detection", "template_threshold"),
     "gender": ("PlayerIdentity", "character_gender"),
+    "automatic_reading": ("Keys", "automatic_reading"),
+    **{name: ("Keys", name) for name in _KEYS},
 }
+
+
+def _shown_key(name: str) -> str:
+    """The key in the settings. One that does not exist is shown too, so the user can correct it."""
+    saved = saved_key(name)
+    return key_name(saved) or saved or _KEYS[name]
+
+
+def _check_keys(values: Settings) -> Tuple[Settings, List[str]]:
+    """Leave out the keys that cannot be used. Returns the other settings, and what is wrong."""
+    checked, problems = dict(values), []
+    for name in _KEYS.keys() & values.keys():
+        typed = (values[name] or "").strip()
+        key = key_name(typed) if typed else _KEYS[name]
+        if key is None:
+            del checked[name]
+            problems.append(f"⚠️ There is no key '{typed}' to choose for {name.replace('_', ' ')}. That key was not saved.")
+        else:
+            checked[name] = key
+    stop = checked.get("stop_key")
+    if stop and any(checked.get(name) == stop for name in _KEYS if name != "stop_key"):
+        problems.append(f"⚠️ {label(stop)} cannot both read and stop. No key was saved.")
+        checked = {name: value for name, value in checked.items() if name not in _KEYS}
+    return checked, problems
 
 
 def save_settings(values: Settings) -> None:
@@ -94,6 +133,7 @@ def save_changes(values: Settings, shown: Settings) -> Tuple[str, Settings]:
     tuple
         The message for the user, and what to compare with at the next save.
     """
+    values, problems = _check_keys(values)
     # An empty narrator means that no voice was picked
     changed = {
         name: value
@@ -116,8 +156,15 @@ def save_changes(values: Settings, shown: Settings) -> Tuple[str, Settings]:
         if not changed:
             lines.append("Save again to use the values on this page instead.")
             now_shown.update(outdated)
-    return "\n\n".join(lines), now_shown
+    if "automatic_reading" in changed and not (changed["automatic_reading"] or saved["retail_read_key"]):
+        lines.append(f"Without automatic reading, {label(DEFAULT_READ_KEY)} reads in retail. You can choose another key.")
+    return "\n\n".join(lines + problems), now_shown
 
 
 def _describe(settings: Settings) -> str:
-    return ", ".join(f"{name.replace('_', ' ')} {value or 'not given'}" for name, value in settings.items())
+    def words(value) -> str:
+        if isinstance(value, bool):
+            return "on" if value else "off"
+        return str(value or "not given")
+
+    return ", ".join(f"{name.replace('_', ' ')} {words(value)}" for name, value in settings.items())

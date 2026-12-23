@@ -9,6 +9,7 @@ import numpy as np
 from PIL import ImageGrab
 
 from khazad.settings.config import ConfigManager
+from khazad.triggers.keys import DEFAULT_READ_KEY, chosen_keys, key_name, label
 
 
 def draw_instructions(img: np.ndarray, text: str) -> None:
@@ -81,32 +82,42 @@ def select_roi(img: np.ndarray, title: str, instruction: str) -> tuple:
     return bbox
 
 
-def update_config(box: tuple, trigger_key: str = "middle_mouse"):
-    """
-    Updates config.ini with the new quest window values and sets mode to 'static'
-    via ConfigManager.
-
-    Parameters
-    ----------
-    box : tuple
-        (x, y, w, h) bounding box coordinates.
-    trigger_key : str
-        The trigger key to use (default: "middle_mouse")
-    """
+def update_config(box: tuple, read_key: str = DEFAULT_READ_KEY):
+    """Save the box, as (x, y, w, h), and the read key of static mode."""
     x, y, w, h = box
-
-    ConfigManager().change(
+    cfg = ConfigManager()
+    cfg.change(
         "TTSSettings",
         {
-            "quest_window_mode": "static",
             "quest_window_box_x": x,
             "quest_window_box_y": y,
             "quest_window_width": w,
             "quest_window_height": h,
-            # Not used yet: the read key is always the middle mouse button (fault C4)
-            "quest_trigger_key": trigger_key,
         },
     )
+    cfg.change("Keys", {"static_read_key": read_key})
+
+
+def _ask_read_key() -> str:
+    """Ask until the answer is a key that can be used."""
+    stop = chosen_keys("static").stop
+    print("\n" + "=" * 60)
+    print("  READ KEY")
+    print("=" * 60)
+    print("\nWhich key or mouse button should read the quest text?")
+    print(f"\n  - Press Enter for the {label(DEFAULT_READ_KEY)} button (recommended)")
+    print("  - Or type a key, such as f8, insert, page up or t")
+    print("  - Or type a mouse button: middle, right, mouse4 or mouse5")
+    print("\nA letter also starts a reading when you type it in the chat.")
+    while True:
+        answer = input("\nRead key: ").strip()
+        name = key_name(answer) if answer else DEFAULT_READ_KEY
+        if name is None:
+            print(f"There is no key '{answer}' to choose. The left mouse button and keys like Ctrl cannot be used.")
+        elif name == stop:
+            print(f"{label(name)} already stops the voice. Choose another key.")
+        else:
+            return name
 
 
 def main():
@@ -151,49 +162,16 @@ def main():
     x, y, w, h = box
     print(f"\n✅ Selected box: x={x}, y={y}, w={w}, h={h}")
 
-    # Ask user for trigger key
-    print("\n" + "=" * 60)
-    print("  TRIGGER KEY CONFIGURATION")
-    print("=" * 60)
-    print("\nWhat key would you like to use to trigger quest reading?")
-    print("\nOptions:")
-    print("  • [Press Enter] - Use middle mouse button (recommended)")
-    print("  • Type a keyboard key name (e.g., 'f8', 't', 'q')")
-    print("  • Type mouse button name (e.g., 'left', 'right', 'middle')")
-    print("\nNote: In manual mode, you press this key whenever you want")
-    print("      to read the quest text - no automatic triggering.")
-    print("=" * 60)
-
-    trigger_key_input = input(
-        "\nEnter trigger key (or press Enter for middle mouse): "
-    ).strip()
-    trigger_key = trigger_key_input.lower() if trigger_key_input else "middle_mouse"
-
-    # Validate common inputs
-    if trigger_key in ["left", "right", "middle", "middle_mouse"]:
-        trigger_key = "middle_mouse"
-    elif trigger_key == "f8":
-        trigger_key = "f8"
-    # Add more validations as needed
-
-    print(f"\n✅ Trigger key set to: {trigger_key.upper()}")
-
-    # Save calibration to config.ini
-    update_config(box, trigger_key)
+    read_key = _ask_read_key()
+    update_config(box, read_key)
 
     print("\n=================================================")
     print("✅ CALIBRATION SUCCESS!")
-    print(f"   quest_window_mode set to 'static'")
-    print(f"   quest_window_box set to [{x}, {y}, {w}, {h}]")
-    print(f"   quest_trigger_key set to '{trigger_key}'")
-    print("   Saved to: config.ini")
+    print(f"   Quest text box: [{x}, {y}, {w}, {h}]")
+    print(f"   Read key      : {label(read_key)}")
     print("=================================================")
     print("\n🎮 HOW TO USE:")
-    print(f"   1. Start the application in RETAIL mode")
-    print(f"   2. Press {trigger_key.upper()} whenever you want to read quest text")
-    print(f"   3. Press F12 to stop current playback")
-    print(
-        "\n📝 To switch back to auto mode, edit config.ini or use the ConfigManager:"
-    )
-    print("   quest_window_mode = auto")
-
+    print("   1. Start Khazad in STATIC mode")
+    print(f"   2. Press {label(read_key)} whenever you want to hear the quest text")
+    print(f"   3. Press {label(chosen_keys('static').stop)} to stop the voice")
+    print("\n📝 Retail mode does not use the box: it finds the quest window itself.")

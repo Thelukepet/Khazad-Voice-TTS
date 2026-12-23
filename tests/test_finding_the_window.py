@@ -214,7 +214,7 @@ def test_a_click_without_a_quest_searches_once(app, searches, caplog):
     app.start("--mode", "retail")
     app.click_npc("Negesúr")
     assert wait_until(lambda: "after retries" in caplog.text)
-    assert app.screen.grabs == 3
+    assert app.screen.grabs == 10
     assert len(searches) == 1
 
 

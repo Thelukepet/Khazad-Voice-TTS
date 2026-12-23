@@ -4,7 +4,7 @@
 import sys
 import threading
 import time
-from threading import Event
+from pathlib import Path
 
 # > Local Dependencies
 from khazad.app.narrator import NarratorEngine
@@ -15,262 +15,227 @@ from khazad.settings.config import ConfigManager
 from khazad.settings.logs import setup_logger
 from khazad.speech.engines import get_tts_backend
 from khazad.triggers import plugin
-from khazad.triggers.keys import on_read_key, on_stop_key
+from khazad.triggers.keys import Keys, chosen_keys, label, listen
 from khazad.triggers.script_log import watch_npc_file
 
 log = setup_logger("MODES")
 
-# Shared events for cross-thread signaling
-capture_trigger = Event()  # Echoes mode: middle-click
-retail_capture_trigger = Event()  # Retail static mode: middle-click
+# After a click the quest window may open late, for example because the player first picks a quest from a list.
+# Seconds to wait before each look at the screen: 10 in total
+WAITS = (0.5, 1.0, 1.5, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0)
+# Looking for a window of unknown size takes seconds, so only this look does it
+SEARCHING_LOOK = 2
+
+DETECTION = {
+    "retail": "Finds the quest window anywhere on the screen",
+    "echoes": "Finds the quest window anywhere on the screen. The NPC name must stay where you calibrated it",
+    "static": "Reads the box you drew. The quest window must not move",
+}
+
+# The trigger of the read key. The other triggers are names of NPCs
+READ_KEY = object()
 
 
-class EngineStartup:
+def start_mode(mode: str, device: str, voice_mix: bool = False) -> None:
+    """Load the voices and run ``retail``, ``static`` or ``echoes`` until the user closes the program."""
+    try:
+        narrator = NarratorEngine(NPCDatabaseSQLite(), get_tts_backend(device_choice=device), mode, voice_mix)
+    except Exception as e:
+        log.error(f"Initialization Failed: {e}")
+        input("Press Enter to exit...")
+        sys.exit(1)
+    cfg = ConfigManager()
+    max_age = cfg.get_int("TTSSettings", "npc_name_max_age", fallback=60)
+    session = Session(mode, narrator, chosen_keys(mode), cfg.script_log_path, max_age)
+    try:
+        session.run()
+    except KeyboardInterrupt:
+        print("Exiting...")
+
+
+class Session:
+    """One mode that is running. The same routine for all modes; they differ in their keys and in what is read.
+
+    The keys and the game's Script.log only note the newest trigger. ``run`` handles one trigger at a time, so
+    a trigger that arrives during speech waits, and a newer one takes its place.
+
+    Parameters
+    ----------
+    npc_name_max_age : int
+        For so many seconds after a click, the read key uses the voice of that NPC.
     """
-    TTS Engine startup handler
-    """
 
-    def __init__(self, mode: str, device: str, voice_mix: bool = False):
+    def __init__(self, mode: str, narrator: NarratorEngine, keys: Keys, script_log: Path, npc_name_max_age: int = 60):
         self.mode = mode
-        self.device = device
-        self.voice_mix = voice_mix
+        self.keys = keys
+        self._npc_name_max_age = npc_name_max_age
+        self._narrator = narrator
+        self._script_log = script_log
+        self._ended = threading.Event()
 
-        cfg = ConfigManager()
-        self.npc_name_max_age = cfg.get_int(
-            "TTSSettings", "npc_name_max_age", fallback=60
-        )
-        self.script_log = cfg.script_log_path
+        self._lock = threading.Lock()  # For the next two, which other threads change
+        self._waiting = None
+        self._cancelled = False
 
+        self._clicked = (NOBODY_CLICKED, 0.0)  # The last NPC and when
+        self._read = ("", 0.0)  # The NPC of the last automatic reading and when it ended
+        self._window_seen = False
+
+    def run(self) -> None:
+        """Wait for triggers and handle them, until ``stop()`` or Ctrl+C."""
+        self._explain()
+        follows_npcs = self.mode != "echoes"  # In Echoes the name is read from the screen
+        if follows_npcs:
+            plugin.update()
+            threading.Thread(
+                target=watch_npc_file,
+                args=(self._npc_clicked, self._script_log),
+                kwargs={"stop_event": self._ended},
+                daemon=True,
+            ).start()
+        actions = [(self.keys.stop, self._stop_reading)]
+        if self.keys.read:
+            actions.append((self.keys.read, lambda: self._trigger(READ_KEY)))
+        listeners = listen(actions)
         try:
-            db = NPCDatabaseSQLite()
-            tts = get_tts_backend(device_choice=self.device)
-        except Exception as e:
-            log.error(f"Initialization Failed: {e}")
-            input("Press Enter to exit...")
-            sys.exit(1)
-
-        self.engine = NarratorEngine(db, tts, mode=self.mode, voice_mix=self.voice_mix)
-        self.kb_listener = on_stop_key(self.engine.stop)
-
-        if self.mode == "retail":
-            self.start_retail()
-        elif mode == "static":
-            self.start_static()
-        elif mode == "echoes":
-            self.start_echoes()
-        else:
-            raise ValueError("Could not determine mode.")
-
-    def start_retail(self):
-        """
-        Starts in retail mode (Template matching + Log watcher trigger).
-
-        Quest window is found via template matching at any screen position.
-        TTS triggers automatically when the log watcher detects a new NPC
-        in Script.log (requires getNPCName plugin installed in LOTRO).
-
-        Returns
-        -------
-        None
-        """
-        print("\n[RETAIL MODE STARTED]")
-        print(f"Window Mode: {self.mode.upper()}")
-        print("Detection : Template matching (finds window anywhere)")
-        print("Trigger   : Automatic (NPC appears in Script.log)")
-        print(f"Watching  : {self.script_log}")
-        print()
-        print("1. Ensure 'getNPCName' plugin is installed.")
-        print("2. Open a quest dialog with any NPC.")
-        print("3. Press F12 to STOP current playback.")
-        plugin.update()
-
-        # Track last played NPC to skip stale log entries that
-        # accumulated in Script.log during a previous playback.
-        _last_played = {"name": "", "time": 0.0}
-        window_seen = False
-
-        def npc_found_callback(npc_name):
-            nonlocal window_seen
-            # Skip stale duplicate: same NPC played within the last 2 seconds.
-            # Clicking the NPC again during playback writes its name again, and a
-            # plugin before version 0.2 also does when the target is lost.
-            now = time.time()
-            if (
-                npc_name == _last_played["name"]
-                and _last_played["time"] > 0
-                and now - _last_played["time"] < 2.0
-            ):
-                log.info(
-                    f"Skipping stale trigger for '{npc_name}' "
-                    f"(same NPC played {now - _last_played['time']:.1f}s ago)"
-                )
-                return
-
-            log.info(f"Auto-trigger: NPC '{npc_name}' detected")
-
-            # Retry screen capture up to 3 times to give the game
-            # time to render the quest window after the NPC click.
-            # Every attempt takes a new screenshot and reads it, and
-            # only a SUCCESSFUL playback may stamp _last_played —
-            # stamping on failure made the stale-skip eat the real
-            # follow-up triggers for that NPC (phantom "played 0.0s ago").
-            played = False
-            for attempt in range(3):
-                time.sleep(0.5 + attempt * 0.5)
-                screenshot = take_screenshot()
-                if screenshot is None:
-                    if attempt < 2:
-                        log.info(f"Screen grab failed, retrying ({attempt + 2}/3)...")
+            while not self._ended.is_set():
+                trigger = self._next_trigger()
+                if trigger is None:
+                    time.sleep(0.1)
                     continue
-                # The window may still have to open, so the slow search waits for the last attempt. Once a window
-                # was found the size is known, and an NPC without a quest does not cost a search.
-                search = attempt == 2 and not window_seen
-                reading = self.engine.read_aloud(screenshot, npc_name, search=search)
-                window_seen = window_seen or reading.window_found
-                if reading.text:
-                    played = True
-                    break
-                if attempt < 2:
-                    problem = "No text read" if reading.window_found else "Quest window not found"
-                    log.info(f"{problem}, retrying ({attempt + 2}/3)...")
+                try:
+                    self._handle(trigger)
+                except Exception as exc:
+                    log.exception(f"Reading failed: {exc}")
+        finally:
+            self._ended.set()
+            listeners.stop()
 
-            if played:
-                # read_aloud blocked until playback finished —
-                # only now is the timestamp valid for stale-skip
-                _last_played["name"] = npc_name
-                _last_played["time"] = time.time()
-            else:
-                log.info(
-                    "Auto mode: no quest text found on screen "
-                    "after retries — skipping"
-                )
-                if window_seen:
-                    log.info("Did you change the size of the game interface? Then start Khazad again.")
-                # Do NOT stamp _last_played on failure: the next log
-                # entry for this NPC is a legitimate new trigger.
-                # Instead, clear the name so a quick re-trigger is not
-                # compared against the previous NPC's timestamp.
-                _last_played["name"] = ""
-                _last_played["time"] = 0.0
+    def stop(self) -> None:
+        """End ``run``. Can be called from another thread."""
+        self._ended.set()
+        self._stop_reading()
 
-        watcher_thread = threading.Thread(
-            target=watch_npc_file,
-            args=(npc_found_callback, self.script_log),
-            daemon=True,
-        )
-        watcher_thread.start()
-
-        try:
-            while True:
-                time.sleep(1)
-        except KeyboardInterrupt:
-            print("Exiting...")
-
-    def start_echoes(self):
-        """
-        Starts in echoes mode (...).
-
-        Returns
-        -------
-        None
-        """
-        # ----- ECHOES MODE -----
-        print("\n[ECHOES MODE STARTED]")
-        print("1. Open Quest Window.")
-        print("2. MIDDLE CLICK to narrate.")
-        print("3. Press F12 to STOP current playback.")
-
-        listener = on_read_key(capture_trigger.set)
-
-        try:
-            while True:
-                if capture_trigger.is_set():
-                    capture_trigger.clear()
-                    print("Capturing...")
-                    time.sleep(0.25)
-
-                    screenshot = take_screenshot()
-                    if (
-                        screenshot is not None
-                        and not self.engine.read_aloud(screenshot).window_found
-                    ):
-                        print("Capture failed. Check calibration.")
-
-                    print("Ready.")
-                time.sleep(0.1)
-        except KeyboardInterrupt:
-            listener.stop()
-            self.kb_listener.stop()
-
-    def start_static(self):
-        """
-        Starts in static mode (fixed coordinates + hotkey trigger).
-
-        Quest window is assumed to be at QUEST_WINDOW_BOX coordinates.
-        User must NOT move the quest window after calibration.
-        Capture is triggered by the hotkey (middle mouse button).
-        A background NPC log watcher tracks the most recent NPC name
-        for correct voice resolution - but it does NOT trigger capture.
-
-        Returns
-        -------
-        None
-        """
-
-        print("Detection : Static coordinates (window must not move)")
-        print("Trigger   : Manual (middle mouse button)")
+    def _explain(self) -> None:
+        by_hand = f"Press {label(self.keys.read)} to read the open quest window."
+        print(f"\n[{self.mode.upper()} MODE STARTED]")
+        print(f"Detection : {DETECTION[self.mode]}")
+        if self.keys.automatic:
+            print("Trigger   : Automatic, when you click an NPC (needs the 'getNPCName' plugin in the game)")
+            print(f"Watching  : {self._script_log}")
+        else:
+            print(f"Trigger   : {label(self.keys.read)}")
         print()
-        print("1. Press MIDDLE MOUSE to read quest text.")
-        print("2. Press F12 to STOP current playback.")
-        plugin.update()
+        if self.keys.automatic:
+            print("- Click an NPC and open a quest. It is read aloud.")
+        if self.keys.read:
+            print(f"- {by_hand}")
+        print(f"- Press {label(self.keys.stop)} to stop the voice.")
+        if self.mode == "retail" and ConfigManager().get_str("TTSSettings", "quest_window_mode") == "static":
+            print("- Retail finds the quest window itself. To use the box you drew, start Static mode.")
 
-        listener = on_read_key(retail_capture_trigger.set)
+    # --- Called by the keys and by the thread that follows Script.log ---
 
-        # --- NPC name tracking (voice resolution only, not a trigger) ---
-        npc_tracking = {"name": NOBODY_CLICKED, "time": 0.0}
+    def _npc_clicked(self, name: str) -> None:
+        self._clicked = (name, time.time())
+        log.info(f"NPC tracked from log: {name}")
+        if self.keys.automatic:
+            self._trigger(name)
 
-        def npc_log_callback(name: str):
-            npc_tracking["name"] = name
-            npc_tracking["time"] = time.time()
-            log.info(f"NPC tracked from log: {name}")
+    def _trigger(self, trigger) -> None:
+        with self._lock:
+            self._waiting = trigger
 
-        watcher_thread = threading.Thread(
-            target=watch_npc_file,
-            args=(npc_log_callback, self.script_log),
-            daemon=True,
-        )
-        watcher_thread.start()
-        # ----------------------------------------
+    def _stop_reading(self) -> None:
+        with self._lock:
+            self._waiting = None
+            self._cancelled = True
+        self._narrator.stop()
 
-        try:
-            while True:
-                if retail_capture_trigger.is_set():
-                    retail_capture_trigger.clear()
-                    print("Manual capture triggered...")
-                    time.sleep(0.25)
+    # --- Handling a trigger ---
 
-                    screenshot = take_screenshot()
-                    if screenshot is not None:
-                        # Resolve NPC name from the log (with staleness check)
-                        if (
-                            npc_tracking["name"] != NOBODY_CLICKED
-                            and time.time() - npc_tracking["time"]
-                            <= self.npc_name_max_age
-                        ):
-                            npc_name = f"{npc_tracking['name']}"
-                            log.info(f"Using tracked NPC: {npc_name}")
-                        else:
-                            npc_name = NOBODY_CLICKED
-                            if npc_tracking["time"] > 0:
-                                log.info(
-                                    "NPC name stale (%.1fs old), "
-                                    "falling back to narrator",
-                                    time.time() - npc_tracking["time"],
-                                )
-                        self.engine.read_aloud(screenshot, npc_name)
+    def _next_trigger(self):
+        with self._lock:
+            trigger, self._waiting = self._waiting, None
+            if trigger is not None:
+                self._cancelled = False
+        return trigger
 
-                    print("Ready.")
-                time.sleep(0.1)
-        except KeyboardInterrupt:
-            listener.stop()
-            print("Exiting...")
+    def _interrupted(self) -> bool:
+        """There is something newer to do, or the user pressed the stop key."""
+        return self._waiting is not None or self._cancelled or self._ended.is_set()
+
+    def _handle(self, trigger) -> None:
+        if trigger is READ_KEY:
+            self._read_now()
+        else:
+            self._read_npc(trigger)
+
+    def _read_now(self) -> None:
+        """Read the window that is open now."""
+        print("Capturing...")
+        time.sleep(0.25)
+        screenshot = take_screenshot()
+        if screenshot is not None:
+            name = None if self.mode == "echoes" else self._recent_npc()
+            reading = self._narrator.read_aloud(screenshot, name)
+            if reading.window_found:
+                self._window_seen = True
+            else:
+                print("Capture failed. Check calibration.")
+            if reading.text and self.mode == "retail":
+                # A follow-up quest in the same window is from the same NPC, also after a long text
+                self._keep_recent(name)
+        print("Ready.")
+
+    def _recent_npc(self) -> str:
+        name, clicked = self._clicked
+        age = time.time() - clicked
+        if name != NOBODY_CLICKED and age <= self._npc_name_max_age:
+            log.info(f"Using tracked NPC: {name}")
+            return name
+        if clicked:
+            log.info(f"NPC name stale ({age:.1f}s old), falling back to narrator")
+        return NOBODY_CLICKED
+
+    def _keep_recent(self, name: str) -> None:
+        if name != NOBODY_CLICKED and name == self._clicked[0]:
+            self._clicked = (name, time.time())
+
+    def _read_npc(self, name: str) -> None:
+        """Read the window that opens after a click on this NPC."""
+        last_name, ended = self._read
+        since = time.time() - ended
+        if name == last_name and since < 2.0:
+            # A click during the reading. A plugin before version 0.2 also writes the name when the target is lost
+            log.info(f"Skipping stale trigger for '{name}' (same NPC played {since:.1f}s ago)")
+            return
+
+        log.info(f"Auto-trigger: NPC '{name}' detected")
+        self._read = ("", 0.0)
+        for look, wait in enumerate(WAITS):
+            if not self._pause(wait):
+                log.info(f"Stopped looking for the quest window of '{name}'")
+                return
+            screenshot = take_screenshot()
+            if screenshot is None:
+                continue
+            # Once a window was found its size is known, and an NPC without a quest does not cost a search
+            search = look == SEARCHING_LOOK and not self._window_seen
+            reading = self._narrator.read_aloud(screenshot, name, search=search)
+            self._window_seen = self._window_seen or reading.window_found
+            if reading.text:
+                self._read = (name, time.time())
+                self._keep_recent(name)
+                return
+        log.info("Auto mode: no quest text found on screen after retries — skipping")
+        if self._window_seen:
+            log.info("Did you change the size of the game interface? Then start Khazad again.")
+
+    def _pause(self, seconds: float) -> bool:
+        """Wait. False when there is a reason to stop looking."""
+        for _ in range(round(seconds / 0.1)):
+            if self._interrupted():
+                return False
+            time.sleep(0.1)
+        return not self._interrupted()
