@@ -132,9 +132,9 @@ class Reader:
             log.warning("Quest body OCR empty.")
             return reading
 
-        match = reading.title and self.db.match_quest_text(
-            reading.title, reading.ocr_text, reading.npc_name
-        )
+        match = None
+        if reading.title:
+            match = self.db.match_quest_text(reading.title, reading.ocr_text, reading.npc_name)
         if match:
             reading.title = match["title"]
             if match["score"] >= SPOKEN_FROM[self.mode]:

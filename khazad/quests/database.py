@@ -1,6 +1,7 @@
 """Finds NPCs by name, and quests by title and text."""
 
 import re
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -22,6 +23,17 @@ log = setup_logger("DATABASE")
 # at least 0.93 and a wrong one at most 0.43. On the Echoes screenshots a wrong one scores at most 0.52.
 MINIMUM_SCORE = 0.6
 
+
+@dataclass(frozen=True)
+class Passage:
+    """One text of a quest, and who says it."""
+
+    quest_id: str
+    title: str
+    text_type: str
+    npc_name: Optional[str]
+    text: str
+    compare_text: str  # In lowercase, without the marks for the player's name, race and class
 
 class NPCDatabaseSQLite:
     """
@@ -73,47 +85,39 @@ class NPCDatabaseSQLite:
 
         # --- Load quest data into memory for fast lookups ---
 
-        # Normalized title → all quests with it, as (quest_id, title). Many quests share a title,
-        # and OCR loses the punctuation in which others differ.
-        cursor = self.conn.execute("SELECT quest_id, title, title_lower FROM quests")
-        self._quests_by_title: Dict[str, List[Tuple[str, str]]] = {}
-        for quest_id, title, title_lower in cursor.fetchall():
-            self._quests_by_title.setdefault(self._normalize(title_lower), []).append((quest_id, title))
+        # Normalized title → the passages of all quests with it. Many quests share a title, and OCR
+        # loses the punctuation in which others differ.
+        self._passages_by_title: Dict[str, List[Passage]] = {}
+        # Normalized title → the title as the game writes it
+        self._titles: Dict[str, str] = {}
+        quests = {}
+        for quest_id, title, title_lower in self.conn.execute(
+            "SELECT quest_id, title, title_lower FROM quests"
+        ):
+            key = self._normalize(title_lower)
+            quests[quest_id] = (key, title)
+            self._titles.setdefault(key, title)
 
-        # quest_id → list of (text_type, npc_name, text_content, order_index)
-        cursor = self.conn.execute(
-            "SELECT quest_id, text_type, npc_name, text_content, order_index "
+        passage_count = 0
+        for quest_id, text_type, npc_name, text in self.conn.execute(
+            "SELECT quest_id, text_type, npc_name, text_content "
             "FROM quest_text ORDER BY quest_id, order_index"
-        )
-        self._segments_by_quest: Dict[str, List[tuple]] = {}
-        seg_count = 0
-        for (
-            quest_id,
-            text_type,
-            npc_name,
-            text_content,
-            order_index,
-        ) in cursor.fetchall():
-            self._segments_by_quest.setdefault(quest_id, []).append(
-                (text_type, npc_name, text_content)
+        ):
+            if quest_id not in quests:
+                continue
+            key, title = quests[quest_id]
+            compare_text = text
+            for var in ALL_IDENTITY_VARS:
+                compare_text = compare_text.replace(var, "")
+            self._passages_by_title.setdefault(key, []).append(
+                Passage(quest_id, title, text_type, npc_name, text, compare_text.lower())
             )
-            seg_count += 1
-
-        # The text of each segment as it is compared: in lowercase, without the marks for the
-        # player's name, race and class
-        self._seg_cmp_text: Dict[str, List[str]] = {}
-        for quest_id, segments in self._segments_by_quest.items():
-            cmp_list = []
-            for text_type, npc_name, text_content in segments:
-                for var in ALL_IDENTITY_VARS:
-                    text_content = text_content.replace(var, "")
-                cmp_list.append(text_content.lower())
-            self._seg_cmp_text[quest_id] = cmp_list
+            passage_count += 1
 
         log.info(
             f"Database ready: {len(self.all_names)} NPCs, "
-            f"{len(self._segments_by_quest)} quests, "
-            f"{seg_count} segments loaded in-memory"
+            f"{len(quests)} quests, "
+            f"{passage_count} passages loaded in-memory"
         )
 
     def _load_manual_additions(self, shipped: Path) -> None:
@@ -213,14 +217,14 @@ class NPCDatabaseSQLite:
         """Strip punctuation and collapse whitespace."""
         return cls._MULTI_SPACE.sub(" ", cls._NON_ALPHA.sub("", title)).strip()
 
-    def _find_title(self, ocr_title: str) -> Optional[str]:
+    def _closest_title_key(self, ocr_title: str) -> Optional[str]:
         """The normalized title in the database that looks most like the OCR title."""
         norm = self._normalize(ocr_title.lower())
-        if not norm or norm in self._quests_by_title:
+        if not norm or norm in self._titles:
             return norm or None
 
         match = process.extractOne(
-            norm, self._quests_by_title.keys(), scorer=fuzz.ratio, score_cutoff=60.0
+            norm, self._titles.keys(), scorer=fuzz.ratio, score_cutoff=60.0
         )
         if match is None:
             return None
@@ -235,13 +239,13 @@ class NPCDatabaseSQLite:
         """
         best, best_score = None, -1.0
         for candidate in candidates:
-            found = self._find_title(candidate)
+            found = self._closest_title_key(candidate)
             if found is None:
                 continue
             score = fuzz.ratio(self._normalize(candidate.lower()), found)
             if score > best_score:
                 best, best_score = found, score
-        return self._quests_by_title[best][0][1] if best else None
+        return self._titles[best] if best else None
 
     def match_quest_text(
         self, title: str, ocr_body: str, npc_name: Optional[str] = None
@@ -266,72 +270,71 @@ class NPCDatabaseSQLite:
             ``npc_name`` is ``None`` when the database cannot tell who speaks.
             ``None`` when no text fits for at least ``MINIMUM_SCORE``.
         """
-        norm_title = self._find_title(title) if ocr_body else None
-        if norm_title is None:
+        title_key = self._closest_title_key(title) if ocr_body else None
+        if title_key is None:
             return None
 
         ocr_clean = ocr_body.lower().strip()
         best_score = 0.0
-        best: List[tuple] = []  # (quest_id, title, segment) of every text with the best score
-        for quest_id, quest_title in self._quests_by_title[norm_title]:
-            for cmp, segment in zip(
-                self._seg_cmp_text.get(quest_id, []), self._segments_by_quest.get(quest_id, [])
-            ):
-                score = fuzz.ratio(ocr_clean, cmp) / 100.0
-                if score > best_score:
-                    best_score, best = score, []
-                if score == best_score:
-                    best.append((quest_id, quest_title, segment))
+        best: List[Passage] = []  # Every passage with the best score
+        for passage in self._passages_by_title.get(title_key, []):
+            score = fuzz.ratio(ocr_clean, passage.compare_text) / 100.0
+            if score > best_score:
+                best_score, best = score, []
+            if score == best_score:
+                best.append(passage)
 
         if not best or best_score < MINIMUM_SCORE:
             log.info(f"Quest DB: no text fits '{title}' (best={best_score:.1%}, needed {MINIMUM_SCORE:.0%})")
             return None
 
-        (quest_id, canonical_title, segment), speaker = self._choose_speaker(best, npc_name)
-        text_type, _, db_text = segment
+        passage, speaker = self._choose_speaker(best, npc_name)
 
         # Extract identity values (name/race/class) from OCR and
         # resolve variables, falling back to configured character identity
-        var_values = extract_var_values(ocr_body, db_text)
-        clean_text = replace_player_vars(db_text, var_values, self._identity_fallbacks)
+        var_values = extract_var_values(ocr_body, passage.text)
+        clean_text = replace_player_vars(passage.text, var_values, self._identity_fallbacks)
         player_name = (
             var_values.get("${PLAYER}")
             or self._identity_fallbacks.get("${PLAYER}")
             or "Traveler"
         )
 
-        is_dialogue = text_type in ("bestower", "dialog")
+        is_dialogue = passage.text_type in ("bestower", "dialog")
 
         log.info(
-            f"Quest DB match: '{canonical_title}' "
-            f"[{text_type}] score={best_score:.1%} "
+            f"Quest DB match: '{passage.title}' "
+            f"[{passage.text_type}] score={best_score:.1%} "
             f"player={player_name} vars={var_values or '-'}"
         )
 
         return {
-            "quest_id": quest_id,
-            "title": canonical_title,
+            "quest_id": passage.quest_id,
+            "title": passage.title,
             "text": clean_text,
             "npc_name": speaker,
-            "text_type": text_type,
+            "text_type": passage.text_type,
             "is_dialogue": is_dialogue,
             "player_name": player_name,
             "score": best_score,
         }
 
     @staticmethod
-    def _choose_speaker(matches: List[tuple], clicked: Optional[str]) -> Tuple[tuple, Optional[str]]:
-        """Choose between texts that fit equally well. Returns the match and the name of who speaks."""
-        named = [match for match in matches if match[2][1]]
+    def _choose_speaker(
+        passages: List[Passage], clicked: Optional[str]
+    ) -> Tuple[Passage, Optional[str]]:
+        """Choose between passages that fit equally well. Returns one, and the name of who speaks."""
+        named = [passage for passage in passages if passage.npc_name]
         if not named:
-            return matches[0], None
-        if clicked and len({match[2][1] for match in named}) > 1:
-            def likeness(match):
-                return fuzz.ratio(clicked.lower(), match[2][1].lower())
+            return passages[0], None
+        if not clicked or len({passage.npc_name for passage in named}) == 1:
+            return named[0], named[0].npc_name
 
-            closest = max(named, key=likeness)
-            # Not exact: OCR reads the nameplate "Dori" as "Dor"
-            if likeness(closest) < 70:
-                return named[0], None
-            return closest, closest[2][1]
-        return named[0], named[0][2][1]
+        def likeness(passage: Passage) -> float:
+            return fuzz.ratio(clicked.lower(), passage.npc_name.lower())
+
+        closest = max(named, key=likeness)
+        # Not exact: OCR reads the nameplate "Dori" as "Dor"
+        if likeness(closest) < 70:
+            return named[0], None
+        return closest, closest.npc_name

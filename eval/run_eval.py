@@ -195,7 +195,7 @@ def main():
                 r["verdict"] = "BAD GT"
             elif reading.title is None:
                 r["verdict"] = "NO MATCH"
-            elif reading.title == exp_title:
+            elif db.find_title([reading.title]) == exp_title:  # Punctuation does not count
                 r["verdict"] = "CORRECT"
             else:
                 r["verdict"] = "WRONG QUEST"

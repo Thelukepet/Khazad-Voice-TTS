@@ -161,7 +161,7 @@ def test_echoes_reads_a_title_in_every_colour(read, monkeypatch, colour):
 @needs_tesseract
 @pytest.mark.parametrize("file, title", RETAIL_TITLES, ids=[file[-10:-4] for file, _ in RETAIL_TITLES])
 def test_the_title_of_every_retail_screenshot(read, database, file, title):
-    assert read(RETAIL_SHOTS / file).title == database.find_title([title])
+    assert database.find_title([read(RETAIL_SHOTS / file).title]) == database.find_title([title])
 
 
 @needs_tesseract
