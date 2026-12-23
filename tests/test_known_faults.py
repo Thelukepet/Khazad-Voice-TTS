@@ -7,10 +7,8 @@ B11 and B12 in test_starting_modes.py, D1 and D2 in test_installer_update.py.
 No test here:
 - A1 to A4 and A7: they happen while installing packages or in start scripts. Tickets #15 and #16.
 - B9: overstated. D5: fixed by conftest.py. E1 to E10: structure, not behaviour.
-- The second half of C8, a follow-up quest in the same window. It will get a key instead. Ticket #11.
 """
 
-import re
 import sys
 import threading
 import types
@@ -20,20 +18,9 @@ import cv2
 import numpy as np
 import pytest
 
-from khazad.screen.static_calibration import update_config
-from khazad.settings.config import ConfigManager
 from tests.driver import (
-    LHAN_GARAN,
-    LHAN_GARAN_BOX,
-    LHAN_GARAN_TEXT,
-    Button,
     FakeScreen,
-    Key,
-    click,
     fault,
-    needs_tesseract,
-    press_key,
-    wait_until,
 )
 
 
@@ -117,56 +104,3 @@ def omnivoice(monkeypatch):
 )
 def test_omnivoice_has_a_voice_for_every_people(omnivoice, race, group):
     assert omnivoice.pick_voice("Male", race)[1] == group
-
-
-# --- C. Finding the window, and triggers ---
-
-
-@needs_tesseract
-@fault("C3", "Retail keeps using the fixed box after static calibration")
-def test_retail_finds_the_window_after_static_calibration(app, caplog):
-    caplog.set_level("INFO")
-    update_config((1700, 1000, 100, 100))
-    app.screen.show(LHAN_GARAN)
-    app.start("--mode", "retail")
-    app.click_npc("Negesúr")
-    assert wait_until(lambda: re.search("Playback ended|after retries|OCR empty", caplog.text))
-    assert app.speaker.text == LHAN_GARAN_TEXT
-
-
-@needs_tesseract
-@fault("C3", "--mode static does not switch to the fixed box")
-def test_static_mode_reads_the_box_when_the_setting_says_auto(app, caplog):
-    caplog.set_level("INFO")
-    x, y, width, height = LHAN_GARAN_BOX
-    # Only the text, without the window around it, so nothing but the box can find it
-    text_only = np.zeros((1440, 2560, 3), dtype=np.uint8)
-    text_only[y : y + height, x : x + width] = cv2.imread(str(LHAN_GARAN))[
-        y : y + height, x : x + width
-    ]
-    update_config(LHAN_GARAN_BOX)
-    ConfigManager().config.set("TTSSettings", "quest_window_mode", "auto")
-    app.screen.show(text_only)
-    app.start("--mode", "static")
-    click(Button.middle)
-    assert wait_until(lambda: re.search("Playback ended|Window not found", caplog.text))
-    assert LHAN_GARAN_TEXT in app.speaker.text
-
-
-@fault("C4", "The key chosen in static calibration does nothing")
-def test_the_chosen_key_reads(app):
-    update_config(LHAN_GARAN_BOX, "f8")
-    app.start("--mode", "static")
-    press_key(Key.f8)
-    assert wait_until(lambda: app.screen.grabs, timeout=0.5)
-
-
-@needs_tesseract
-@fault("C8", "The window must open within three seconds")
-def test_retail_waits_for_a_slow_window(app, caplog):
-    caplog.set_level("INFO")
-    app.screen.show_later(LHAN_GARAN, after_grabs=4)
-    app.start("--mode", "retail")
-    app.click_npc("Negesúr")
-    assert wait_until(lambda: re.search("Playback ended|after retries", caplog.text))
-    assert app.speaker.text == LHAN_GARAN_TEXT

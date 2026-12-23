@@ -13,7 +13,7 @@ Step D checks the final product against this list. Baseline: branch `main` at `f
 | E2 | `--mode retail\|static\|echoes` | Starts that mode directly, never the wizard | no |
 | E3 | `--device cpu\|gpu` | Skips the audio engine question. Without it the user is asked at every start | no |
 | E4 | `--voice-mix` | Two voices: NPC for quoted text, narrator for the rest (experimental) | partly |
-| E5 | `--calibrate static` | 10 second countdown, screenshot, draw one box, choose a trigger key | no |
+| E5 | `--calibrate static` | 10 second countdown, screenshot, draw one box, choose a read key. Since #11 that key works | no |
 | E6 | `--voice-lab` | Opens the Gradio configuration suite in the browser | no |
 | E7 | `--install-retail-plugin` | Copies `khazad/assets/plugins/Dt192` to `~/Documents/The Lord of the Rings Online/plugins`. Since #10 to the folder with `Script.log`, and only its own two files. An older plugin is also updated at the start of Retail and Static | no |
 | E8 | `--setup` | Runs the wizard again | yes |
@@ -32,15 +32,15 @@ flags, and that dependency list are contracts, and new code must start with an o
 
 | ID | Feature | Retail | Echoes of Angmar | Static | Protected |
 |---|---|---|---|---|---|
-| M1 | Trigger | New line in `Script.log` (plugin). Since #10 only marked lines, once one was seen | Middle click | Middle click | copied logic only |
-| M2 | Finding the window | 5 templates, multi-scale fallback, corner fallback. Since #9 at any interface size | 4 templates. Since #9 at any interface size, with the sensitivity setting | Fixed box from `config.ini` | partly |
+| M1 | Trigger | New line in `Script.log` (plugin). Since #10 only marked lines, once one was seen. Since #11 also a read key, or only that | Middle click. Since #11 a read key you choose | Middle click. Since #11 a read key you choose | yes |
+| M2 | Finding the window | 5 templates, multi-scale fallback, corner fallback. Since #9 at any interface size | 4 templates. Since #9 at any interface size, with the sensitivity setting | Fixed box from `config.ini`. Since #11 only here, whatever `quest_window_mode` says | partly |
 | M3 | Window may move or resize | yes | yes | no | partly |
-| M4 | NPC name | From `Script.log` | OCR of a fixed nameplate box | From `Script.log`, at most 60 s old | partly |
+| M4 | NPC name | From `Script.log`. With the read key at most 60 s old | OCR of a fixed nameplate box | From `Script.log`, at most 60 s old | partly |
 | M5 | Quest title | OCR, 4 colour passes | OCR, 1 pass, then body as fallback | none | partly |
 | M6 | Quest text | OCR, replaced by database text when it matches at 60% or more (50% in 3.x) | same, at 85% or more | OCR only, no title so no database | partly |
-| M7 | Retries while the window opens | 3 captures (0.5, 1.0, 1.5 s) | none | none | no |
-| M8 | Same NPC within 2 s is skipped | yes | no | no | no |
-| M9 | F12 stops speech, 2 s pause before a new start | yes | yes | yes | partly |
+| M7 | Retries while the window opens | 3 captures (0.5, 1.0, 1.5 s). Since #11 ten in 10 s, until a newer click or a key | none | none | yes |
+| M8 | Same NPC within 2 s is skipped | yes | no | no | yes |
+| M9 | F12 stops speech, 2 s pause before a new start. Since #11 you can choose the key, and only the same NPC waits 2 s | yes | yes | yes | yes |
 
 ## 3. Text and voices
 
@@ -85,8 +85,8 @@ flags, and that dependency list are contracts, and new code must start with an o
 
 ### `config.ini` keys
 
-Since ticket #3 the keys in the last column are no longer written. They stay in the file of a user who has them. Static
-calibration still saves the chosen key in `quest_trigger_key`, for ticket #11.
+Since ticket #3 the keys in the last column are no longer written. They stay in the file of a user who has them. Since
+ticket #11 the first start copies the key in `quest_trigger_key` to `static_read_key`.
 
 | Section | Keys in use | Written but read by nothing |
 |---|---|---|
@@ -95,10 +95,11 @@ calibration still saves the chosen key in `quest_trigger_key`, for ticket #11.
 | TextBoxOffsets | | all five |
 | DefaultRetailMode | `plugin_script_log_path`, four `layout_*` offsets | |
 | DefaultRetailOffsets | four `body_*` values (used for **Echoes**, despite the name) | |
-| TTSSettings | volumes, `tts_speed`, `tts_wave_steps`, `sample_rate`, `quest_window_*`, `npc_name_max_age`, `omnivoice_chunk_size`, `narrator_voice_file` | `quest_trigger_mode`, `quest_trigger_key` |
+| TTSSettings | volumes, `tts_speed`, `tts_wave_steps`, `sample_rate`, `quest_window_*`, `npc_name_max_age`, `omnivoice_chunk_size`, `narrator_voice_file` | `quest_trigger_mode`, `quest_trigger_key`, and since #11 `quest_window_mode` |
+| Keys (since ticket #11) | `automatic_reading`, `retail_read_key`, `echoes_read_key`, `static_read_key`, `stop_key` | |
 | PlayerIdentity | name, race, class, and since ticket #8 an optional gender | |
 | OCRSettings, LogSettings | `tesseract_cmd`, `log_level`, `debug_template_scores` | |
-| Wizard, System | `game_mode` (only as "wizard was done"), `device` | |
+| Wizard, System | `game_mode` (only as "wizard was done"), `device`, since #11 the last voice engine, which the question suggests | |
 
 ## 6. Platform differences
 

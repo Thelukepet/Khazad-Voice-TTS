@@ -67,7 +67,7 @@ Yes. One `Reader` takes an image and gives back a `Reading`: title, text, NPC, s
 Voice Lab and the evaluation script all use it. This is also the main place to test.
 
 Settled while building (ticket #6):
-- Static mode still follows the setting `quest_window_mode`, as before. Ticket #11 lets `--mode` decide.
+- Static mode still followed the setting `quest_window_mode`, as before. Since ticket #11 `--mode` decides.
 - The title of a reading is the title in the database, also for Echoes. The OCR readings are kept next to it.
 - When no text can be read, Voice Lab says `NO TEXT`. It said `OK` before, although the narrator stays silent.
 
@@ -166,6 +166,20 @@ Yes, always. Calibrating static mode no longer changes retail.
 **Q23. Quest window opens late (C8)?**
 Look for 10 seconds instead of 3, and stop when a newer NPC is clicked. Follow-up quests in the same window use the read
 key. Reading those automatically could speak at the wrong moment, and that cannot be tested here.
+
+**Added in ticket #11:**
+- Each mode has its own read key. With one key for all, a key chosen for static would also change Echoes, or start working
+  in retail for people who never asked for it.
+- Retail without automatic reading and without a read key could do nothing, so the middle mouse button reads then.
+- The left mouse button cannot be chosen: every click in the game would start a reading. Version 3 also turned it into the
+  middle button. Ctrl, Shift and Alt cannot be chosen either.
+- Names of keys are typed, not picked from a list. A Gradio list completes the letter `t` to the first name with a t in it.
+- A keyboard key counts when it is released, as F12 did.
+- The search over all interface sizes is on the third look, 3 seconds after the click, once per click. With an interface
+  size that was never found before, a window that opens later is missed. The read key does search, and then the size is known.
+- A stop or a newer click also counts while the screenshot is being recognized. Before, the text was still spoken.
+- The pause of 2 seconds after a stop is gone, because it swallowed the read key without a word. The same NPC still does not
+  start again within 2 seconds, which is what the pause was for: a plugin before 0.2 writes the name again when you click away.
 
 **Q24. Triggers that arrive during speech?**
 Keep only the newest. Speech is not interrupted, as today.

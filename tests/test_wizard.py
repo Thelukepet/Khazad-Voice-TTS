@@ -60,6 +60,19 @@ class TestDeviceChoice:
         ):
             assert _device_choice() == "cpu"
 
+    def test_suggests_the_last_choice(self):
+        with patch("khazad.app.wizard._detect_gpu", return_value=True):
+            for answer, device in [("n", "cpu"), ("", "cpu"), ("y", "gpu"), ("", "gpu")]:
+                with patch("builtins.input", return_value=answer):
+                    assert _device_choice() == device
+
+    def test_a_card_that_was_not_found_is_not_a_choice(self):
+        with patch("builtins.input", return_value=""):
+            with patch("khazad.app.wizard._detect_gpu", return_value=False):
+                assert _device_choice() == "cpu"
+            with patch("khazad.app.wizard._detect_gpu", return_value=True):
+                assert _device_choice() == "gpu"
+
 
 class TestGameModeChoice:
     def test_default_retail(self):

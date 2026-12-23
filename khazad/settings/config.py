@@ -11,6 +11,9 @@ from pathlib import Path
 from khazad.settings.files import read_text, save_file, set_aside
 from khazad.settings.folders import SHIPPED, install_folder_of
 
+DEFAULT_READ_KEY = "middle_mouse"  # In Echoes and Static. In Retail a clicked NPC starts the reading
+DEFAULT_STOP_KEY = "f12"
+
 
 # Singleton Metaclass
 class SingletonMeta(type):
@@ -208,7 +211,6 @@ class ConfigManager(metaclass=SingletonMeta):
                 "omnivoice_volume": "0.5",
                 "tts_speed": "1.1",
                 "tts_wave_steps": "16",
-                "quest_window_mode": "auto",
                 "quest_window_box_x": "555",
                 "quest_window_box_y": "380",
                 "quest_window_width": "425",
@@ -216,6 +218,17 @@ class ConfigManager(metaclass=SingletonMeta):
                 "npc_name_max_age": "60",
                 "omnivoice_chunk_size": "2",
                 "narrator_voice_file": "narrator_1.flac",
+            },
+            # Keys and mouse buttons, see khazad/triggers/keys.py. In retail an NPC click reads, so no read key is needed
+            "Keys": {
+                "automatic_reading": "True",  # Only in retail
+                "retail_read_key": "",
+                "echoes_read_key": DEFAULT_READ_KEY,
+                # Version 3 saved the key from static calibration under another name, and never used it
+                "static_read_key": self.config.get(
+                    "TTSSettings", "quest_trigger_key", fallback=DEFAULT_READ_KEY, raw=True
+                ),
+                "stop_key": DEFAULT_STOP_KEY,
             },
             # Player identity - used to resolve ${PLAYER}/${RACE}/${CLASS}
             # placeholders in database quest text when OCR extraction fails.
@@ -241,7 +254,7 @@ class ConfigManager(metaclass=SingletonMeta):
                 self.config.add_section(section)
             for key, value in values.items():
                 if not self.config.has_option(section, key):
-                    self.config.set(section, key, value)
+                    self.config.set(section, key, value.replace("%", "%%"))
 
     def get_int(self, section: str, key: str, fallback: int = 0) -> int:
         """Helper to safely grab integers from the config."""

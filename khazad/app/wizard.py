@@ -57,22 +57,35 @@ def _detect_gpu() -> bool:
         return False
 
 
-def _device_choice() -> str:
-    """Ask for the audio engine with GPU auto-detection."""
-    gpu = _detect_gpu()
-    if gpu:
-        print("An NVIDIA graphics card was detected on this PC.")
-        answer = _ask(
-            "Use it for higher voice quality? [Y/n]: ",
-            choices=["y", "n"],
-            default="y",
-        )
-        if answer == "y":
-            print("  -> Using high quality mode (GPU).")
-            return "gpu"
-        print("  -> Using fast mode (CPU).")
-        return "cpu"
+def last_engine() -> str | None:
+    """The voice engine that was chosen last, ``cpu`` or ``gpu``. None when it was never chosen."""
+    device = ConfigManager().get_str("Wizard", "device")
+    return device if device in ("cpu", "gpu") else None
 
+
+def remember_engine(device: str) -> None:
+    """Suggest this voice engine the next time."""
+    if device != last_engine():
+        ConfigManager().change("Wizard", {"device": device})
+
+
+def _device_choice() -> str:
+    """Ask for the audio engine, when there is a choice."""
+    if _detect_gpu():
+        print("An NVIDIA graphics card was detected on this PC.")
+        default = "n" if last_engine() == "cpu" else "y"
+        answer = _ask(
+            f"Use it for higher voice quality? {'[Y/n]' if default == 'y' else '[y/N]'}: ",
+            choices=["y", "n"],
+            default=default,
+        )
+        device = "gpu" if answer == "y" else "cpu"
+        remember_engine(device)
+        print("  -> Using high quality mode (GPU)." if device == "gpu" else "  -> Using fast mode (CPU).")
+        return device
+
+    # Not remembered as a choice: the card may be found next time
+    ConfigManager().remove("Wizard", ["device"])
     print("No NVIDIA graphics card was detected, so Khazad will use fast mode (CPU).")
     _ask("Press Enter to continue...", default="")
     return "cpu"
@@ -288,16 +301,18 @@ def run_wizard() -> None:
     # 5. Remember the mode so future launches are one-click
     _store_mode_choice(mode)
 
-    # 5. Launch
+    # 6. Launch
+    from khazad.app.modes import start_mode
+    from khazad.triggers.keys import chosen_keys, label
+
     print()
     print("Setup complete! Starting the narrator...")
-    print("(Press F12 at any time to stop the voice. To change these")
-    print(" settings later, run:  khazad --setup)")
+    print(f"(Press {label(chosen_keys(mode).stop)} at any time to stop the voice. To choose other keys,")
+    print(" open Voice Lab, tab Configuration. To answer these questions")
+    print(" again, run:  khazad --setup)")
     print()
 
-    from khazad.app.modes import EngineStartup
-
-    EngineStartup(mode, device)
+    start_mode(mode, device)
 
 
 def maybe_run_wizard() -> bool:

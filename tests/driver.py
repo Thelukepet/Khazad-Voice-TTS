@@ -63,15 +63,15 @@ def wait_until(condition, timeout: float = 20.0) -> bool:
 # --- Mouse and keyboard ---
 
 
-class Key(enum.Enum):
-    f8 = "f8"
-    f12 = "f12"
+Key = enum.Enum("Key", "f6 f7 f8 f12 page_up left right")
+Button = enum.Enum("Button", "left middle right x1 x2")
 
 
-class Button(enum.Enum):
-    left = "left"
-    middle = "middle"
-    right = "right"
+class KeyCode:
+    """A key with a character. ``char`` is None for a key that has none."""
+
+    def __init__(self, char):
+        self.char = char
 
 
 class _Listener:
@@ -96,7 +96,7 @@ def _send(event: str, *args) -> None:
             listener.callbacks[event](*args)
 
 
-def press_key(key: Key) -> None:
+def press_key(key) -> None:
     _send("on_press", key)
     _send("on_release", key)
 
@@ -106,10 +106,14 @@ def click(button: Button) -> None:
     _send("on_click", 0, 0, button, False)
 
 
+def release_input() -> None:
+    _Listener.active.clear()
+
+
 def install_fake_input() -> None:
     """Replace pynput, which needs a real desktop as soon as it is imported."""
     keyboard = types.ModuleType("pynput.keyboard")
-    keyboard.Key, keyboard.KeyCode, keyboard.Listener = Key, str, _Listener
+    keyboard.Key, keyboard.KeyCode, keyboard.Listener = Key, KeyCode, _Listener
     mouse = types.ModuleType("pynput.mouse")
     mouse.Button, mouse.Listener = Button, _Listener
     pynput = types.ModuleType("pynput")
@@ -279,6 +283,15 @@ class App:
             "khazad.app.modes.watch_npc_file",
             functools.partial(watch_npc_file, ready_event=self.watching),
         )
+        self.listening = threading.Event()
+        monkeypatch.setattr("khazad.app.modes.listen", self._listen)
+
+    def _listen(self, actions):
+        from khazad.triggers.keys import listen
+
+        listeners = listen(actions)
+        self.listening.set()
+        return listeners
 
     def start(self, *arguments: str) -> None:
         import main
@@ -296,11 +309,9 @@ class App:
         self.thread = threading.Thread(target=run, daemon=True)
         self.clock.main_thread = self.thread
         self.thread.start()
-        listeners = 1 if "retail" in arguments else 2
 
         def ready():
-            watches = "echoes" in arguments or self.watching.is_set()
-            return watches and len(_Listener.active) >= listeners
+            return self.listening.is_set() and ("echoes" in arguments or self.watching.is_set())
 
         # Not an assert: that would count as the failure a known fault expects
         if not wait_until(lambda: ready() or self.error) or self.error:
@@ -325,4 +336,4 @@ class App:
             thread.join(10)
             if thread.is_alive():
                 raise RuntimeError(f"{thread} did not stop")
-        _Listener.active.clear()
+        release_input()

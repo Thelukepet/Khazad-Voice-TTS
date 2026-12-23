@@ -10,6 +10,19 @@ For Luke to edit and post. Do not post before the fixes are released.
 >
 > If it still fails after that, please send the text from the installer window and tell me CPU or GPU.
 
+## #46 Hotkeys, auto-trigger and capture resolution
+
+> Thank you for the detailed report. You were right: the key you chose was saved but never used. In the next version you
+> choose a read key and a stop key, and you can turn automatic reading off, in the configuration page or in `config.ini`.
+> F7 and F8 work. Retail and static mode no longer change each other, and the quest window is found at 4K without
+> calibration in my tests with enlarged screenshots. I could not test on a real 4K screen, so I would like to hear how it goes.
+
+## #31 Configuration issues and playback not always starting
+
+> Thanks, the log helped. Khazad looked for only 3 seconds after your click, so a quest that you first pick from a list
+> came too late. It now looks for 10 seconds, and you can also choose a key that reads the open window. You no longer need
+> to edit code for another `Script.log`: set `plugin_script_log_path` in `config.ini`. Tesseract is found on the PATH.
+
 ## #48 Defender warning on 3.1.0
 
 > Thanks for being careful, please keep Defender on. I cannot promise yet that this is a false alarm. The installer is

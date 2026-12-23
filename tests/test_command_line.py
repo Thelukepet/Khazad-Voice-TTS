@@ -19,7 +19,7 @@ def started(monkeypatch, restart):
 
     started = []
     monkeypatch.setattr(
-        "khazad.app.command_line.EngineStartup",
+        "khazad.app.command_line.start_mode",
         lambda mode, device, voice_mix=False: started.append((mode, device, voice_mix)),
     )
     monkeypatch.setattr(
@@ -64,6 +64,24 @@ def test_arguments(started, monkeypatch, arguments, expected):
 def test_the_audio_engine_is_asked_when_it_is_not_given(started, monkeypatch, answer, device):
     run(monkeypatch, "--mode", "retail", answers=[answer])
     assert started == [("retail", device, False)]
+
+
+def test_the_audio_engine_question_suggests_the_last_choice(started, monkeypatch, restart, capsys):
+    run(monkeypatch, "--mode", "retail", answers=["2"])
+    restart().config.set("PlayerIdentity", "character_name", "Luthred")
+    run(monkeypatch, "--mode", "echoes", answers=[""])
+    assert started == [("retail", "gpu", False), ("echoes", "gpu", False)]
+    assert "2. GPU (OmniVoice) [Last choice]" in capsys.readouterr().out
+    run(monkeypatch, "--mode", "retail", answers=["1"])
+    run(monkeypatch, "--mode", "retail", answers=[""])
+    assert [device for _, device, _ in started[2:]] == ["cpu", "cpu"]
+
+
+def test_an_engine_given_as_argument_is_not_a_new_choice(started, monkeypatch):
+    run(monkeypatch, "--mode", "retail", answers=["2"])
+    run(monkeypatch, "--mode", "retail", "--device", "cpu")
+    run(monkeypatch, "--mode", "retail", answers=[""])
+    assert [device for _, device, _ in started] == ["gpu", "cpu", "gpu"]
 
 
 @pytest.mark.parametrize(

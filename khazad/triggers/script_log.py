@@ -1,5 +1,6 @@
 """Follows Script.log, where the game plugin writes the name of each NPC the player clicks."""
 
+import threading
 import time
 from pathlib import Path
 from typing import Callable
@@ -14,8 +15,8 @@ MARK = "KhazadNPC:"
 SECONDS_BETWEEN_LOOKS = 0.2
 
 
-def watch_npc_file(callback: Callable[[str], None], log_path: Path, ready_event=None):
-    """Call ``callback`` with the name of each NPC that is clicked from now on. Never returns.
+def watch_npc_file(callback: Callable[[str], None], log_path: Path, ready_event=None, stop_event=None):
+    """Call ``callback`` with the name of each NPC that is clicked from now on, until ``stop_event`` is set.
 
     When several names arrived since the last look, for example during speech, only the newest is used.
     ``ready_event`` is set after the first look at the file.
@@ -29,7 +30,8 @@ def watch_npc_file(callback: Callable[[str], None], log_path: Path, ready_event=
     if ready_event is not None:
         ready_event.set()
 
-    while True:
+    stop_event = stop_event or threading.Event()
+    while not stop_event.is_set():
         time.sleep(SECONDS_BETWEEN_LOOKS)
         name = names.newest(script_log.new_lines())
         if name:

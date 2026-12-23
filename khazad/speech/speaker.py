@@ -3,6 +3,7 @@
 import queue
 import threading
 import time
+from typing import Callable
 
 from khazad.reading.quest_text import QuestText, QuestTextLine, tag_quoted_lines
 from khazad.settings.config import ConfigManager
@@ -30,9 +31,7 @@ class Speaker:
         self.backend_id = getattr(tts_backend, "backend_id", "omnivoice")
         self.audio_queue = queue.Queue()
         self.stop_event = threading.Event()
-        self._suppress_until = (
-            0.0  # cooldown timestamp to prevent auto-retrigger after stop
-        )
+        self._engine_in_use = threading.Lock()
 
     def stop(self):
         """
@@ -50,13 +49,11 @@ class Speaker:
         with self.audio_queue.mutex:
             self.audio_queue.queue.clear()
 
-        # 4. Suppress auto-retrigger for 2 seconds (prevents watcher from
-        #    immediately re-firing after F12 wipe)
-        self._suppress_until = time.time() + 2.0
-
         log.info("Audio queue wiped and playback stopped.")
 
-    def speak(self, quest_text: QuestText, voice_selection: VoiceSelection) -> None:
+    def speak(
+        self, quest_text: QuestText, voice_selection: VoiceSelection, wanted: Callable[[], bool] = lambda: True
+    ) -> bool:
         """
         Starts the audio generation and playback pipeline.
 
@@ -70,14 +67,21 @@ class Speaker:
             The quest text model containing parsed lines.
         voice_selection : VoiceSelection
             The voice selection object for the NPC.
-        """
-        # Guard: if stop was recently requested, suppress this auto-trigger
-        if time.time() < self._suppress_until:
-            log.info("Suppressed auto-trigger (recent F12 stop)")
-            return
+        wanted : callable
+            Says whether this text must still be spoken.
 
-        # Reset stop event for new playback
-        self.stop_event.clear()
+        Returns
+        -------
+        bool
+            False when the text was not wanted any more, so nothing was spoken.
+        """
+        # Its own queue and event: the voice engine may still be busy with a sentence of a speech that was stopped.
+        # Made before asking, so a stop is seen either by ``wanted`` or by this event.
+        clips = self.audio_queue = queue.Queue()
+        stopped = self.stop_event = threading.Event()
+        if not wanted():
+            log.info("Not spoken: stopped, or there is something newer to read")
+            return False
 
         npc_voice_id = voice_selection.voice_id
 
@@ -113,7 +117,7 @@ class Speaker:
                     "TTSSettings", "omnivoice_chunk_size", fallback=2
                 )
                 for i in range(0, len(clean_lines), chunk_size):
-                    if self.stop_event.is_set():
+                    if stopped.is_set():
                         return
                     batch = clean_lines[i : i + chunk_size]
                     # Group consecutive lines that share the same voice
@@ -127,36 +131,42 @@ class Speaker:
                             k += 1
                         full_text = " ".join(line.text for line in group)
                         if full_text:
-                            audio = self.tts.generate(full_text, voice)
-                            if self.stop_event.is_set():
+                            with self._engine_in_use:
+                                if stopped.is_set():
+                                    return
+                                audio = self.tts.generate(full_text, voice)
+                            if stopped.is_set():
                                 return
-                            self.audio_queue.put(
+                            clips.put(
                                 (full_text, audio, self.tts.samplerate, group)
                             )
                         j = k
             else:
                 for line in clean_lines:
-                    if self.stop_event.is_set():
+                    if stopped.is_set():
                         return
                     voice = _voice_for_line(line)
-                    audio = self.tts.generate(line.text, voice)
-                    if self.stop_event.is_set():
+                    with self._engine_in_use:
+                        if stopped.is_set():
+                            return
+                        audio = self.tts.generate(line.text, voice)
+                    if stopped.is_set():
                         return
-                    self.audio_queue.put(
+                    clips.put(
                         (line.text, audio, self.tts.samplerate, [line])
                     )
 
-            self.audio_queue.put(None)
+            clips.put(None)
 
         threading.Thread(target=producer, daemon=True).start()
 
         log.info(
             f"Playback started: NPC={voice_selection.npc_name} | Voice={voice_selection.category}"
         )
-        while not self.stop_event.is_set():
+        while not stopped.is_set():
             try:
                 # Polling wait to keep loop responsive
-                item = self.audio_queue.get(timeout=0.2)
+                item = clips.get(timeout=0.2)
             except queue.Empty:
                 continue
 
@@ -165,7 +175,7 @@ class Speaker:
 
             text, audio, sr, lines = item
 
-            if self.stop_event.is_set():
+            if stopped.is_set():
                 break
 
             voice_label = "NPC" if any(ln.is_quoted for ln in lines) else "Narrator"
@@ -178,8 +188,9 @@ class Speaker:
                     if self.backend_id == "omnivoice"
                     else _cfg.get_float("TTSSettings", "default_volume", fallback=0.4)
                 )
-                play_audio(audio, sr, volume=vol, stop_event=self.stop_event)
+                play_audio(audio, sr, volume=vol, stop_event=stopped)
 
                 time.sleep(0.1)
 
         log.info("Playback ended")
+        return True

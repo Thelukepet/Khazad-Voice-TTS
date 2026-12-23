@@ -4,6 +4,7 @@ import configparser
 
 import pytest
 
+from khazad.lab import settings_page
 from khazad.lab.settings_page import get_current_settings, save_changes, save_settings
 
 
@@ -18,7 +19,8 @@ def test_the_first_start_writes_the_defaults(user_folder):
     assert saved["TTSSettings"]["default_volume"] == "0.4"
     assert saved["TTSSettings"]["omnivoice_volume"] == "0.5"
     assert saved["TTSSettings"]["tts_speed"] == "1.1"
-    assert saved["TTSSettings"]["quest_window_mode"] == "auto"
+    assert saved["Keys"]["echoes_read_key"] == "middle_mouse"
+    assert saved["Keys"]["stop_key"] == "f12"
     assert saved["TTSSettings"]["npc_name_max_age"] == "60"
     assert saved["TTSSettings"]["narrator_voice_file"] == "narrator_1.flac"
     assert saved["Detection"]["template_threshold"] == "0.7"
@@ -41,7 +43,7 @@ UNUSED = {
     "Paths": ["data_dir", "user_data_dir", "screenshots_dir"],
     "Detection": ["static_template_threshold"],
     "TextBoxOffsets": ["corner_offset_x", "corner_offset_y", "padding_icon_y", "padding_intersect_x", "min_box_dim"],
-    "TTSSettings": ["quest_trigger_mode", "quest_trigger_key"],
+    "TTSSettings": ["quest_trigger_mode", "quest_trigger_key", "quest_window_mode"],
 }
 
 
@@ -78,6 +80,11 @@ def test_voice_lab_settings_survive_a_restart(restart):
         "chunk_size": 1,
         "narrator_voice_file": "narrator_2.flac",
         "gender": "Female",
+        "automatic_reading": False,
+        "retail_read_key": "f7",
+        "echoes_read_key": "mouse4",
+        "static_read_key": "t",
+        "stop_key": "f8",
     }
     save_settings(chosen)
     restart()
@@ -101,6 +108,10 @@ def test_an_unknown_device_is_refused(restart):
         restart().device = "toaster"
 
 
+# Automatic reading, the read key in retail, Echoes and static, and the stop key
+KEYS = [True, "", "middle_mouse", "middle_mouse", "f12"]
+
+
 @pytest.fixture
 def voice_lab():
     """What the save buttons of Voice Lab do, and what a freshly opened window shows."""
@@ -115,10 +126,10 @@ def test_saving_one_page_keeps_what_the_other_page_saved(voice_lab, restart):
     guided, configuration, shown = voice_lab
     page = [0.4, 0.9, 1.4, 12, "tesseract", 0, 0.7, "narrator_1.flac", ""]
 
-    *_, shown = configuration(*page, shown)  # OmniVoice volume, speed and steps
+    *_, shown = configuration(*page, shown, *KEYS)  # OmniVoice volume, speed and steps
     _, shown = guided(0.3, 1.1, shown)  # Volume. Still shows the old speed
     page[3] = 10
-    *_, shown = configuration(*page, shown)  # Steps. Still shows the old volume
+    *_, shown = configuration(*page, shown, *KEYS)  # Steps. Still shows the old volume
 
     restart()
     settings = get_current_settings()
@@ -149,7 +160,7 @@ def test_an_outdated_page_says_so_and_can_still_be_saved(voice_lab):
 def test_saving_does_not_pin_the_tesseract_that_was_found(voice_lab, user_folder):
     _, configuration, shown = voice_lab
     found = shown["configuration"]["tesseract"]
-    configuration(0.5, 0.5, 1.1, 16, found, 0, 0.7, "narrator_1.flac", "", shown)
+    configuration(0.5, 0.5, 1.1, 16, found, 0, 0.7, "narrator_1.flac", "", shown, *KEYS)
     assert on_disk(user_folder)["OCRSettings"]["tesseract_cmd"] == "auto"
 
 
@@ -169,7 +180,63 @@ def test_saving_keeps_what_another_window_saved(user_folder, restart):
 def test_voice_lab_saves_the_gender(voice_lab, restart):
     _, configuration, shown = voice_lab
     page = [0.4, 0.5, 1.1, 16, shown["configuration"]["tesseract"], 0, 0.7, "narrator_1.flac"]
-    *_, shown = configuration(*page, "Female", shown)
+    *_, shown = configuration(*page, "Female", shown, *KEYS)
     assert restart().get_str("PlayerIdentity", "character_gender") == "Female"
-    configuration(*page, "", shown)
+    configuration(*page, "", shown, *KEYS)
     assert restart().get_str("PlayerIdentity", "character_gender") == ""
+
+
+@pytest.fixture
+def save_keys(voice_lab):
+    """Save the page Configuration with these keys. Returns the message."""
+    _, configuration, shown = voice_lab
+
+    def save(*keys):
+        page = [0.4, 0.5, 1.1, 16, shown["configuration"]["tesseract"], 0, 0.7, "narrator_1.flac", ""]
+        return configuration(*page, shown, *keys)[0]
+
+    return save
+
+
+def key_settings():
+    settings = get_current_settings()
+    return [settings[name] for name in ("automatic_reading", *settings_page._KEYS)]
+
+
+def test_voice_lab_saves_the_keys(save_keys, restart):
+    message = save_keys(False, "F7", "mouse4", "t", "f8")
+    assert "automatic reading off" in message and "retail read key f7" in message
+    restart()
+    assert key_settings() == [False, "f7", "mouse4", "t", "f8"]
+    save_keys(True, "", "", "", "")
+    restart()
+    assert key_settings() == KEYS
+
+
+def test_an_unknown_key_is_not_saved(save_keys):
+    message = save_keys(True, "", "banana", "f6", "f12")
+    assert "no key 'banana'" in message
+    assert key_settings() == [True, "", "middle_mouse", "f6", "f12"]
+
+
+@pytest.mark.parametrize("read, stop", [("f12", "f12"), ("f7", "middle_mouse"), ("f7", "f7")])
+def test_a_key_that_must_do_both_is_not_saved(save_keys, read, stop):
+    assert "cannot both read and stop" in save_keys(True, read, "middle_mouse", "middle_mouse", stop)
+    assert key_settings() == KEYS
+
+
+def test_voice_lab_tells_which_key_reads_without_automatic_reading(save_keys):
+    assert "MIDDLE MOUSE reads in retail" in save_keys(False, *KEYS[1:])
+    assert "nothing was saved" in save_keys(False, *KEYS[1:])
+
+
+def test_a_wrong_key_in_the_file_is_shown(restart):
+    restart().change("Keys", {"stop_key": "f99"})
+    assert get_current_settings()["stop_key"] == "f99"
+
+
+def test_the_standard_key_of_retail_cannot_be_the_stop_key(save_keys):
+    """Without automatic reading an empty field means the middle mouse button."""
+    assert "cannot both read and stop" in save_keys(False, "", "mouse4", "mouse4", "middle_mouse")
+    assert key_settings() == [False, *KEYS[1:]]
+    assert "cannot both" not in save_keys(True, "", "mouse4", "mouse4", "middle_mouse")

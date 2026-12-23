@@ -66,3 +66,21 @@ def load_npc_box() -> Optional[Tuple[int, int, int, int]]:
     if not isinstance(box, list) or len(box) != 4 or any(type(side) is not int for side in box):
         return None
     return tuple(box) if box[2] > 0 and box[3] > 0 else None
+
+
+# The box in the settings before a calibration: x, y, width, height
+_STANDARD_BOX = (555, 380, 425, 539)
+
+
+def static_box() -> tuple[int, ...]:
+    """The box of static mode, as (x, y, width, height)."""
+    names = ("quest_window_box_x", "quest_window_box_y", "quest_window_width", "quest_window_height")
+    return tuple(
+        ConfigManager().get_int("TTSSettings", name, fallback=standard)
+        for name, standard in zip(names, _STANDARD_BOX)
+    )
+
+
+def static_box_is_drawn() -> bool:
+    """Whether the user has drawn a box."""
+    return static_box() != _STANDARD_BOX
