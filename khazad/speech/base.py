@@ -18,8 +18,8 @@ def explain(error: BaseException) -> str:
 
 
 def is_silent(audio: Optional[np.ndarray]) -> bool:
-    """True for no audio at all, and for audio in which nothing can be heard."""
-    return not np.any(audio)
+    """True for no audio at all, and for audio in which nothing can be heard. A failed calculation gives NaN."""
+    return audio is None or not np.any(np.nan_to_num(audio))
 
 
 class TTSBackend(ABC):

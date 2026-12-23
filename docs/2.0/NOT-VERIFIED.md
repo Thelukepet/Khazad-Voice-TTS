@@ -221,6 +221,7 @@ sound device here, so playing was only imitated. Not checked:
     - Expected: `OK` for every part, and you hear one sentence. `echo %ERRORLEVEL%` right after it says 0.
     - Your Windows user name and character name are nowhere in the text. The home folder is `%USERPROFILE%`.
 54. **With your graphics card.** Run it with `--device gpu`.
-    - Expected: `OmniVoice (GPU) made ... seconds of speech`, and you hear it.
+    - Expected: `OmniVoice (GPU) made ... seconds of speech`, and you hear it. Turn the internet off and run it again:
+      the same.
 55. **Tesseract somewhere else.** With Tesseract on the PATH but not in `Program Files`, and `tesseract_cmd = auto`.
     - Expected: the check finds it.

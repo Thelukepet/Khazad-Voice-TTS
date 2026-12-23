@@ -7,6 +7,7 @@ Modules that need other packages are imported where they are used. So ``--check`
 import argparse
 import os
 import sys
+from typing import NoReturn
 
 # > Local Dependencies
 from khazad.app import self_check, wizard
@@ -64,7 +65,7 @@ def _run_install_plugin():
     print("Restart the game, or type /plugins refresh in the chat when it was not installed before.")
 
 
-def _run_check(device: str | None = None, play: bool = True) -> None:
+def _run_check(device: str | None = None, play: bool = True) -> NoReturn:
     """Check every part, and end the program with 0 only when all required parts work."""
     sys.exit(0 if self_check.run(device, play) else 1)
 

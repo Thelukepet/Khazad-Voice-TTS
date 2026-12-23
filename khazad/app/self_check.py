@@ -9,6 +9,7 @@ imported at the top.
 # > Standard Library
 import contextlib
 import importlib
+import locale
 import os
 import platform
 import re
@@ -22,7 +23,7 @@ from typing import Callable, Iterator, NamedTuple, Optional, TextIO
 # > Local Dependencies
 from khazad.app import wizard
 from khazad.settings.config import ConfigManager
-from khazad.settings.files import save_file
+from khazad.settings.files import read_text, save_file
 from khazad.triggers import plugin
 
 SENTENCE = "Well met, traveller. Khazad is ready to read your quests."
@@ -56,6 +57,10 @@ SHIPPED_FILES = f"{INSTALL_AGAIN} Did you choose another place for these files? 
 TESSERACT = (
     "Install Tesseract with English (see Prerequisites in the README). Is it in another folder? "
     "Then set tesseract_cmd under [OCRSettings] in config.ini."
+)
+SPEECH = (
+    "Are there commands in the text above? Run those. Is this the first time? Then check your internet connection. "
+    f"Otherwise: {INSTALL_AGAIN}"
 )
 SCRIPT_LOG = "Check plugin_script_log_path under [DefaultRetailMode] in config.ini."
 
@@ -110,7 +115,7 @@ def _parts(device: str, play: bool) -> list[Part]:
         return _speech(device, play)
 
     return [
-        Part("Packages", packages, INSTALL_AGAIN),
+        Part("Packages", packages, INSTALL_AGAIN, announce="Loading the packages."),
         Part("Tesseract", _tesseract, TESSERACT),
         Part("Database", _database, SHIPPED_FILES),
         Part("Templates", _templates, SHIPPED_FILES),
@@ -122,7 +127,7 @@ def _parts(device: str, play: bool) -> list[Part]:
         Part(
             "Speech",
             speak,
-            INSTALL_AGAIN,
+            SPEECH,
             announce=f"Making a sentence with {ENGINES[device]}. The first time it downloads the voice model.",
         ),
     ]
@@ -134,7 +139,12 @@ def _parts(device: str, play: bool) -> list[Part]:
 @contextlib.contextmanager
 def _caught_output() -> Iterator[tuple[TextIO, TextIO]]:
     """Catch what packages, and the programs that they start, write. Gives the real console and the caught text."""
-    with tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace", buffering=1) as noise:
+    how = {"mode": "w+", "encoding": "utf-8", "errors": "replace", "buffering": 1}
+    try:
+        file = tempfile.TemporaryFile(**how)
+    except OSError:  # The disk is full, for example. The report matters more than what packages write
+        file = open(os.devnull, **how)
+    with file as noise:
         try:
             console = os.fdopen(os.dup(sys.stdout.fileno()), "w", encoding=sys.stdout.encoding, errors="replace")
         except (OSError, ValueError):  # Not a real console, such as in a test
@@ -157,6 +167,7 @@ class _Report:
 
     def __init__(self, console: TextIO, noise: TextIO):
         self.failed: list[str] = []
+        self._notes: list[str] = []
         self._console = console
         self._noise = noise  # Only shown when something failed
 
@@ -175,6 +186,8 @@ class _Report:
             repair = getattr(error, "repair", "") or (INSTALL_AGAIN if isinstance(error, ImportError) else part.repair)
         if mark == "FAIL":
             self.failed.append(part.name)
+        if mark == "NOTE":
+            self._notes.append(part.name)
         self.write(f"{mark:<6}{part.name}: {_indent(text)}")
         if repair:
             self.write(f"      -> {_indent(repair)}")
@@ -182,14 +195,24 @@ class _Report:
 
     def finish(self) -> None:
         if not self.failed:
-            self.write("\nEverything that Khazad needs works.")
+            notes = f" You may need this too: {', '.join(self._notes)}. See the NOTE above." if self._notes else ""
+            self.write(f"\nEverything that Khazad always needs works.{notes}")
             return
-        self._noise.seek(0)
-        lines = self._noise.read().splitlines()  # A progress bar gives a line for each step
-        lines = [line for line in lines if line.strip()][-40:]
+        lines = [line for line in self._messages() if line.strip()][-40:]
         if lines:
             self.write("\nMessages during the check:\n" + "\n".join(lines))
         self.write(f"\nDoes not work: {', '.join(self.failed)}. Follow the steps after -> and check again.")
+
+
+    def _messages(self) -> Iterator[str]:
+        self._noise.flush()
+        self._noise.buffer.seek(0)
+        for line in self._noise.buffer.read().split(b"\n"):
+            line = line.rstrip(b"\r").rpartition(b"\r")[2]  # Of a progress bar only the last step
+            try:
+                yield line.decode("utf-8")
+            except UnicodeDecodeError:  # Other programs on Windows do not write UTF-8
+                yield line.decode(locale.getpreferredencoding(False), errors="replace")
 
 
 def _indent(text: str) -> str:
@@ -197,16 +220,35 @@ def _indent(text: str) -> str:
 
 
 def _without_private_details(text: str) -> str:
-    # These names also work inside a command that the player copies
-    home = "%USERPROFILE%" if sys.platform == "win32" else "$HOME"
-    # An error message can have double backslashes, and Windows does not look at capitals
-    folder = r"[\\/]+".join(re.escape(part) for part in re.split(r"[\\/]+", str(Path.home()).rstrip("\\/")))
-    text = re.sub(folder + r"(?![\w-])", lambda _: home, text, flags=re.IGNORECASE)
-    with contextlib.suppress(Exception):  # No settings, so no name either
-        name = ConfigManager().get_str("PlayerIdentity", "character_name").strip()
-        if name:
-            text = re.sub(rf"(?<!\w){re.escape(name)}(?!\w)", "(character)", text, flags=re.IGNORECASE)
+    text = _without_user_name(text)
+    for name in _character_names():
+        # Not inside a word. A digit or _ may follow, as in the file name of a recording
+        text = re.sub(rf"(?<![^\W\d_]){re.escape(name)}(?![^\W\d_])", "(character)", text, flags=re.IGNORECASE)
     return text
+
+
+def _without_user_name(text: str) -> str:
+    """Shorten the home folder, and leave out the name of the user in other paths."""
+    slash = r"[\\/]+"  # An error message can have double backslashes
+    folders = [re.escape(part) for part in re.split(slash, str(Path.home())) if part]
+    if folders:
+        # These names also work inside a command that the player copies
+        home = "%USERPROFILE%" if sys.platform == "win32" else "$HOME"
+        start = "" if re.match(r"[A-Za-z]:", str(Path.home())) else slash
+        # Windows does not look at capitals
+        text = re.sub(start + slash.join(folders) + r"(?![\w-])", lambda _: home, text, flags=re.IGNORECASE)
+        text = re.sub(rf"({slash}){folders[-1]}(?![\w-])", r"\1(user)", text, flags=re.IGNORECASE)
+    # Other ways to write the same folder, such as JANSMI~1, and the folders of Wine
+    return re.sub(rf"({slash}(?:users|home){slash})[^\\/\n\"']+", r"\1(user)", text, flags=re.IGNORECASE)
+
+
+def _character_names() -> set[str]:
+    """Also from settings that were set aside, because the warning about a broken line quotes that line."""
+    names = set()
+    for file in ConfigManager.USER_DATA_DIR.glob("config.ini*"):
+        with contextlib.suppress(OSError, UnicodeDecodeError):
+            names.update(re.findall(r"^\s*character_name[ \t]*[=:]?[ \t]*(\S.*?)\s*$", read_text(file), re.I | re.M))
+    return names
 
 
 def _version() -> str:
@@ -301,10 +343,11 @@ def _voices() -> str:
     from khazad.voices.library import load_all_voices
 
     library = load_all_voices()
-    empty = [group for group in (*KokoroVoices.VOICES, "narrator") if not library.get(group)]
-    if empty:
-        raise Problem(f"no recordings for {', '.join(empty)}. Only OmniVoice (GPU) uses them")
-    return f"{sum(map(len, library.values()))} recordings in {len(library)} groups"
+    if not library.get("narrator"):
+        raise Problem("no recordings for the narrator. Only OmniVoice (GPU) uses them")
+    empty = [group for group in KokoroVoices.VOICES if not library.get(group)]
+    note = f". The narrator speaks for {', '.join(empty)}, which have none" if empty else ""
+    return f"{sum(map(len, library.values()))} recordings in {len(library)} groups{note}"
 
 
 def _script_log() -> str:
@@ -359,7 +402,7 @@ def _speech(device: str, play: bool) -> str:
     except Problem:
         raise
     except (Exception, SystemExit) as error:
-        raise Problem(explain(error), f"Does the text above have commands? Run those. Otherwise: {INSTALL_AGAIN}") from error
+        raise Problem(explain(error)) from error
     if is_silent(audio):
         raise Problem(f"{ENGINES[device]} made no sound")
 

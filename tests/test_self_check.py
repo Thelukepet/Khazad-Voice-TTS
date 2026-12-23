@@ -117,6 +117,10 @@ def _silence(computer):
     computer.voice.generate = lambda text, voice_id: np.zeros(100, dtype=np.float32)
 
 
+def _failed_calculation(computer):
+    computer.voice.generate = lambda text, voice_id: np.full(100, np.nan, dtype=np.float32)
+
+
 def _no_sound_device(computer):
     def fail(audio, samplerate):
         raise OSError("no default output device")
@@ -134,6 +138,7 @@ def _no_sound_device(computer):
         (_engine_error, "Speech", "not enough memory"),
         (_engine_closes_the_program, "Speech", "closed the program"),
         (_silence, "Speech", "made no sound"),
+        (_failed_calculation, "Speech", "made no sound"),
         (_no_sound_device, "Speech", "could not be played: no default output device"),
     ],
 )
@@ -171,6 +176,7 @@ def test_right_after_the_installation_nothing_fails(computer, capsys):
     code, parts, text = computer.check(capsys)
     assert (code, parts["Script.log"], parts["Game plugin"]) == (0, "NOTE", "NOTE")
     assert "click an NPC" in text
+    assert "You may need this too: Script.log, Game plugin." in text
     assert "--install-retail-plugin" in text
 
 
@@ -210,6 +216,74 @@ def test_the_report_has_no_private_details(computer, capsys):
     assert str(Path.home()) not in text
 
 
+def test_a_name_in_a_file_name(computer, capsys):
+    computer.settings.change("PlayerIdentity", {"character_name": "Luthred"})
+    computer.voice.before_generate = lambda text: sys.exit("Cloning Luthred_1.flac, not Luthredson.flac")
+    _, _, text = computer.check(capsys)
+    assert "(character)_1.flac, not Luthredson.flac" in text
+
+
+def test_a_name_in_broken_settings(computer, capsys, monkeypatch):
+    """The warning about the broken line quotes it, and after that the name is no longer in the settings."""
+    file = computer.settings.config_path
+    file.write_text(file.read_text().replace("character_name =", "character_name Luthred"))
+    monkeypatch.setattr("khazad.app.self_check.ConfigManager", Restarted(computer.settings))
+    _silence(computer)
+    _, _, text = computer.check(capsys)
+    assert "config.ini is broken" in text
+    assert "Luthred" not in text
+
+
+class Restarted:
+    """Reads the settings from disk at the first use, as a new start of the program does."""
+
+    def __init__(self, settings):
+        self.settings, self.USER_DATA_DIR, self.started = settings, settings.USER_DATA_DIR, False
+
+    def __call__(self):
+        if not self.started:
+            self.started = True
+            self.settings.__init__()
+        return self.settings
+
+
+def test_a_full_disk_still_gives_a_report(computer, capsys, monkeypatch):
+    def full(**how):
+        raise OSError("no space left")
+
+    monkeypatch.setattr("khazad.app.self_check.tempfile.TemporaryFile", full)
+    _silence(computer)
+    code, parts, _ = computer.check(capsys)
+    assert (code, set(parts)) == (1, ALL_PARTS)
+
+
+def test_messages_of_a_progress_bar_and_of_other_programs(computer, capsys, monkeypatch):
+    monkeypatch.setattr(self_check.locale, "getpreferredencoding", lambda *_: "cp1252")
+
+    def talk(text):
+        print("the real reason")
+        print("\r".join(f"{step}%" for step in range(100)))
+        sys.stdout.flush()
+        sys.stdout.buffer.write("caf\u00e9\n".encode("cp1252"))
+        sys.stdout.buffer.flush()
+        raise RuntimeError("download failed")
+
+    computer.voice.before_generate = talk
+    _, _, text = computer.check(capsys)
+    assert "the real reason\n99%\ncaf\u00e9\n" in text
+
+
+def test_a_group_without_recordings_uses_the_narrator(computer, capsys, tmp_path):
+    folder = tmp_path / "own" / "narrator"
+    folder.mkdir(parents=True)
+    (folder / "me.flac").write_bytes(b"sound")
+    (folder / "me.txt").write_text("Hello there")
+    computer.settings.change("Paths", {"ref_audio_dir": folder.parent})
+    computer.voice.backend_id = "omnivoice"
+    code, parts, text = computer.check(capsys, "--device", "gpu")
+    assert (code, parts["Voices"]) == (0, "OK"), text
+
+
 def test_home_folders_as_windows_writes_them(monkeypatch):
     monkeypatch.setattr(self_check.sys, "platform", "win32")
     monkeypatch.setattr(self_check.Path, "home", lambda: r"C:\Users\Jan Smit")
@@ -217,9 +291,19 @@ def test_home_folders_as_windows_writes_them(monkeypatch):
         r"C:\Users\Jan Smit\x": r"%USERPROFILE%\x",
         r"c:/users/jan smit/x": "%USERPROFILE%/x",
         r"No such file: 'C:\\Users\\Jan Smit\\x'": r"No such file: '%USERPROFILE%\\x'",
-        r"C:\Users\Jan Smithson\x": r"C:\Users\Jan Smithson\x",
+        r"D:\Jan Smit\Documents\x": r"D:\(user)\Documents\x",
+        r"C:\Users\JANSMI~1\x": r"C:\Users\(user)\x",
+        r"C:\Games\Jan Smithson\x": r"C:\Games\Jan Smithson\x",
     }
     assert {text: self_check._without_private_details(text) for text in texts} == texts
+
+
+def test_home_folders_as_linux_writes_them(monkeypatch):
+    monkeypatch.setattr(self_check.Path, "home", lambda: "/home/jan")
+    wine = "/home/jan/.wine/drive_c/users/jan/Documents"
+    assert self_check._without_private_details(wine) == "$HOME/.wine/drive_c/users/(user)/Documents"
+    monkeypatch.setattr(self_check.Path, "home", lambda: "/")
+    assert self_check._without_private_details("/opt/khazad") == "/opt/khazad"
 
 
 def test_the_check_is_in_the_menu(computer, capsys, monkeypatch):
@@ -231,7 +315,7 @@ def test_the_check_is_in_the_menu(computer, capsys, monkeypatch):
     text = capsys.readouterr().out
     assert end.value.code == 0
     assert "10. Check Khazad" in text
-    assert "Everything that Khazad needs works." in text
+    assert "Everything that Khazad always needs works." in text
 
 
 def test_the_check_starts_without_any_package():
