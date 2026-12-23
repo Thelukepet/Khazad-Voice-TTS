@@ -50,7 +50,9 @@ ENGINE_PACKAGES = {
     "gpu": {"omnivoice": "omnivoice"},
 }
 # The packages above need these. Only the version is shown
-OTHER_PACKAGES = ("torchaudio", "torchcodec", "transformers", "accelerate", "librosa", "numba", "scipy")
+OTHER_PACKAGES = (
+    "torchaudio", "openai-whisper", "en-core-web-sm", "transformers", "kernels", "accelerate", "librosa", "numba", "scipy",
+)
 
 INSTALL_AGAIN = "Run the installer again. Your own settings and voices stay."
 SHIPPED_FILES = f"{INSTALL_AGAIN} Did you choose another place for these files? Then check [Paths] in config.ini."

@@ -39,16 +39,8 @@ GITHUB_ZIP_URL = (
 # building the installer.
 GITEA_TOKEN = os.environ.get("GITEA_TOKEN", "").strip()
 
-OMNIVOICE_PIP = "omnivoice==0.1.4"
 UV_BINARY_URL = "https://github.com/astral-sh/uv/releases/latest/download/uv-x86_64-pc-windows-msvc.zip"
 DEFAULT_INSTALL_DIR = r"C:\Khazad-Voice-TTS"
-
-TORCH_INDEX_URLS = {
-    1: "https://download.pytorch.org/whl/cu121",
-    2: "https://download.pytorch.org/whl/cu126",
-    3: "https://download.pytorch.org/whl/cu128",
-    4: "https://download.pytorch.org/whl/cpu",
-}
 
 TORCH_LABELS = {
     1: "CUDA 12.1",
@@ -1024,7 +1016,7 @@ class InstallerApp:
             self._set_status("Setting up uv package manager...")
             self._set_progress(2)
             self._log("=" * 50, "step")
-            self._log("  STEP 1/9  Acquiring uv", "step")
+            self._log("  STEP 1/7  Acquiring uv", "step")
             self._log("=" * 50, "step")
 
             uv_exe = self._acquire_uv(install_path)
@@ -1037,7 +1029,7 @@ class InstallerApp:
             self._set_progress(5)
             self._log("", "dim")
             self._log("=" * 50, "step")
-            self._log("  STEP 2/9  Installing Python 3.12", "step")
+            self._log("  STEP 2/7  Installing Python 3.12", "step")
             self._log("=" * 50, "step")
 
             self._run_cmd([str(uv_exe), "python", "install", "3.12"])
@@ -1050,7 +1042,7 @@ class InstallerApp:
             self._set_progress(8)
             self._log("", "dim")
             self._log("=" * 50, "step")
-            self._log("  STEP 3/9  Downloading project source", "step")
+            self._log("  STEP 3/7  Downloading project source", "step")
             self._log("=" * 50, "step")
 
             self._download_project(install_path)
@@ -1062,7 +1054,7 @@ class InstallerApp:
             self._set_progress(14)
             self._log("", "dim")
             self._log("=" * 50, "step")
-            self._log("  STEP 4/9  Creating virtual environment", "step")
+            self._log("  STEP 4/7  Creating virtual environment", "step")
             self._log("=" * 50, "step")
 
             venv_path = install_path / "venv"
@@ -1079,129 +1071,25 @@ class InstallerApp:
             if self._cancel:
                 return self._cancelled()
 
-            # ── Step 5: Install OmniVoice ──
-            self._set_status("Installing OmniVoice TTS...")
+            # ── Step 5: Install the packages ──
+            self._set_status(f"Installing packages ({TORCH_LABELS[choice]})...")
             self._set_progress(18)
             self._log("", "dim")
             self._log("=" * 50, "step")
-            self._log("  STEP 5/9  OmniVoice TTS", "step")
+            self._log("  STEP 5/7  Packages", "step")
             self._log("=" * 50, "step")
 
-            self._install_omnivoice(install_path, python_exe, uv_exe)
-            if self._cancel:
-                return self._cancelled()
-            self._set_progress(35)
-
-            # ── Step 6: Install main requirements (Whisper & Gradio) ──
-            self._set_status("Installing application dependencies...")
-            self._set_progress(40)
-            self._log("", "dim")
-            self._log("=" * 50, "step")
-            self._log("  STEP 6/9  Application requirements", "step")
-            self._log("=" * 50, "step")
-
-            pyproject = install_path / "pyproject.toml"
-            if pyproject.exists():
-                # Extract dependencies from pyproject.toml so we can install
-                # them without building the project as a package.
-                try:
-                    import tomllib
-
-                    with open(pyproject, "rb") as f:
-                        data = tomllib.load(f)
-                    deps = data.get("project", {}).get("dependencies", [])
-                except Exception:
-                    deps = []
-
-                if deps:
-                    cmd = [
-                        str(uv_exe),
-                        "pip",
-                        "install",
-                        "--python",
-                        str(python_exe),
-                    ] + deps
-                    self._run_cmd(cmd, check=False)
-                else:
-                    self._log("No dependencies found in pyproject.toml.", "warn")
-            else:
-                self._log("pyproject.toml not found - skipping.", "warn")
-
-            self._run_cmd(
-                [str(uv_exe), "pip", "install", "--python", str(python_exe), "nltk"],
-                check=False,
-            )
-
-            # Voice Lab dependencies (this pulls in CPU torch secretly)
-            self._run_cmd(
-                [
-                    str(uv_exe),
-                    "pip",
-                    "install",
-                    "--python",
-                    str(python_exe),
-                    "gradio",
-                    "openai-whisper",
-                    "soundfile",
-                ],
-                check=False,
-            )
-
-            self._log("Dependencies installed.", "ok")
-            if self._cancel:
-                return self._cancelled()
-            self._set_progress(60)
-
-            # ── Step 7: PyTorch Setup (THE FINAL WORD) ──
-            self._set_status(
-                f"Installing PyTorch ({TORCH_LABELS.get(choice, 'CPU')})..."
-            )
-            self._set_progress(65)
-            self._log("", "dim")
-            self._log("=" * 50, "step")
-            self._log(
-                f"  STEP 7/9  PyTorch - {TORCH_LABELS.get(choice, 'CPU')}", "step"
-            )
-            self._log("=" * 50, "step")
-
-            # First, completely rip out any CPU versions installed during Step 6
-            self._log("Cleaning up CPU versions installed by dependencies...", "dim")
-            self._run_cmd(
-                [
-                    str(uv_exe),
-                    "pip",
-                    "uninstall",
-                    "--python",
-                    str(python_exe),
-                    "torch",
-                    "torchaudio",
-                ],
-                check=False,
-            )
-
-            # Force install the correct drivers
-            torch_cmd = [str(uv_exe), "pip", "install", "--python", str(python_exe)]
-            if choice == 2:
-                torch_cmd.append("--pre")
-            torch_cmd += [
-                "torch",
-                "torchaudio",
-                "--index-url",
-                TORCH_INDEX_URLS[choice],
-            ]
-            self._run_cmd(torch_cmd)
-
-            self._log("PyTorch installed.", "ok")
+            self._install_packages(install_path, python_exe, uv_exe, choice)
             if self._cancel:
                 return self._cancelled()
             self._set_progress(80)
 
-            # ── Step 8: NLTK data + external tools ──
+            # ── Step 6: NLTK data + external tools ──
             self._set_status("Downloading NLTK data & checking tools...")
             self._set_progress(82)
             self._log("", "dim")
             self._log("=" * 50, "step")
-            self._log("  STEP 8/9  NLTK data & external tools", "step")
+            self._log("  STEP 6/7  NLTK data & external tools", "step")
             self._log("=" * 50, "step")
 
             self._run_cmd(
@@ -1244,12 +1132,12 @@ class InstallerApp:
                 return self._cancelled()
             self._set_progress(94)
 
-            # ── Step 9: Create shortcuts ──
+            # ── Step 7: Create shortcuts ──
             self._set_status("Creating shortcuts...")
             self._set_progress(96)
             self._log("", "dim")
             self._log("=" * 50, "step")
-            self._log("  STEP 9/9  Shortcuts", "step")
+            self._log("  STEP 7/7  Shortcuts", "step")
             self._log("=" * 50, "step")
 
             self._create_shortcuts(install_path)
@@ -1309,66 +1197,12 @@ class InstallerApp:
             self._log("  STEP 2/3  Updating dependencies", "step")
             self._log("=" * 50, "step")
 
-            pyproject = install_path / "pyproject.toml"
-            if pyproject.exists():
-                try:
-                    import tomllib
-
-                    with open(pyproject, "rb") as f:
-                        data = tomllib.load(f)
-                    deps = data.get("project", {}).get("dependencies", [])
-                except Exception:
-                    deps = []
-
-                if deps:
-                    cmd = [
-                        str(uv_exe),
-                        "pip",
-                        "install",
-                        "--python",
-                        str(python_exe),
-                    ] + deps
-                    self._run_cmd(cmd, check=False)
-
+            # Version 3 installed torchcodec. Nothing uses it, and it stops transcription when FFmpeg's libraries are missing
             self._run_cmd(
-                [
-                    str(uv_exe),
-                    "pip",
-                    "install",
-                    "--python",
-                    str(python_exe),
-                    "gradio",
-                    "openai-whisper",
-                    "soundfile",
-                ],
+                [str(uv_exe), "pip", "uninstall", "--python", str(python_exe), "torchcodec"],
                 check=False,
             )
-
-            # Enforce PyTorch Version (THE FINAL WORD)
-            self._log("Enforcing GPU drivers...", "dim")
-            self._run_cmd(
-                [
-                    str(uv_exe),
-                    "pip",
-                    "uninstall",
-                    "--python",
-                    str(python_exe),
-                    "torch",
-                    "torchaudio",
-                ],
-                check=False,
-            )
-
-            torch_cmd = [str(uv_exe), "pip", "install", "--python", str(python_exe)]
-            if choice == 2:
-                torch_cmd.append("--pre")
-            torch_cmd += [
-                "torch",
-                "torchaudio",
-                "--index-url",
-                TORCH_INDEX_URLS[choice],
-            ]
-            self._run_cmd(torch_cmd)
+            self._install_packages(install_path, python_exe, uv_exe, choice)
 
             self._log("Dependencies updated.", "ok")
             if self._cancel:
@@ -1495,23 +1329,22 @@ class InstallerApp:
 
         self._log("Source files updated.", "ok")
 
-    # ─── OmniVoice Setup ─────────────────────────────────────────────────
+    # ─── Packages ────────────────────────────────────────────────────────
 
-    def _install_omnivoice(self, install_path: Path, python_exe: Path, uv_exe: Path):
-        """Install OmniVoice TTS for GPU mode."""
-        self._log("Installing OmniVoice TTS package...")
-        self._run_cmd(
-            [
-                str(uv_exe),
-                "pip",
-                "install",
-                "--python",
-                str(python_exe),
-                OMNIVOICE_PIP,
-            ],
-            check=False,
-        )
-        self._log("OmniVoice installed.", "ok")
+    def _install_packages(self, install_path: Path, python_exe: Path, uv_exe: Path, choice: int):
+        """Install torch for the chosen graphics card, and then all other packages, in the versions that were tested."""
+        # The downloaded project says which versions it needs. This program can be older than that
+        versions = install_path / "installer" / "versions.py"
+        torch_arguments = subprocess.run(
+            [str(python_exe), str(versions), "--torch", str(choice)],
+            check=True, capture_output=True, text=True, creationflags=subprocess.CREATE_NO_WINDOW,
+        ).stdout.split()
+
+        install = [str(uv_exe), "pip", "install", "--python", str(python_exe)]
+        self._run_cmd([*install, *torch_arguments])
+        self._log("PyTorch installed.", "ok")
+        self._run_cmd([*install, "-r", str(install_path / "installer" / "requirements.txt")])
+        self._log("Packages installed.", "ok")
 
     # ─── Zip Extraction Helper ────────────────────────────────────────────
 

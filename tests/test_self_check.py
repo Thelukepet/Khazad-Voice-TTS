@@ -350,4 +350,4 @@ def test_all_packages_of_the_project_are_in_the_report():
     direct = set(re.findall(r'^    "([\w-]+)', text.partition("\ndependencies = [")[2].partition("\n]")[0], re.M))
     engines = {name for packages in self_check.ENGINE_PACKAGES.values() for name in packages.values()}
     reported = {*self_check.PACKAGES.values(), *engines, *self_check.OTHER_PACKAGES}
-    assert direct - reported == {"soundcard"}  # Not used. Ticket #15 removes it
+    assert direct <= reported

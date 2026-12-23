@@ -52,19 +52,10 @@ call venv\Scripts\activate
 
 echo [3/6] Sharpening the Axe (Updating Setup Tools)...
 python -m pip install --upgrade pip setuptools wheel
-:: Install NLTK immediately to ensure it is present regardless of later conflicts
-python -m pip install nltk
 
-:: --- 3. OmniVoice Setup (BEFORE PyTorch to prevent torch overwrite) ---
+:: --- 3. PyTorch Setup. The versions are in installer\versions.py ---
 echo.
-echo [4/6] Summoning the Voice (Installing OmniVoice TTS)...
-
-echo Installing OmniVoice package...
-pip install omnivoice==0.1.4
-if %errorlevel% neq 0 goto :error
-
-:: --- 4. PyTorch Setup (AFTER OmniVoice so CUDA version wins) ---
-echo.
+echo [4/6] Summoning the Voice (Installing PyTorch)...
 echo ==================================================
 echo           SELECT YOUR GPU DRIVER VERSION
 echo ==================================================
@@ -76,27 +67,22 @@ echo [4] CPU Only  (Slow - OmniVoice voice cloning will NOT be available)
 echo.
 set /p choice="Enter selection [1, 2, 3, or 4]: "
 
-if "%choice%"=="1" (
-    pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu121 --force-reinstall --no-deps
-) else if "%choice%"=="2" (
-    pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu126 --force-reinstall --no-deps
-) else if "%choice%"=="3" (
-    pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu128 --force-reinstall --no-deps
-) else (
-    pip install torch torchaudio
-)
+if not "%choice%"=="1" if not "%choice%"=="2" if not "%choice%"=="3" set choice=4
+set torch_arguments=
+for /f "delims=" %%a in ('python installer\versions.py --torch %choice%') do set torch_arguments=%%a
+if "%torch_arguments%"=="" goto :error
+pip install %torch_arguments%
 if %errorlevel% neq 0 goto :error
 
-:: --- 5. Main Requirements ---
+:: --- 4. All other packages, in the versions that were tested ---
 echo.
 echo [5/6] Finalizing the Craft (Installing Main Requirements)...
-pip install .
-if %errorlevel% neq 0 (
-    echo [WARNING] Main requirements reported an error.
-    echo This is usually a version conflict. NLTK was pre-installed to ensure safety.
-)
+pip install -r installer\requirements.txt
+if %errorlevel% neq 0 goto :error
+pip install --no-deps .
+if %errorlevel% neq 0 goto :error
 
-:: --- 6. NLTK Data Download ---
+:: --- 5. NLTK Data Download ---
 echo.
 echo [6/6] Teaching the Runes (Downloading NLTK Data)...
 python -c "import nltk; nltk.download('punkt'); nltk.download('punkt_tab'); nltk.download('averaged_perceptron_tagger')"
