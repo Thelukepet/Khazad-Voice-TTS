@@ -253,12 +253,23 @@ The direct packages get exact versions in `pyproject.toml`, including the spaCy 
 One list of install steps in Python, used by the `.exe`, `install.bat` and `install.sh`. They only differ in how they
 ask questions. Each step says whether it failed, and required steps stop the install.
 
+**Update, ticket #16.** What the work showed:
+- The `.exe` runs `installer/steps.py` of the version that it downloaded, not a copy inside itself. So an old `.exe` also
+  installs a later version in the right way.
+- For every driver from 570 the old `.exe` suggested CUDA 12.8. Torch for 12.8 no longer supports the GTX 10 series, the card
+  of GitHub #37. Now 12.8 is only suggested for the RTX 50 series, and 12.6 for other cards with driver 560 or newer.
+- An update keeps the earlier graphics choice. It used to take the suggestion again, also for a player who chose the CPU.
+- A first installation refuses a folder with other files. It replaced folders with the same names, such as `docs`.
+- Git is no longer required, because nothing uses it.
+- The command `khazad` is now installed as a link to the folder (`pip install -e`). It used to be a copy that got old.
+
 **Q36. How do we know an install works?**
 `main.py --check` tests Tesseract, the database, templates and packages, and makes one spoken sentence. Installers run
 it at the end and only then say "complete". Users can paste its output in an issue.
 
 **Q37. Defender (#48)?**
 Check downloads against a known checksum where the source publishes one, and publish a checksum with the release.
+Ticket #16: uv has a fixed version and checksum. GitHub publishes none for the zip of the source code.
 Signing is Luke's decision.
 
 ## Round 7: safety and order

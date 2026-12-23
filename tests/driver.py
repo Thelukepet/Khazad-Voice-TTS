@@ -6,7 +6,7 @@ voice engine. Everything between a trigger and the spoken text is the real progr
 
 import enum
 import functools
-import importlib.util
+import importlib
 import shutil
 import sys
 import threading
@@ -345,8 +345,8 @@ class App:
 
 
 def load_installer_module(name: str):
-    """A module from the folder `installer`, which is not a package."""
-    spec = importlib.util.spec_from_file_location(f"installer_{name}", PROJECT_ROOT / "installer" / f"{name}.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    """A module from the folder `installer`, which is not a package. Its modules import each other by name."""
+    folder = str(PROJECT_ROOT / "installer")
+    if folder not in sys.path:
+        sys.path.append(folder)
+    return importlib.import_module(name)

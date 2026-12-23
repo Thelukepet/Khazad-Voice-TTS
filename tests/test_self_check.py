@@ -1,5 +1,6 @@
 """``main.py --check``: what it reports, and that the report can be pasted in public."""
 
+import importlib
 import re
 import subprocess
 import sys
@@ -102,6 +103,18 @@ def _no_package(computer):
     computer.monkeypatch.setitem(sys.modules, "spacy", None)
 
 
+def _no_portaudio(computer):
+    """On Linux, `import sounddevice` fails without it."""
+    load = importlib.import_module
+
+    def fail(name):
+        if name == "sounddevice":
+            raise OSError("PortAudio library not found")
+        return load(name)
+
+    computer.monkeypatch.setattr("khazad.app.self_check.importlib.import_module", fail)
+
+
 def _engine_error(computer):
     def fail(text):
         raise RuntimeError("not enough memory")
@@ -135,6 +148,7 @@ def _no_sound_device(computer):
         (_no_templates, "Templates", "Run the installer again"),
         (_no_tesseract, "Tesseract", "Install Tesseract"),
         (_no_package, "Packages", "spacy does not load"),
+        (_no_portaudio, "Packages", "Install PortAudio"),
         (_engine_error, "Speech", "not enough memory"),
         (_engine_closes_the_program, "Speech", "closed the program"),
         (_silence, "Speech", "made no sound"),

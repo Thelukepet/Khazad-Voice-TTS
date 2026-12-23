@@ -1,0 +1,3 @@
+# Windows can miss a `goto` or `call` in a .bat file with Linux line endings. Also in the zip that GitHub makes
+*.bat text eol=crlf
+*.sh text eol=lf
