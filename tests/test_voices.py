@@ -30,6 +30,9 @@ def kokoro(monkeypatch):
                 ("", "", np.ones(5, dtype=np.float32)),
             ]
 
+    torch = types.SimpleNamespace(jit=types.SimpleNamespace(), cuda=types.SimpleNamespace(is_available=lambda: False))
+    monkeypatch.setitem(sys.modules, "torch", torch)
+    monkeypatch.setitem(sys.modules, "spacy", types.SimpleNamespace())
     monkeypatch.setitem(sys.modules, "kokoro", types.SimpleNamespace(KPipeline=KPipeline))
     monkeypatch.delitem(sys.modules, "khazad.speech.kokoro", raising=False)
     engine = get_tts_backend("cpu")
@@ -82,7 +85,7 @@ def test_kokoro_takes_over_when_the_gpu_engine_fails(kokoro, monkeypatch):
 @pytest.fixture
 def omnivoice(monkeypatch):
     """The OmniVoice engine with the shipped voices and without its model."""
-    model = types.SimpleNamespace(generate=lambda **kwargs: [np.zeros(10, dtype=np.float32)])
+    model = types.SimpleNamespace(generate=lambda **kwargs: [np.ones(10, dtype=np.float32)])
     package = types.SimpleNamespace(OmniVoice=types.SimpleNamespace(from_pretrained=lambda *args, **kwargs: model))
     torch = types.SimpleNamespace(
         float16="float16",

@@ -2,16 +2,38 @@
 
 # > Standard Library
 from abc import ABC, abstractmethod
+from typing import Optional
 
 # > Third-Party Dependencies
 import numpy as np
+
+
+def explain(error: BaseException) -> str:
+    """Why something failed, in words for the player."""
+    if isinstance(error, ImportError):
+        return f"a package is missing or damaged ({error}). Run the installer again to repair it"
+    if isinstance(error, SystemExit):
+        return f"a package closed the program (code {error.code}). The lines above this one may say why"
+    return str(error) or type(error).__name__
+
+
+def is_silent(audio: Optional[np.ndarray]) -> bool:
+    """True for no audio at all, and for audio in which nothing can be heard."""
+    return not np.any(audio)
 
 
 class TTSBackend(ABC):
     """
     Abstract base class for Text-to-Speech backends.
     Ensures all TTS engines implement the required methods for the game engine.
+
+    Attributes
+    ----------
+    notice : str
+        What the player must know about this engine, such as that it replaces another one. Shown at the start.
     """
+
+    notice = ""
 
     @abstractmethod
     def pick_voice(self, gender: str, race: str) -> tuple[str, str]:
@@ -77,6 +99,10 @@ class TTSBackend(ABC):
         -------
         np.ndarray
             A 1D float32 numpy array representing the audio waveform.
-            Returns an empty array if generation fails.
+
+        Raises
+        ------
+        Exception
+            When making speech fails. The speaker tells the player and goes on.
         """
         pass

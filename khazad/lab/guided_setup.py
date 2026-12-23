@@ -12,6 +12,8 @@ from typing import Any, Dict, Tuple
 
 import numpy as np
 
+from khazad.speech.base import is_silent
+
 # Shared, lazily created resources (loading takes seconds)
 _DB = None
 _BACKENDS: Dict[str, Any] = {}
@@ -57,7 +59,8 @@ def resolve_voice(npc_name: str, device: str) -> Dict[str, Any]:
     -------
     dict
         ``voice_id``, ``category``, ``gender``, ``race``, ``npc_name``,
-        ``matched_name``, ``known`` (False when the database does not have the NPC).
+        ``matched_name``, ``known`` (False when the database does not have the NPC),
+        ``notice`` (what the user must know about the voice engine).
     """
     db = _get_db()
     gender, race, matched = db.lookup(npc_name) if npc_name else (None, None, npc_name)
@@ -66,6 +69,7 @@ def resolve_voice(npc_name: str, device: str) -> Dict[str, Any]:
     voice_id, category = tts.pick_voice(gender, race) if known else tts.pick_default_voice()
     return {
         "known": known,
+        "notice": tts.notice,
         "voice_id": voice_id,
         "category": category,
         "gender": gender or "unknown",
@@ -97,6 +101,6 @@ def generate_snippet(
 
     tts = _get_backend(device)
     wav = tts.generate(snippet, voice_id)
-    if wav is None or len(wav) == 0:
+    if is_silent(wav):
         raise RuntimeError("The TTS backend produced no audio.")
     return tts.samplerate, np.asarray(wav).squeeze()

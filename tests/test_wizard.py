@@ -5,21 +5,21 @@ import types
 import pytest
 from unittest.mock import MagicMock, patch
 
-# Stub heavy deps so imports work without torch installed
-if "torch" not in sys.modules:
-    torch_stub = types.ModuleType("torch")
-    torch_stub.cuda = MagicMock()
-    torch_stub.cuda.is_available = lambda: False
-    sys.modules["torch"] = torch_stub
-
-from khazad.app.wizard import (  # noqa: E402
+from khazad.app.wizard import (
     _ask,
     _device_choice,
     _game_mode_choice,
     _identity_choice,
     ensure_player_identity,
 )
-from khazad.settings.config import ConfigManager  # noqa: E402
+from khazad.settings.config import ConfigManager
+
+
+@pytest.fixture(autouse=True)
+def no_graphics_card(monkeypatch):
+    """The wizard asks torch for a graphics card. Loading the real one takes seconds."""
+    torch = types.SimpleNamespace(cuda=types.SimpleNamespace(is_available=lambda: False))
+    monkeypatch.setitem(sys.modules, "torch", torch)
 
 
 class TestAskHelper:
