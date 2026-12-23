@@ -117,6 +117,30 @@ def test_echoes_text_in_other_words_still_tells_who_speaks(read, monkeypatch, na
     assert reading.npc_name == speaker
 
 
+@needs_tesseract
+def test_a_title_made_of_noise_brings_no_text_of_another_quest(read, monkeypatch):
+    """The colour passes can turn an unreadable title bar into the title of some quest."""
+    monkeypatch.setattr("khazad.reading.reader.run_title_ocr_candidates", lambda image: ["Weekly Orders"])
+    reading = read(SILVER_DEEP, "echoes")
+
+    assert reading.title == "Weekly Orders"
+    assert reading.source is TextSourceType.OCR
+    assert reading.text == reading.ocr_text != ""
+    assert not reading.npc_name
+
+
+def test_no_click_in_static_mode_is_not_an_npc(read, monkeypatch, database):
+    """Three NPCs say this text. Without a click one of them is better than the stand-in name."""
+    passage = next(p for p in database._passages_by_title["venturing forth"] if p.npc_name == "Santtu")
+    monkeypatch.setattr("khazad.reading.reader.extract_quest_areas", lambda image: ("title", "text"))
+    monkeypatch.setattr("khazad.reading.reader.run_title_ocr_candidates", lambda image: [passage.title])
+    monkeypatch.setattr("khazad.reading.reader.run_ocr", lambda image: [passage.text])
+
+    reading = read(np.zeros((10, 10, 3), dtype=np.uint8), "static", "[MANUAL]")
+
+    assert reading.npc_name in ("Santtu", "Valtteri", "Eija")
+
+
 @pytest.mark.parametrize("mode", ["retail", "echoes"])
 def test_a_picture_without_a_quest_window(read, mode):
     reading = read(np.zeros((1440, 2560, 3), dtype=np.uint8), mode)

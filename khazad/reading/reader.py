@@ -20,6 +20,9 @@ log = setup_logger("READER")
 # many quests: at 0.69 it was the right passage, with other sentences than on the screen.
 SPOKEN_FROM = {"retail": MINIMUM_SCORE, "static": MINIMUM_SCORE, "echoes": 0.85}
 
+# The name that static mode gives when no NPC was clicked
+NOBODY_CLICKED = "[MANUAL]"
+
 
 @dataclass
 class Crops:
@@ -134,7 +137,8 @@ class Reader:
 
         match = None
         if reading.title:
-            match = self.db.match_quest_text(reading.title, reading.ocr_text, reading.npc_name)
+            clicked = None if reading.npc_name == NOBODY_CLICKED else reading.npc_name
+            match = self.db.match_quest_text(reading.title, reading.ocr_text, clicked)
         if match:
             reading.title = match["title"]
             if match["score"] >= SPOKEN_FROM[self.mode]:
