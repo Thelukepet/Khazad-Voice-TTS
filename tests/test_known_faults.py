@@ -5,7 +5,7 @@ the mark and moves the test to the file of its subject. D1 and D2 are marked in 
 
 No test here:
 - A1 to A4 and A7: they happen while installing packages or in start scripts. Tickets #15 and #16.
-- B9: overstated. D5: fixed by conftest.py. E1 to E10: structure, not behaviour.
+- B9: overstated. B14: waits for a decision by Luke. D5: fixed by conftest.py. E1 to E10: structure, not behaviour.
 """
 
 import threading

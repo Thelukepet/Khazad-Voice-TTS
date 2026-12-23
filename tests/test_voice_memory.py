@@ -156,6 +156,9 @@ class TestCurrentVoiceId:
         voices = [{"id": 0, "audio": "deep.wav"}]
         chooser = _make_chooser({"elf_male": voices, "dwarf_male": voices})
         assert chooser._current_voice_id({"voice_id": "dwarf_male|0", "voice_file": "deep.wav"}) == "dwarf_male|0"
+        # Version 3 could put another group in the id, while the chosen group stayed right
+        moved = {"voice_id": "elf_male|0", "category": "dwarf_male", "voice_file": "deep.wav"}
+        assert chooser._current_voice_id(moved) == "dwarf_male|0"
         assert chooser._current_voice_id({"voice_id": "gone_male|0", "voice_file": "deep.wav"}) == "elf_male|0"
 
 

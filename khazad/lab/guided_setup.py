@@ -57,7 +57,7 @@ def resolve_voice(npc_name: str, device: str) -> Dict[str, Any]:
     -------
     dict
         ``voice_id``, ``category``, ``gender``, ``race``, ``npc_name``,
-        ``matched_name``, ``known`` (False when the narrator voice is used).
+        ``matched_name``, ``known`` (False when the database does not have the NPC).
     """
     db = _get_db()
     gender, race, matched = db.lookup(npc_name) if npc_name else (None, None, npc_name)

@@ -5,7 +5,7 @@ The names come from the NPC database, which has many names for the same people a
 
 from typing import Optional
 
-# Voice group for each race, in lowercase
+# The peoples with voices, and the races that use them, in lowercase
 _PEOPLES = {
     "man": (
         "man", "men", "human", "woman", "race of man", "race of men", "beorning", "drúedain", "easterling", "gauredain",
@@ -19,9 +19,10 @@ _PEOPLES = {
     "dwarf": ("dwarf", "dwarves", "stout-axe", "zhélruka"),
     "hobbit": ("hobbit", "hobbits", "river hobbit", "stoor"),
 }  # fmt: skip
-_GROUP_OF = {race: people for people, races in _PEOPLES.items() for race in races}
+_PEOPLE_OF = {race: people for people, races in _PEOPLES.items() for race in races}
 
-# On purpose without a group: the narrator reads for animals, monsters, things and unknown races
+# On purpose without voices: animals, monsters and things. The narrator reads for them, as for a race that is in neither
+# list. A test compares both lists with the database
 NARRATED = frozenset({
     "aurochs", "avanc", "bat", "beast", "bird", "bog-lurker", "cat", "cervidae", "chicken", "cow", "critters", "deer",
     "dog", "dragon", "elk", "frog", "goat", "goose", "great eagle", "horse", "hound", "illusion", "lynx", "mearas",
@@ -44,8 +45,8 @@ def gender_of(written: str) -> Optional[str]:
 
 def voice_group(gender: str, race: str) -> Optional[str]:
     """The voice group, such as ``dwarf_male``. None when the narrator voice should be used."""
-    people, sex = _GROUP_OF.get(_clean(race)), gender_of(gender)
-    return f"{people}_{sex}" if people and sex else None
+    people, spoken_as = _PEOPLE_OF.get(_clean(race)), gender_of(gender)
+    return f"{people}_{spoken_as}" if people and spoken_as else None
 
 
 def _clean(text: str) -> str:

@@ -24,7 +24,6 @@ from tests.driver import (
     Button,
     Key,
     click,
-    fault,
     needs_tesseract,
     press_key,
     wait_until,

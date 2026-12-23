@@ -1,5 +1,5 @@
 # Manual NPC corrections/additions — overrides all other lookups.
-# Format: Name,Gender,Race   (race: Dwarf|Elf|Hobbit|Man)
+# Format: Name,Gender,Race   (race: Dwarf|Elf|Hobbit|Man, or Object for a thing that the narrator reads)
 Foreman Otur,Male,Dwarf
 # Not in the database under this name, so the most similar name was used: Aragorn became an elf, Merry a woman
 Aragorn,Male,Man

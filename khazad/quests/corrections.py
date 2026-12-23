@@ -9,7 +9,7 @@ from khazad.settings.files import read_text, save_file
 
 HEADER = """\
 # Your own NPC corrections. They go before everything else, and updates never touch this file.
-# Format: Name,Gender,Race   (race: Dwarf|Elf|Hobbit|Man)
+# Format: Name,Gender,Race   (race: Dwarf|Elf|Hobbit|Man, or Object for a thing that the narrator reads)
 """
 
 

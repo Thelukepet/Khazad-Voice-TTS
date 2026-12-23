@@ -2,6 +2,7 @@
 
 # > Standard Library
 import re
+from collections import Counter
 from typing import List
 
 # > Third-party Libraries
@@ -189,16 +190,20 @@ def run_nameplate_ocr(img_pil: Image.Image) -> str:
         if pw > 20 and ph > 8:
             gray = gray[py : py + ph, px : px + pw]
 
-    # At twice the size the last letter of short names gets lost: "Dor" for "Dori". Sometimes one size gives nothing
-    for factor in (3, 4):
-        big = cv2.resize(gray, None, fx=factor, fy=factor, interpolation=cv2.INTER_CUBIC)
-        _, thresh = cv2.threshold(big, 90, 255, cv2.THRESH_BINARY_INV)
-        thresh = cv2.copyMakeBorder(thresh, 10, 10, 10, 10, cv2.BORDER_CONSTANT, value=255)
-        raw = pytesseract.image_to_string(
-            thresh,
-            config="--psm 6 -c tessedit_char_whitelist="
-            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz ",
-        )
-        if raw.strip():
-            return raw.strip().splitlines()[0].strip()
-    return ""
+    # Which enlargement reads well differs per name and interface size: "Dor" for "Dori" at 2, "QTUR" for "OTUR" at 3.
+    # So the name that most of them give counts, and the first one when they all differ
+    names = [name for name in (_read_plate(gray, factor) for factor in (3, 2, 4)) if name]
+    votes = Counter(name.lower() for name in names)
+    return max(names, key=lambda name: votes[name.lower()], default="")
+
+
+def _read_plate(gray: np.ndarray, factor: int) -> str:
+    """The first line on a nameplate that is enlarged by this factor."""
+    big = cv2.resize(gray, None, fx=factor, fy=factor, interpolation=cv2.INTER_CUBIC)
+    _, thresh = cv2.threshold(big, 90, 255, cv2.THRESH_BINARY_INV)
+    thresh = cv2.copyMakeBorder(thresh, 10, 10, 10, 10, cv2.BORDER_CONSTANT, value=255)
+    raw = pytesseract.image_to_string(
+        thresh,
+        config="--psm 6 -c tessedit_char_whitelist=ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz ",
+    )
+    return raw.strip().partition("\n")[0].strip()

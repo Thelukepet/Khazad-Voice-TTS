@@ -18,8 +18,10 @@
 | Passage | One text in the quest database, such as the offer or one conversation | segment |
 | Source | Where the spoken text came from: database or OCR | origin |
 | Engine | What makes the speech: Kokoro (CPU) or OmniVoice (GPU) | backend |
-| Voice group | Voices for one race and gender, such as `dwarf_male` | category |
-| Narrator voice | The voice for unknown NPCs and for text outside quotes | default voice |
+| People | Races that share their voices: man, elf, dwarf or hobbit | |
+| Voice group | Voices for one people and gender, such as `dwarf_male` | category |
+| Narrator voice | The voice for unknown NPCs, animals and things, and for text outside quotes | default voice |
+| Nameplate | The black box with the NPC name on the screen in Echoes | name box |
 | Voice memory | The file that remembers which voice an NPC has | NPC memory |
 | Voice mix | NPC voice for quoted text, narrator voice for the rest | dual voice |
 | Shipped files | Files that come with the app; the app never changes them | embedded resources |

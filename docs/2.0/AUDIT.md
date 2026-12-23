@@ -38,8 +38,8 @@ Line numbers are for `f7072a5`. Since ticket #2 most faults have a test that fai
 | B10 | An unknown NPC is stored as Narrator for good, so later database fixes never reach it. Fixed in ticket #4 | Ran | |
 | B11 | **The narrator voice is not used when there is no NPC name.** The stand-in names are looked up as if they were NPCs, and the closest name wins: `[MANUAL]` (static mode) becomes Maendal, a Gondorian man, and `Unknown` (Echoes, nameplate not read) becomes Lunwen, a woman. Found in ticket #2, fixed in ticket #12 | Ran | |
 | B12 | The Echoes nameplate "Dori" is read as "Dor", which becomes Dior, a man instead of a dwarf. In 2 of the 12 screenshots with a visible nameplate. Found in ticket #2, fixed in ticket #12 | Ran | |
-| B14 | **A speaker that the database does not have gets the voice of the most similar name.** 1,073 names in the quest texts, with 8,227 texts: "Aragorn" became Agorin, an elf woman. Ticket #12 corrects 10 well-known names and two task boards; the rest is left. See `decisions-for-luke.md` | Ran | |
 | B13 | The marks for the player's name, race and class were compared as letters, because they were removed after the text was made lowercase (`${PLAYER}` against `${player}`). Good matches scored lower: 86% instead of 99% on one screenshot. Found and fixed in ticket #7 | Ran | |
+| B14 | **A speaker that the database does not have gets the voice of the most similar name.** 1,073 names in the quest texts, with 8,227 texts: "Aragorn" became Agorin, an elf woman. Ticket #12 corrects 10 well-known names and two task boards; the rest is left. See `decisions-for-luke.md` | Ran | |
 
 ## C. Detection and triggers
 

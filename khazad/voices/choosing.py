@@ -128,12 +128,13 @@ class VoiceChooser:
         # Filename-based resolution: stable across library changes
         if library and entry.get("voice_file"):
             wanted = Path(entry["voice_file"]).name
-            # Two groups can have a file with the same name. The group it was in goes first
-            group = voice_id.partition("|")[0]
-            for category in sorted(library, key=lambda category: category != group):
-                for sample in library[category]:
+            # Two groups can have a file with the same name. The group that was chosen goes first. Version 3 did not
+            # look at it and could put another group in the id
+            chosen = entry.get("category") or voice_id.partition("|")[0]
+            for group in sorted(library, key=lambda group: group != chosen):
+                for sample in library[group]:
                     if Path(sample["audio"]).name == wanted:
-                        return f"{category}|{sample['id']}"
+                        return f"{group}|{sample['id']}"
             return None  # source file is gone - stale
 
         # Index-based validation for older entries without a voice_file
@@ -179,6 +180,6 @@ class VoiceChooser:
             self._save()
 
 
-def _is_narrator(category: str) -> bool:
+def _is_narrator(group: str) -> bool:
     """The NPC has no voice of its own: "fallback" was used when there was no voice for it."""
-    return category in ("narrator", "fallback", "default")
+    return group in ("narrator", "fallback", "default")
