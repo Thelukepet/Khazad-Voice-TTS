@@ -85,8 +85,10 @@ class EngineStartup:
         # Track last played NPC to skip stale log entries that
         # accumulated in Script.log during a previous playback.
         _last_played = {"name": "", "time": 0.0}
+        window_seen = False
 
         def npc_found_callback(npc_name):
+            nonlocal window_seen
             # Skip stale duplicate: same NPC played within the last 2 seconds.
             # The LOTRO plugin can write the same name multiple times per
             # interaction; these pile up while we're blocked in playback.
@@ -118,7 +120,11 @@ class EngineStartup:
                     if attempt < 2:
                         log.info(f"Screen grab failed, retrying ({attempt + 2}/3)...")
                     continue
-                reading = self.engine.read_aloud(screenshot, npc_name)
+                # The window may still have to open, so the slow search waits for the last attempt. Once a window
+                # was found the size is known, and an NPC without a quest does not cost a search.
+                search = attempt == 2 and not window_seen
+                reading = self.engine.read_aloud(screenshot, npc_name, search=search)
+                window_seen = window_seen or reading.window_found
                 if reading.text:
                     played = True
                     break
@@ -136,6 +142,8 @@ class EngineStartup:
                     "Auto mode: no quest text found on screen "
                     "after retries — skipping"
                 )
+                if window_seen:
+                    log.info("Did you change the size of the game interface? Then start Khazad again.")
                 # Do NOT stamp _last_played on failure: the next log
                 # entry for this NPC is a legitimate new trigger.
                 # Instead, clear the name so a quick re-trigger is not

@@ -1,4 +1,4 @@
-"""The shipped templates and distances fit every screen size, until the user calibrates."""
+"""The shipped templates and distances at every scale, and the user's own."""
 
 import json
 
@@ -6,21 +6,10 @@ import cv2
 import numpy as np
 import pytest
 
-from khazad.screen.layout import load_user_config
-from khazad.screen.templates import load_user_templates, user_template_files
+from khazad.screen.layout import default_offsets, load_npc_box, own_offsets
+from khazad.screen.templates import load_default_templates, load_own_templates, read_picture, user_template_files
 from khazad.settings.config import ConfigManager
 from khazad.settings.files import save_file
-from tests.driver import FakeScreen
-
-
-@pytest.fixture
-def screen(monkeypatch):
-    """Sets the size of the screen."""
-
-    def resize(width, height):
-        FakeScreen(monkeypatch).show(np.zeros((height, width, 3), dtype=np.uint8))
-
-    return resize
 
 
 @pytest.mark.parametrize(
@@ -30,11 +19,9 @@ def screen(monkeypatch):
         ("echoes", {"left_plant", "right_plant", "tl_corner", "br_corner"}),
     ],
 )
-def test_shipped_templates_grow_with_the_screen(screen, mode, names):
-    screen(2560, 1440)
-    normal = load_user_templates(mode)
-    screen(5120, 2880)
-    double = load_user_templates(mode)
+def test_shipped_templates_grow_with_the_scale(mode, names):
+    normal = load_default_templates(mode, 1.0)
+    double = load_default_templates(mode, 2.0)
 
     assert set(normal) == names
     for name in names:
@@ -54,30 +41,34 @@ def test_shipped_templates_grow_with_the_screen(screen, mode, names):
         ),
     ],
 )
-def test_default_distances_grow_with_the_screen(screen, mode, offsets):
-    screen(5120, 2880)
-    assert load_user_config(mode) == {"offsets": offsets}
+def test_default_distances_grow_with_the_scale(mode, offsets):
+    assert default_offsets(mode, 2.0) == offsets
+    # Own templates without a saved layout
+    assert own_offsets(mode, 5120) == offsets
 
 
-def test_own_templates_are_found_under_a_name_with_accents(screen, monkeypatch, tmp_path):
+def test_pictures_are_read_under_a_name_with_accents(monkeypatch, tmp_path):
     """On Windows cv2.imread gives nothing for such a path. This stands for it."""
     monkeypatch.setattr(ConfigManager, "USER_DATA_DIR", tmp_path / "Zoë")
     monkeypatch.setattr(cv2, "imread", lambda *args: None)
-    screen(2560, 1440)
     picture = cv2.imencode(".png", np.full((7, 9), 50, np.uint8))[1].tobytes()
     for path in user_template_files("retail").values():
         save_file(path, picture)
-    assert {t.shape for t in load_user_templates("retail").values()} == {(7, 9)}
+    assert {t.shape for t in load_own_templates("retail").values()} == {(7, 9)}
+    assert read_picture(path, colour=True).shape == (7, 9, 3)
 
     path.write_bytes(b"")  # A broken one: the shipped templates are used
-    assert (7, 9) not in {t.shape for t in load_user_templates("retail").values()}
+    assert load_own_templates("retail") is None
 
 
-def test_a_calibrated_layout_is_scaled_to_the_screen(screen, user_folder):
+def test_own_distances_stay_as_they_are_on_another_screen(user_folder):
+    """Just as the own templates. When those fit, the interface has the size it had at calibration."""
     layout = {"resolution": "2560x1440", "offsets": {"CORNER_OFFSET_X": 8}}
     (user_folder / "layout_retail.json").write_text(json.dumps(layout))
+    assert own_offsets("retail", 3440) == {"CORNER_OFFSET_X": 8}
 
-    screen(2560, 1440)
-    assert load_user_config("retail")["offsets"] == {"CORNER_OFFSET_X": 8}
-    screen(1920, 1080)
-    assert load_user_config("retail")["offsets"] == {"CORNER_OFFSET_X": 6}
+
+@pytest.mark.parametrize("box, usable", [([1, 2, 30, 4], True), ([0, 0, 0, 0], False), (None, False), ([1, 2], False), ([1, 2, "3", None], False)])
+def test_the_box_of_the_npc_name(user_folder, box, usable):
+    (user_folder / "layout_echoes.json").write_text(json.dumps({"npc_box": box}))
+    assert load_npc_box() == (tuple(box) if usable else None)

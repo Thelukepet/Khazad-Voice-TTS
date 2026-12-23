@@ -9,7 +9,7 @@ import pytest
 
 from khazad.quests.corrections import read_corrections
 from khazad.quests.database import NPCDatabaseSQLite
-from khazad.screen.templates import load_user_templates, user_template_files
+from khazad.screen.templates import load_own_templates, user_template_files
 from khazad.settings import migration
 from khazad.settings.config import ConfigManager
 from khazad.settings.folders import ASSETS
@@ -119,7 +119,7 @@ def test_everything_of_the_user_is_copied_and_nothing_is_deleted(start, install,
     assert settings.get_float("TTSSettings", "tts_speed") == 0.9
     assert load_all_voices()["elf_male"][-1]["text"] == "Mine"
     assert set(read_corrections(user_folder / "npc_manual.csv")) == {"golodir"}
-    assert load_user_templates("retail").keys() == user_template_files("retail").keys()
+    assert load_own_templates("retail").keys() == user_template_files("retail").keys()
 
 
 def test_starting_again_changes_nothing(start, install, user_folder):

@@ -10,7 +10,7 @@ JSON - no point selection required.
 
 Design
 ------
-The shipped default templates, scaled to the screenshot's resolution,
+The shipped default templates, at the scale that fits the screenshot,
 are the bootstrap source: auto-calibration locates the anchors the same
 way a factory-fresh install would, so a calibration succeeds precisely
 when the live engine would also find the window. Existing user
@@ -19,9 +19,8 @@ templates are deliberately ignored during a fresh calibration.
 Offsets are not guessed: the manual calibrator derived them from a
 user-drawn text box. Instead, auto-calibration recomputes them from the
 *default* offsets so the ratio between anchors and text box stays the
-skin's native geometry, scaled to the screenshot resolution. This is the
-same geometry ``load_user_config`` falls back to when no layout file
-exists, so a saved layout never performs worse than no layout at all.
+skin's native geometry, at the scale that was found. This is the same
+geometry the engine uses when there is no layout file, so a saved layout never performs worse than no layout at all.
 
 Public entry points
 -------------------
@@ -35,21 +34,24 @@ All functions write the files the engine loads directly
 further changes.
 """
 
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import cv2
 import numpy as np
 from PIL import Image
 
 from khazad.reading.ocr import run_nameplate_ocr
-from khazad.screen.layout import default_offsets, get_layout_file
-from khazad.settings.files import read_json, save_file, save_json
+from khazad.screen.layout import default_offsets, get_layout_file, load_npc_box
+from khazad.settings.files import save_file, save_json
 from khazad.screen.matching import (
+    best_match,
     match_template_in_roi,
     match_template_in_roi_multiscale,
 )
-from khazad.screen.retail import CORNER_REF_HEIGHT, CORNER_TO_END_LEAF_DY
+from khazad.screen.retail import CORNER_REF_HEIGHT, CORNER_TO_END_LEAF_DY, find_corners
+from khazad.screen.scales import try_scales
 from khazad.screen.templates import load_default_templates, user_template_files
 from khazad.settings.config import ConfigManager
 
@@ -75,6 +77,7 @@ def _report(
     message: str,
     anchors: Optional[Dict[str, Dict[str, Any]]] = None,
     files: Optional[Dict[str, str]] = None,
+    **more: Any,
 ) -> Tuple[bool, Dict[str, Any]]:
     """Build the (ok, report) result tuple."""
     return ok, {
@@ -82,7 +85,71 @@ def _report(
         "message": message,
         "anchors": anchors or {},
         "files": files or {},
+        **more,
     }
+
+
+@dataclass
+class _FoundTemplates:
+    """Where the templates are in the screenshot, and the templates and scale they were found with."""
+
+    places: Dict[str, Dict[str, Any]]
+    templates: Dict[str, np.ndarray]
+    scale: float
+    score: float
+
+
+def _find_templates(mode: str, img_bgr: np.ndarray, look: Callable) -> _FoundTemplates | Tuple[bool, Dict[str, Any]]:
+    """Look at one scale after another. Returns what was found, or the report of the failure that came closest.
+
+    ``look(gray, templates)`` returns a report. Its ``score`` is that of the template that fits worst.
+    """
+    gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
+    failures = []
+
+    def attempt(scale: float) -> Optional[_FoundTemplates]:
+        templates = load_default_templates(mode, scale)
+        if not templates:
+            failures.append(_report(False, "Default templates missing - cannot calibrate."))
+            return None
+        ok, report = result = look(gray, templates)
+        if not ok:
+            failures.append(result)
+            return None
+        return _FoundTemplates(report["anchors"], templates, scale, report["score"])
+
+    return try_scales(mode, gray, attempt) or _closest(failures)
+
+
+def _closest(failures: List[Tuple[bool, Dict[str, Any]]]) -> Tuple[bool, Dict[str, Any]]:
+    """The failure that found most templates. The first one when several did."""
+    return max(failures, key=lambda failure: len(failure[1]["anchors"]))
+
+
+def _save_calibration(mode: str, img_bgr: np.ndarray, found: _FoundTemplates, **more: Any) -> Dict[str, str]:
+    """Save the user's own templates and the layout. Returns the files that were written."""
+    files = {}
+    for key, path in user_template_files(mode).items():
+        height, width = found.templates[key].shape
+        place = found.places[key]
+        _save_template(
+            img_bgr,
+            place["x"] - _CROP_PAD,
+            place["y"] - _CROP_PAD,
+            width + 2 * _CROP_PAD,
+            height + 2 * _CROP_PAD,
+            path,
+        )
+        files[key] = str(path)
+
+    height, width = img_bgr.shape[:2]
+    layout_file = get_layout_file(mode)
+    save_json(
+        layout_file,
+        {"resolution": f"{width}x{height}", "offsets": default_offsets(mode, found.scale), **more},
+    )
+    files["layout"] = str(layout_file)
+    return files
 
 
 def auto_calibrate_retail(img_bgr: np.ndarray) -> Tuple[bool, Dict[str, Any]]:
@@ -104,32 +171,47 @@ def auto_calibrate_retail(img_bgr: np.ndarray) -> Tuple[bool, Dict[str, Any]]:
         (ok, report). ``report`` carries per-anchor match scores
         (``report['anchors'][key]['score']``) and the written file paths.
     """
-    threshold = ConfigManager().get_float("Detection", "template_threshold", fallback=0.7)
-    img_gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
-    h_img, w_img = img_gray.shape
-
-    # Default templates scaled to the screenshot resolution - the same
-    # source a factory-fresh install bootstraps from.
-    tmpls = load_default_templates("retail", (w_img, h_img))
-    if not tmpls:
-        return _report(False, "Default templates missing - cannot calibrate.")
-
-    anchors: Dict[str, Dict[str, Any]] = {}
-
-    # --- Corner first: the most stable anchor. The engine's own
-    # fallback path anchors on the corner and derives the title bar
-    # geometry from the fixed skin offsets, so the corner is the one
-    # template that must match unconditionally.
-    val_c, cx, cy = match_template_in_roi(
-        img_gray, tmpls["corner"], 0, 0, w_img, h_img
+    found = _find_templates("retail", img_bgr, _look_retail)
+    if not isinstance(found, _FoundTemplates):
+        return found
+    return _report(
+        True,
+        "Calibration saved. The quest window can now be found anywhere on "
+        "your screen.",
+        found.places,
+        _save_calibration("retail", img_bgr, found),
     )
-    if val_c <= threshold:
+
+
+def _look_retail(img_gray: np.ndarray, tmpls: Dict[str, np.ndarray]) -> Tuple[bool, Dict[str, Any]]:
+    """Find the five retail templates. The result is a report."""
+    threshold = ConfigManager().get_float("Detection", "template_threshold", fallback=0.7)
+    # The corner first: it is the most stable, and the engine finds nothing without it either
+    corners = find_corners(img_gray, tmpls["corner"], threshold)
+    if not corners:
+        score = best_match(img_gray, tmpls["corner"])[0]
         return _report(
             False,
             f"The quest window was not found (body corner score "
-            f"{val_c:.3f} below {threshold:.2f}). Make sure the quest "
+            f"{score:.3f} below {threshold:.2f}). Make sure the quest "
             f"window is fully visible and not covered by other panels.",
         )
+    failures = []
+    for corner in corners:
+        result = _look_retail_from(corner, img_gray, tmpls, threshold)
+        if result[0]:
+            return result
+        failures.append(result)
+    return _closest(failures)
+
+
+def _look_retail_from(
+    corner: Tuple[float, int, int], img_gray: np.ndarray, tmpls: Dict[str, np.ndarray], threshold: float
+) -> Tuple[bool, Dict[str, Any]]:
+    """Find the other retail templates, starting at this corner: (score, x, y)."""
+    h_img, w_img = img_gray.shape
+    val_c, cx, cy = corner
+    anchors: Dict[str, Dict[str, Any]] = {}
     anchors["corner"] = {"score": round(float(val_c), 3), "x": int(cx), "y": int(cy)}
 
     # --- Start & end leaf: search in the title band derived from the
@@ -217,44 +299,13 @@ def auto_calibrate_retail(img_bgr: np.ndarray) -> Tuple[bool, Dict[str, Any]]:
             anchors,
         )
 
-    # --- Save user templates at the found positions ---
-    files = {}
-    for key, path in user_template_files("retail").items():
-        t = tmpls[key]
-        a = anchors[key]
-        _save_template(
-            img_bgr,
-            a["x"] - _CROP_PAD,
-            a["y"] - _CROP_PAD,
-            t.shape[1] + 2 * _CROP_PAD,
-            t.shape[0] + 2 * _CROP_PAD,
-            path,
-        )
-        files[key] = str(path)
-
-    # --- Layout JSON: default skin geometry scaled to this screenshot ---
-    scale = w_img / 2560.0
-    offsets = default_offsets("retail", scale)
-    layout = {
-        "resolution": f"{w_img}x{h_img}",
-        "offsets": offsets,
-    }
-    layout_file = get_layout_file("retail")
-    save_json(layout_file, layout)
-    files["layout"] = str(layout_file)
-
-    return _report(
-        True,
-        "Calibration saved. The quest window can now be found anywhere on "
-        "your screen.",
-        anchors,
-        files,
-    )
+    return _report(True, "", anchors, score=min(anchors[key]["score"] for key in ("corner", "intersect", "icon")))
 
 
 def _detect_npc_nameplate(
     img_bgr: np.ndarray,
     window_rect: Optional[Tuple[int, int, int, int]] = None,
+    scale: float = 1.0,
 ) -> Optional[Dict[str, Any]]:
     """Find the Echoes NPC nameplate: a solid black box with bright text.
 
@@ -274,6 +325,8 @@ def _detect_npc_nameplate(
     window_rect : tuple, optional
         (x0, y0, x1, y1) quest-window bounding box (anchors + title
         bar); candidates overlapping it are ignored.
+    scale : float
+        How large the interface is drawn.
 
     Returns
     -------
@@ -293,7 +346,7 @@ def _detect_npc_nameplate(
         )
         for c in contours:
             x, y, bw, bh = cv2.boundingRect(c)
-            if not (100 <= bw <= 500 and 18 <= bh <= 40 and bw > 4 * bh):
+            if not (100 * scale <= bw <= 500 * scale and 18 * scale <= bh <= 40 * scale and bw > 4 * bh):
                 continue
             if bw * bh > 0.008 * w_img * h_img:
                 continue
@@ -348,71 +401,23 @@ def auto_calibrate_echoes(img_bgr: np.ndarray) -> Tuple[bool, Dict[str, Any]]:
     tuple
         (ok, report) - same shape as :func:`auto_calibrate_retail`.
     """
-    threshold = ConfigManager().get_float("Detection", "template_threshold", fallback=0.7)
-    img_gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
-    h_img, w_img = img_gray.shape
-
-    tmpls = load_default_templates("echoes", (w_img, h_img))
-    if not tmpls:
-        return _report(False, "Default templates missing - cannot calibrate.")
-
-    anchors: Dict[str, Dict[str, Any]] = {}
-    for key in ("left_plant", "right_plant", "tl_corner", "br_corner"):
-        res = cv2.matchTemplate(img_gray, tmpls[key], cv2.TM_CCOEFF_NORMED)
-        _, val, _, loc = cv2.minMaxLoc(res)
-        anchors[key] = {"score": round(float(val), 3), "x": int(loc[0]), "y": int(loc[1])}
-
-    weak = [k for k, a in anchors.items() if a["score"] < threshold]
-    if weak:
-        return _report(
-            False,
-            f"Could not find the quest window reliably "
-            f"({', '.join(k + ': ' + str(anchors[k]['score']) for k in weak)} "
-            f"below {threshold:.2f}). Make sure the quest window is fully "
-            f"visible.",
-            anchors,
-        )
-
-    # Plausibility: tl corner above-left of br corner, plants above body.
+    found = _find_templates("echoes", img_bgr, _look_echoes)
+    if not isinstance(found, _FoundTemplates):
+        return found
+    anchors, tmpls = found.places, found.templates
     tl, br = anchors["tl_corner"], anchors["br_corner"]
-    if br["x"] <= tl["x"] or br["y"] <= tl["y"]:
-        return _report(
-            False,
-            "The body corners were not found in the expected arrangement - "
-            "the window may be partially covered.",
-            anchors,
-        )
-
-    files = {}
-    for key, path in user_template_files("echoes").items():
-        t = tmpls[key]
-        a = anchors[key]
-        _save_template(
-            img_bgr,
-            a["x"] - _CROP_PAD,
-            a["y"] - _CROP_PAD,
-            t.shape[1] + 2 * _CROP_PAD,
-            t.shape[0] + 2 * _CROP_PAD,
-            path,
-        )
-        files[key] = str(path)
-
-    scale = w_img / 2560.0
-    offsets = default_offsets("echoes", scale)
 
     # NPC name box: the nameplate is a solid black box the user can
     # move in their UI, so detect it on the screenshot. Fall back to
     # the previous calibration; without one, record an explicitly
     # unset box instead of guessing a position.
-    layout_file = get_layout_file("echoes")
-
     window_rect = (
         min(anchors["left_plant"]["x"], tl["x"]),
         min(anchors["left_plant"]["y"], tl["y"]),
         br["x"] + tmpls["br_corner"].shape[1],
         br["y"] + tmpls["br_corner"].shape[0],
     )
-    plate = _detect_npc_nameplate(img_bgr, window_rect)
+    plate = _detect_npc_nameplate(img_bgr, window_rect, found.scale)
 
     npc_box: Optional[list] = None
     npc_box_source = "none"
@@ -422,8 +427,8 @@ def auto_calibrate_echoes(img_bgr: np.ndarray) -> Tuple[bool, Dict[str, Any]]:
         npc_box = [int(v) for v in plate["box"]]
         npc_box_source = "detected"
     else:
-        box = (read_json(layout_file) or {}).get("npc_box")
-        if isinstance(box, list) and len(box) == 4 and box[2] > 0 and box[3] > 0:
+        box = load_npc_box()
+        if box:
             npc_box = [int(v) for v in box]
             npc_box_source = "previous"
     if npc_box is None:
@@ -435,13 +440,7 @@ def auto_calibrate_echoes(img_bgr: np.ndarray) -> Tuple[bool, Dict[str, Any]]:
         # user recalibrates with the nameplate visible.
         npc_box = [0, 0, 0, 0]
 
-    layout = {
-        "resolution": f"{w_img}x{h_img}",
-        "offsets": offsets,
-        "npc_box": npc_box,
-    }
-    save_json(layout_file, layout)
-    files["layout"] = str(layout_file)
+    files = _save_calibration("echoes", img_bgr, found, npc_box=npc_box)
 
     if plate is not None:
         npc_msg = (
@@ -474,6 +473,38 @@ def auto_calibrate_echoes(img_bgr: np.ndarray) -> Tuple[bool, Dict[str, Any]]:
     )
     report["npc_name_box"] = plate
     return ok, report
+
+
+def _look_echoes(img_gray: np.ndarray, tmpls: Dict[str, np.ndarray]) -> Tuple[bool, Dict[str, Any]]:
+    """Find the four Echoes anchors with these templates. The result is a report."""
+    threshold = ConfigManager().get_float("Detection", "template_threshold", fallback=0.7)
+    anchors: Dict[str, Dict[str, Any]] = {}
+    for key in ("left_plant", "right_plant", "tl_corner", "br_corner"):
+        val, x, y = best_match(img_gray, tmpls[key])
+        anchors[key] = {"score": round(float(val), 3), "x": int(x), "y": int(y)}
+
+    weak = [k for k, a in anchors.items() if a["score"] < threshold]
+    if weak:
+        return _report(
+            False,
+            f"Could not find the quest window reliably "
+            f"({', '.join(k + ': ' + str(anchors[k]['score']) for k in weak)} "
+            f"below {threshold:.2f}). Make sure the quest window is fully "
+            f"visible.",
+            anchors,
+        )
+
+    # Plausibility: tl corner above-left of br corner, plants above body.
+    tl, br = anchors["tl_corner"], anchors["br_corner"]
+    if br["x"] <= tl["x"] or br["y"] <= tl["y"]:
+        return _report(
+            False,
+            "The body corners were not found in the expected arrangement - "
+            "the window may be partially covered.",
+            anchors,
+        )
+
+    return _report(True, "", anchors, score=min(anchor["score"] for anchor in anchors.values()))
 
 
 def auto_calibrate(img_bgr: np.ndarray, mode: str = "retail") -> Tuple[bool, Dict[str, Any]]:

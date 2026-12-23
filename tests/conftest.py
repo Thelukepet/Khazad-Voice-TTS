@@ -146,5 +146,5 @@ class Reader:
             )
         text = " ".join(sentences)
         reading = Reading(crops=Crops(text="found"), ocr_text=text, text=text, npc_name=npc)
-        self.monkeypatch.setattr(self.engine.reader, "read", lambda image, npc_name: reading)
+        self.monkeypatch.setattr(self.engine.reader, "read", lambda image, npc_name, search: reading)
         self.engine.read_aloud(None, npc)

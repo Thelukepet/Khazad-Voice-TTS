@@ -83,4 +83,5 @@ def _form(choice: str, player: Player) -> str:
 
 def _plain(text: str) -> str:
     """Only lowercase words, with a space around each, so that a part of a word does not count."""
-    return f" {' '.join(re.sub(r'[^\w\s]', '', text.lower()).split())} "
+    words = re.sub(r"[^\w\s]", "", text.lower()).split()
+    return f" {' '.join(words)} "

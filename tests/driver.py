@@ -223,8 +223,6 @@ class FakeScreen:
         if isinstance(picture, Path):
             picture = cv2.imread(str(picture))
         self.image = Image.fromarray(cv2.cvtColor(picture, cv2.COLOR_BGR2RGB))
-        self.monkeypatch.setattr("khazad.screen.resolution._cached_resolution", self.image.size)
-        self.monkeypatch.setattr("khazad.screen.resolution._cached_scale_factor", None)
 
     def show_later(self, picture, after_grabs: int) -> None:
         self._later = (after_grabs, picture)

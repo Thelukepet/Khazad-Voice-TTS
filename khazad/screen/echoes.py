@@ -1,116 +1,80 @@
 """Finds the Echoes quest window in a screenshot and cuts out its title, text and NPC name."""
 
-from typing import Optional, Tuple
+from typing import Dict, Optional, Tuple
 
-import cv2
 import numpy as np
 from PIL import Image
 
-from khazad.screen.layout import load_user_config
-from khazad.screen.templates import load_user_templates
+from khazad.screen.finding import QuestWindow, cut, find_window
+from khazad.screen.layout import load_npc_box
+from khazad.screen.matching import best_match
+from khazad.settings.config import ConfigManager
 from khazad.settings.logs import setup_logger
 
 log = setup_logger("SCREEN")
 
 
+def _locate(gray: np.ndarray, templates: Dict[str, np.ndarray], offsets: Dict[str, int]) -> Optional[QuestWindow]:
+    """Look for the window with one set of templates and distances."""
+    threshold = ConfigManager().get_float("Detection", "template_threshold", fallback=0.7)
+    places = {}
+    score = 1.0
+    for key, template in templates.items():
+        value, x, y = best_match(gray, template)
+        if value < threshold:
+            return None
+        places[key] = x, y
+        score = min(score, value)
+
+    # The title is between the plants
+    left, top = places["left_plant"]
+    left += templates["left_plant"].shape[1]
+    width = places["right_plant"][0] - left
+    height = max(templates["left_plant"].shape[0], templates["right_plant"].shape[0])
+    title = left, top, width, height
+
+    x = places["tl_corner"][0] + offsets.get("body_left_margin", 0)
+    y = places["tl_corner"][1] + offsets.get("body_top_margin", 0)
+    right = places["br_corner"][0] - offsets.get("body_right_padding", 0)
+    bottom = places["br_corner"][1] - offsets.get("body_bottom_padding", 0)
+    text = x, y, right - x, bottom - y
+
+    if min(*title[2:], *text[2:]) <= 0:
+        return None
+    return QuestWindow(title, text, score)
+
+
 def extract_echoes_areas(
-    full_img_np: np.ndarray,
+    full_img_np: np.ndarray, search: bool = True
 ) -> Tuple[Optional[Image.Image], Optional[Image.Image], Optional[Image.Image]]:
-    """
-    Extracts Quest Body, NPC Name and Quest Title using Echoes (Classic)
-    logic.
-    1. Anchors (Plants, Corners).
-    2. Margins (Calibrated).
-    3. Static NPC Box.
-    4. Title bar between the plants (for quest-title OCR).
+    """Cut out the quest text, the NPC name and the quest title.
+
+    The title is separate from the text, because its font spoils the OCR of the text. The NPC name is in a fixed box,
+    known from calibration.
 
     Parameters
     ----------
     full_img_np : np.ndarray
-        Screenshot.
+        The whole screenshot, in BGR.
+    search : bool
+        Also look at interface sizes that are not known to work. That takes seconds.
 
     Returns
     -------
-    Tuple[Optional[Image], Optional[Image], Optional[Image]]
-        (Quest Body Image, NPC Name Image, Quest Title Image). The
-        title bar is returned separately so the title font never
-        contaminates body OCR.
+    tuple
+        (text, NPC name, title). All None when the window is not found. The name is black without calibration.
     """
-    img_gray = cv2.cvtColor(full_img_np, cv2.COLOR_BGR2GRAY)
+    window = find_window("echoes", full_img_np, _locate, search)
+    if window is None:
+        log.warning("Echoes quest window not found.")
+        return None, None, None
 
-    # 1. Load Data
-    tmpls = load_user_templates("echoes")
-    config = load_user_config("echoes")
-
-    if not tmpls or not config:
+    box = load_npc_box()
+    name = cut(full_img_np, box) if box else None
+    if name is None:
         log.warning(
-            "Echoes calibration missing. Calibrate from a screenshot "
-            "via the Voice Lab."
+            "NPC name box is not calibrated - the NPC name cannot be read. Re-run the Echoes calibration with the "
+            "black nameplate box visible."
         )
-        return None, None, None
-
-    offsets = config.get("offsets", {})
-    npc_box = config.get("npc_box", [0, 0, 0, 0])
-
-    # 2. Find Anchors
-    def find_best(tmpl):
-        res = cv2.matchTemplate(img_gray, tmpl, cv2.TM_CCOEFF_NORMED)
-        _, max_val, _, max_loc = cv2.minMaxLoc(res)
-        return max_loc, max_val
-
-    pos_lp, val_lp = find_best(tmpls["left_plant"])
-    pos_rp, val_rp = find_best(tmpls["right_plant"])
-    pos_tl, val_tl = find_best(tmpls["tl_corner"])
-    pos_br, val_br = find_best(tmpls["br_corner"])
-
-    if any(v < 0.7 for v in [val_lp, val_rp, val_tl, val_br]):
-        log.warning("Anchors not found in Echoes mode.")
-        return None, None, None
-
-    # 3. Quest Title bar (between the plants) - used for title OCR,
-    #    kept out of the body image (different font contaminates OCR).
-    tx = pos_lp[0] + tmpls["left_plant"].shape[1]
-    ty = pos_lp[1]
-    tw = pos_rp[0] - tx
-    th = max(tmpls["left_plant"].shape[0], tmpls["right_plant"].shape[0])
-
-    # 4. Calculate Quest Body
-    bx = pos_tl[0] + offsets.get("body_left_margin", 0)
-    by = pos_tl[1] + offsets.get("body_top_margin", 0)
-    bx_end = pos_br[0] - offsets.get("body_right_padding", 0)
-    by_end = pos_br[1] - offsets.get("body_bottom_padding", 0)
-
-    bw = bx_end - bx
-    bh = by_end - by
-
-    # 5. Crop
-    try:
-        # Body
-        crop_body = full_img_np[by : by + bh, bx : bx + bw]
-
-        # NPC (Static)
-        nx, ny, nw, nh = npc_box
-        if nw > 0 and nh > 0:
-            crop_npc = full_img_np[ny : ny + nh, nx : nx + nw]
-        else:
-            log.warning(
-                "NPC name box is not calibrated - the NPC name cannot "
-                "be read. Re-run the Echoes calibration with the black "
-                "nameplate box visible."
-            )
-            crop_npc = np.zeros((50, 200, 3), dtype=np.uint8)
-
-        # Title bar
-        crop_title = full_img_np[ty : ty + th, tx : tx + tw]
-
-        # Body stays separate from the title (different font): stitching
-        # them into one image causes cross-contamination and garbage text.
-        return (
-            Image.fromarray(cv2.cvtColor(crop_body, cv2.COLOR_BGR2RGB)),
-            Image.fromarray(cv2.cvtColor(crop_npc, cv2.COLOR_BGR2RGB)),
-            Image.fromarray(cv2.cvtColor(crop_title, cv2.COLOR_BGR2RGB)),
-        )
-
-    except Exception as e:
-        log.error(f"Echoes Crop Error: {e}")
-        return None, None, None
+        name = Image.new("RGB", (200, 50))
+    return cut(full_img_np, window.text), name, cut(full_img_np, window.title)

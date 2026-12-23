@@ -33,7 +33,7 @@ flags, and that dependency list are contracts, and new code must start with an o
 | ID | Feature | Retail | Echoes of Angmar | Static | Protected |
 |---|---|---|---|---|---|
 | M1 | Trigger | New line in `Script.log` (plugin) | Middle click | Middle click | copied logic only |
-| M2 | Finding the window | 5 templates, multi-scale fallback, corner fallback | 4 templates, fixed 0.7 threshold | Fixed box from `config.ini` | partly |
+| M2 | Finding the window | 5 templates, multi-scale fallback, corner fallback. Since #9 at any interface size | 4 templates. Since #9 at any interface size, with the sensitivity setting | Fixed box from `config.ini` | partly |
 | M3 | Window may move or resize | yes | yes | no | partly |
 | M4 | NPC name | From `Script.log` | OCR of a fixed nameplate box | From `Script.log`, at most 60 s old | partly |
 | M5 | Quest title | OCR, 4 colour passes | OCR, 1 pass, then body as fallback | none | partly |
@@ -91,7 +91,7 @@ calibration still saves the chosen key in `quest_trigger_key`, for ticket #11.
 | Section | Keys in use | Written but read by nothing |
 |---|---|---|
 | Paths | `ref_audio_dir`, `templates_dir`, `npc_data_path`, `quests_xml_path`, `quest_labels_xml_path` | `data_dir` (since ticket #3), `user_data_dir`, `screenshots_dir` |
-| Detection | `base_resolution_x/y`, `template_threshold` | `static_template_threshold` |
+| Detection | `base_resolution_x`, `template_threshold` | `static_template_threshold`, and since #9 `base_resolution_y` |
 | TextBoxOffsets | | all five |
 | DefaultRetailMode | `plugin_script_log_path`, four `layout_*` offsets | |
 | DefaultRetailOffsets | four `body_*` values (used for **Echoes**, despite the name) | |

@@ -26,7 +26,6 @@ import pytest
 from khazad.screen.static_calibration import update_config
 from khazad.settings.config import ConfigManager
 from tests.driver import (
-    ECHOES_SHOTS,
     LHAN_GARAN,
     LHAN_GARAN_BOX,
     LHAN_GARAN_TEXT,
@@ -124,23 +123,6 @@ def test_omnivoice_has_a_voice_for_every_people(omnivoice, race, group):
 
 
 # --- C. Finding the window, and triggers ---
-
-
-@needs_tesseract
-@pytest.mark.parametrize(
-    "border",
-    [
-        pytest.param((0, 440), marks=fault("C1", "Nothing is found on an ultrawide screen")),
-        pytest.param((360, 640), marks=fault("C2", "Nothing is found on 4K without scaling")),
-    ],
-)
-def test_finds_the_window_on_a_larger_screen(picture_reader, border):
-    """The game keeps the size of its windows, so a larger screen only adds space around them."""
-    high, wide = border
-    larger = cv2.copyMakeBorder(
-        cv2.imread(str(LHAN_GARAN)), high, high, wide, wide, cv2.BORDER_CONSTANT, value=(40, 50, 45)
-    )
-    assert picture_reader(larger) == LHAN_GARAN_TEXT
 
 
 @needs_tesseract
@@ -244,13 +226,3 @@ def test_retail_waits_for_a_slow_window(app, caplog):
     app.click_npc("Negesúr")
     assert wait_until(lambda: re.search("Playback ended|after retries", caplog.text))
     assert app.speaker.text == LHAN_GARAN_TEXT
-
-
-@fault("C9", "Echoes ignores the sensitivity setting")
-def test_echoes_uses_the_sensitivity_setting(monkeypatch, restart):
-    from khazad.screen.echoes import extract_echoes_areas
-
-    FakeScreen(monkeypatch)
-    image = cv2.imread(str(ECHOES_SHOTS / "lotroclient 2026-10-15 20-05-21.png"))
-    restart().config.set("Detection", "template_threshold", "1.01")
-    assert extract_echoes_areas(image)[0] is None

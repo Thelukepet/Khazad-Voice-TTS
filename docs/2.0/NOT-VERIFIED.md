@@ -8,12 +8,9 @@ to do and what you should see.
 1. **One-click install with CPU voices (issues #44 and #47).** Proven on Linux with the same `uv` steps, not on Windows.
    - Install v3.1.0 in a fresh folder, choose CPU Only, start Retail with engine 1.
    - Expected: the window closes after `No module named pip`, or shows an error from `torch.jit`.
-2. **Display scaling at 125% or 150%.** `get_screen_resolution` multiplies by the DPI factor. If Python already reports
-   real pixels, the result is too large.
-   - Set scaling to 150%, start Retail, and read the `Physical resolution` log line.
-   - Expected if the bug is real: a number larger than your monitor.
-3. **Ultrawide, and 4K without UI scaling.** Tested only by padding your 2560x1440 screenshots.
-   - Take one real 3440x1440 or 4K screenshot with a quest open and run the Voice Lab Screenshot Tester.
+2. **Display scaling at 125% or 150%.** Solved another way in ticket #9: the program no longer asks Windows for the size
+   of the screen, but uses the size of the screenshot. See 30.
+3. **Ultrawide, and 4K without UI scaling.** See 30.
 4. **OmniVoice with `Race of Man`, `Men` and similar NPCs.** The code sends them to the narrator voice.
    - In GPU mode talk to such an NPC and read the `Cloning [...]` log line.
 5. **The v3.1.0 `.exe` and Windows Defender (issue #48).** The file was not downloaded or scanned.
@@ -125,3 +122,21 @@ Checked here: all 106,011 database texts and the 38 screenshots. Not checked:
     - Expected: at most 10 seconds later it reads. The log says `Sentences are split with a simple rule`.
 29. **The gender setting in your own settings.** Checked here in a browser and with tests.
     - Start as usual. Expected: no new question. Voice Lab, tab Configuration, has `Gender (optional)`.
+
+## Ticket #9: any screen size
+
+Checked here with your 38 screenshots in seven shapes. The larger screens were made by adding a border, the other
+interface sizes by resizing. A real game draws its interface sharper than a resized picture.
+
+30. **A real ultrawide or 4K screen, and Windows display scaling.** No calibration is needed first.
+    - Start Retail and click a quest NPC. Or upload a screenshot in Voice Lab, tab Screenshot Tester.
+    - Expected: it reads. At an unusual size the log says once `Looking for the quest window at every size` and then
+      `Interface size on a ... screen`. The next quest is read without that.
+31. **Your own calibration.** It is tried first, as before.
+    - Start Retail with your calibration in place. Expected: quests are read, and no `screen_scales.json` in the user folder.
+32. **Another interface size in the game.** Change the UI scale in the options of the game and restart Khazad.
+    - Expected: the first quest takes some seconds longer, the next one does not.
+33. **Sensitivity in Echoes.** The slider in Voice Lab now works there too. If you lowered it for Retail, Echoes also accepts
+    weaker matches from now on.
+    - With a low setting at an unusual size, the first quest takes some seconds. After a change of the interface size,
+      calibrate again if you had calibrated: at a low setting the old templates can still seem to fit.

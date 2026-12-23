@@ -2,6 +2,7 @@
 
 # > Standard Library
 import sys
+from pathlib import Path
 
 # > Local Dependencies
 from khazad.quests.word_choices import GENDERS
@@ -228,8 +229,6 @@ def _calibration_choice(mode: str) -> None:
     optional - but a screenshot calibration makes detection exact for
     the user's own UI skin and resolution.
     """
-    import cv2
-
     print()
     print("Optional: calibrate the quest-window layout from a screenshot.")
     print("This is only needed if detection misses your quest window.")
@@ -246,7 +245,9 @@ def _calibration_choice(mode: str) -> None:
         return
 
     try:
-        img = cv2.imread(path.strip().strip('"'))
+        from khazad.screen.templates import read_picture
+
+        img = read_picture(Path(path.strip().strip('"')), colour=True)
         if img is None:
             print("  ⚠️  Could not read that image file - calibration skipped.")
             return
