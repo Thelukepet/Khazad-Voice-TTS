@@ -5,22 +5,22 @@ from typing import List
 
 # Words of one or two letters. Anything else that short in front of the text is a misread icon.
 _SHORT_WORDS = set(
-    "mr dr st éa a i ah am an as at be by do go ha he hi ho if in is it me my no of oh on or ox so to up us we ye".split()
+    "mr dr st im éa ai ar ba eh hm la lo mm o oi ow a i ah am an as at be by do go ha he hi ho if in is it me my no of oh on or ox so to up us we ye".split()
 )
 
 # After these words, or before those, a loose 1 is the word I. Else it is a number, as in "1 piece of ore".
-_BEFORE_I = "am as can could did do have may must shall should than was will would".split()
+_BEFORE_I = "am as can could did do may must shall should than was will would".split()
 _AFTER_I = (
     "admit agree almost already also always am appreciate ask asked assure beg believe believed came can cannot "
     "care confess could couldn't deem did didn't do don't doubt expect expected fear feared feel felt find found gave "
-    "give go got guess had hate have haven't hear heard help hold hope hoped imagine just knew know learned leave left "
+    "give go got guess had hate have haven't hear heard help hold hope hoped imagine just knew know learned leave "
     "like look lost love made may mean met might miss must need never not offer only owe promise promised really "
     "remember require said saw say see seek seem sensed sent shall should simply speak spoke still suggest suppose "
     "suspect swear take tell thank think thought told took tried trust understand wager want wanted was welcome went "
     "were will wish wished won't wonder worry would wouldn't"
 ).split()
 
-_BEFORE_PART = "and as because before but how if since so that until what when where which while who why".split()
+_BEFORE_PART = "as because before but how if since so that until what when where which while who why".split()
 _COUNTED = "and before casks? day difficulty hour minute more of or other pieces? to".split()
 
 # (pattern, replacement), in this order. The marks around a word stay, because a quote mark tells who speaks.
@@ -36,19 +36,19 @@ _WORD_FIXES = [
         (r"(?<!\w)'l(?=\s|'(?:ve|ll|m|d)\b)", "'I"),
         (r"\b[Il]am\b", "I am"),
         (r"\bIh(?=(?:e|ere|en|em|ese|ey|is|at|ose|anks?)\b)", "Th"),
-        (rf"\b({'|'.join(_BEFORE_I)}) 1(?![\w-])", r"\1 I"),
+        (rf"\b({'|'.join(_BEFORE_I)}) 1(?![\w-]| (?:{'|'.join(_COUNTED)})\b)", r"\1 I"),
         # At the start of a sentence or part of one: "that 1 approve", but not "bring 1 boar"
         (rf"((?:^|[.!?,;:] |\b(?:{'|'.join(_BEFORE_PART)}) )['\"]?)1(?= (?!(?:{'|'.join(_COUNTED)})\b)[a-z])", r"\1I"),
         (rf"(?<![\w.,-])1(?='(?:ve|ll|m|d)\b|,? (?:{'|'.join(_AFTER_I)})\b)", "I"),
         # Someone can goad a troll. Before a noun, as in "goad work", it is a misread "good"
-        (r"\bgoad\b(?! (?:h[ei][rms]|it|them|the|th[eo]se|us|me|you|your|its|their|my|our|[A-Z]))", "good"),
+        (r"\bgoad\b(?! (?:an?|h[ei][rms]|it|them|the|th[eo]se|us|me|you|your|its|their|my|our|[A-Z]))", "good"),
         (r"\bGoad\b", "Good"),
         (r"\bOres\b", "Orcs"),
     )
 ]
 
 # "Ore" is nearly always a misread "Orc", except in the company of mining words
-_ORE_BEFORE = re.compile(r"\b(?:pieces?|lumps?|chunks?|loads?|carts?|veins?|deposits?) of (?:\w+ )?$")
+_ORE_BEFORE = re.compile(r"\b(?:pieces?|lumps?|chunks?|loads?|carts?|veins?|deposits?) of (?:\w+ )?$|\b(?:iron|copper|tin|silver|gold|mithril) $", re.IGNORECASE)
 _ORE_AFTER = re.compile(r"[- ](?:house|nodes?|deposits?|veins?|trader|alone)\b", re.IGNORECASE)
 
 
@@ -77,7 +77,8 @@ def remove_leading_junk(text: str) -> str:
             return text[piece.start() :]
         if len(word) > 2 or re.match(r"['\"\u2018\u2019].|\u201c\w", piece.group()):
             return text
-        real = word.isdigit() or word.lower() in _SHORT_WORDS
+        # A loose mark is junk only in front: "I - we - I can" is real
+        real = (i > 0 and not word) or word.isdigit() or word.lower() in _SHORT_WORDS
         if not real or (i == 0 and word.islower()):
             junk = True
     return text

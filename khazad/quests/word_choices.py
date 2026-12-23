@@ -8,12 +8,12 @@ from rapidfuzz import fuzz
 
 _CHOICE = re.compile(r"\$\{\w+:([^{}]*)\}")
 
-# The marks in the game text. Each has the value that is used when nothing is known first.
-_GENDERS = {"Male": "m", "Female": "f"}
+# The marks in the game text. The first of each is used when nothing is known.
+GENDERS = {"Male": "m", "Female": "f"}
 _RACES = {"Man": "U", "Elf": "L", "Dwarf": "D", "Hobbit": "O", "Beorning": "B"}
 
-# Longer pieces of text always have some OCR mistakes, so they need not fit exactly
-_LONG, _FITS = 30, 85.0
+# Longer pieces of text often have an OCR mistake, so from this many letters a fit of 85% is enough
+_LONG_LENGTH, _LONG_FIT = 30, 85.0
 
 
 class Player(NamedTuple):
@@ -27,7 +27,7 @@ class Player(NamedTuple):
         """Empty or unknown values give the form that the game uses for most players."""
         # The wizard has Beorning in the list of classes
         race = "Beorning" if character_class == "Beorning" else race
-        return cls(_GENDERS.get(gender, "m"), _RACES.get(race, "U"))
+        return cls(GENDERS.get(gender, "m"), _RACES.get(race, "U"))
 
 
 def fill_choices(text: str, player: Player) -> str:
@@ -56,7 +56,7 @@ def fill_choices_from_screen(text: str, ocr_text: str, player: Player) -> str:
             after = text[match.end() :].split(" ")[:2]
             words = " ".join([*before[:-1], before[-1] + _form(match[1], candidate) + after[0], *after[1:]])
             piece = _plain(re.sub(r"\$\{[^}]*\}?", "", words))
-            count += fuzz.partial_ratio(piece, screen) >= (100.0 if len(piece) < _LONG else _FITS)
+            count += fuzz.partial_ratio(piece, screen) >= (100.0 if len(piece) < _LONG_LENGTH else _LONG_FIT)
         return count
 
     # The first one wins when several are equal
@@ -64,7 +64,7 @@ def fill_choices_from_screen(text: str, ocr_text: str, player: Player) -> str:
 
 
 def _players() -> List[Player]:
-    return [Player(gender, race) for gender, race in product(_GENDERS.values(), _RACES.values())]
+    return [Player(gender, race) for gender, race in product(GENDERS.values(), _RACES.values())]
 
 
 def _form(choice: str, player: Player) -> str:

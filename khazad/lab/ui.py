@@ -7,6 +7,7 @@ import gradio as gr
 from khazad.lab import library as lib
 from khazad.lab import preview
 from khazad.lab import settings_page as cfg
+from khazad.quests.word_choices import GENDERS
 
 
 def guided_detect_gpu() -> bool:
@@ -288,8 +289,8 @@ def create_ui() -> gr.Blocks:
                 with gr.Group():
                     gr.Markdown("### 🧝 Your character")
                     gender_radio = gr.Radio(
-                        choices=[("Male", "Male"), ("Female", "Female"), ("Do not say", "")],
-                        value=defaults["gender"] if defaults["gender"] in ("Male", "Female") else "",
+                        choices=[*GENDERS, ("Do not say", "")],
+                        value=defaults["gender"] if defaults["gender"] in GENDERS else "",
                         label="Gender (optional)",
                         info="For texts with a different word for each, such as 'brother' and 'sister'. "
                         "Only used when the word cannot be read from the screen.",

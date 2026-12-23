@@ -121,7 +121,7 @@ Checked here: all 106,011 database texts and the 38 screenshots. Not checked:
     - Example: "Instance: Hatred of Bear and Man" says `my brother` or `my sister`.
     - Expected: the word on your screen.
 28. **A first start without internet on Windows.** Here the missing data was imitated.
-    - Rename the folder `nltk_data` in `%APPDATA%`, disconnect, and read a quest.
-    - Expected: at most 10 seconds later it reads. The log says `sentences are split with a simple rule`.
+    - Rename the folders `nltk_data` in `%APPDATA%` and in the user folder, disconnect, and read a quest.
+    - Expected: at most 10 seconds later it reads. The log says `Sentences are split with a simple rule`.
 29. **The gender setting in your own settings.** Checked here in a browser and with tests.
     - Start as usual. Expected: no new question. Voice Lab, tab Configuration, has `Gender (optional)`.

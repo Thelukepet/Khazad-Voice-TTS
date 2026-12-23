@@ -4,6 +4,7 @@
 import sys
 
 # > Local Dependencies
+from khazad.quests.word_choices import GENDERS
 from khazad.settings.config import ConfigManager
 from khazad.settings.logs import setup_logger
 
@@ -107,7 +108,6 @@ def _wizard_mode_chosen() -> str | None:
 
 # Character races and classes as rendered by the game for ${RACE}/${CLASS}
 _RACES = ["Man", "Elf", "Dwarf", "Hobbit"]
-_GENDERS = ["Male", "Female"]
 _NO_GENDER = "Do not say"
 _CLASSES = [
     "Guardian",
@@ -129,7 +129,8 @@ def _identity_choice() -> None:
 
     These values replace the ``${PLAYER}``, ``${RACE}`` and ``${CLASS}``
     placeholders in database quest text whenever OCR cannot read the
-    rendered values off the screen. Existing values (if any) are offered
+    rendered values off the screen. Race and gender also decide between
+    words such as brother and sister. Existing values (if any) are offered
     as defaults, so re-running the wizard keeps them on Enter.
     """
     cfg = ConfigManager()
@@ -178,12 +179,12 @@ def _identity_choice() -> None:
     print()
     print("Is your character male or female? Some texts have a different word for each,")
     print("such as 'brother' and 'sister'.")
-    for i, gender in enumerate([*_GENDERS, _NO_GENDER], 1):
+    for i, gender in enumerate([*GENDERS, _NO_GENDER], 1):
         print(f"  {i}. {gender}")
     gender = _ask(
         "Your choice (or just press Enter): ",
-        choices=[*_GENDERS, _NO_GENDER],
-        default=cur_gender if cur_gender in _GENDERS else _NO_GENDER,
+        choices=[*GENDERS, _NO_GENDER],
+        default=cur_gender if cur_gender in GENDERS else _NO_GENDER,
     )
 
     _store_identity(name, race, char_class, "" if gender == _NO_GENDER else gender)

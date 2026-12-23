@@ -27,12 +27,12 @@ _COUNTER_VARS = {
 }
 
 
-# Colour, bold and underline. One text in the game data has a colour without the word rgb.
+# Colour, bold, underline and tab. One text in the game data has a colour without the word rgb.
 _MARKUP = re.compile(r"</?(?:rgb|b|u)\b[^>]*>|<#[0-9A-Fa-f]+>|\\t")
 
 
 def remove_markup(text: str) -> str:
-    """Remove the codes for colour and letter style. The words between them stay."""
+    """Remove the codes for colour, letter style and tabs. The words between them stay."""
     return _MARKUP.sub("", text) if "<" in text or "\\" in text else text
 
 

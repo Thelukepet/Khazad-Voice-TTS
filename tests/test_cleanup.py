@@ -22,6 +22,11 @@ from khazad.reading.cleanup import clean_ocr_errors, remove_leading_junk, remove
         "Bring 1 boar to Chapter 1.",
         "We may goad them into lashing out.",
         "Press the 'T' key.",
+        "There is 1 left.",
+        "You have 1 more.",
+        "Kill 1 orc and 1 warg.",
+        "Bring iron Ore.",
+        "Go and goad a troll.",
     ],
 )
 def test_good_text_stays(text):
@@ -66,6 +71,9 @@ def test_junk_of_the_leaf_icon_is_removed(junk, text):
         "10 Orcs remain.",
         "Mr. Frodo is here.",
         "I am Tindr.",
+        "Ho la, Silent One! You saw.",
+        "I - we - I can scarcely believe it.",
+        "Eh? Who's there?",
         "Oh, 'tis late.",
         "you explain that a Rune-keeper may help.",
         "",

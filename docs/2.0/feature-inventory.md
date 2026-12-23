@@ -74,6 +74,7 @@ flags, and that dependency list are contracts, and new code must start with an o
 | Where | File | Written by | Note for 2.0 |
 |---|---|---|---|
 | `~/.khazad-voice-tts/` | `config.ini` | every start, wizard, Voice Lab, static calibration | Stores **absolute paths** to `data/`, `templates/` and voices. Moving folders breaks existing users unless migrated. Since ticket #5 only paths that the user chose are in it |
+| `~/.khazad-voice-tts/nltk_data/` | sentence data | first reading, only when it is missing | Since ticket #8. Can be deleted, it is downloaded again |
 | `~/.khazad-voice-tts/` | `layout_retail.json`, `layout_echoes.json` | calibration | Keep format, including `npc_box` |
 | `~/.khazad-voice-tts/` | `npc_memory_<mode>_<engine>.json` | narrator | Up to 3.x Kokoro voices were saved in the `omnivoice` file. Since ticket #4 they are moved at the first start |
 | `~/.khazad-voice-tts/` | `npc_memory_<mode>.json`, `npc_memory_<mode>_lux.json` | old versions | Migration exists, keep it |
