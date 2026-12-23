@@ -45,7 +45,8 @@ dependencies = [
 
     # --- AI & ML ---
     "transformers==5.8.1",
-    # Not needed by transformers, but a newer one breaks it. The installer of version 3 leaves a newer one behind
+    # Transformers works without this package, but not with a newer one. The installer of version 3 first installs the
+    # newest packages for OmniVoice, and this one among them. With the version here, it is put back
     "kernels==0.12.3",
     "accelerate==1.13.0",
     "kokoro==0.9.4",

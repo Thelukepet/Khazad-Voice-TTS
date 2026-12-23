@@ -73,6 +73,8 @@ for /f "delims=" %%a in ('python installer\versions.py --torch %choice%') do set
 if "%torch_arguments%"=="" goto :error
 pip install %torch_arguments%
 if %errorlevel% neq 0 goto :error
+:: Version 3 installed this. Without the libraries of FFmpeg it stops writing out a voice recording
+pip uninstall -y torchcodec
 
 :: --- 4. All other packages, in the versions that were tested ---
 echo.

@@ -1,6 +1,7 @@
 # Every package that Khazad needs, with the version that was tested. Made from uv.lock: do not change it by hand.
 # To renew it: python installer/versions.py --lock
-# torch, torchaudio and triton are missing on purpose. They are in installer/versions.py. Install those first.
+# torch, torchaudio and triton are missing on purpose, and so is what only torch needs (such as sympy).
+# Install torch first, with the versions in installer/versions.py.
 accelerate==1.13.0
 addict==2.4.0
 annotated-doc==0.0.4

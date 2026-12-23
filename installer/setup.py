@@ -1197,7 +1197,8 @@ class InstallerApp:
             self._log("  STEP 2/3  Updating dependencies", "step")
             self._log("=" * 50, "step")
 
-            # Version 3 installed torchcodec. Nothing uses it, and it stops transcription when FFmpeg's libraries are missing
+            # Version 3 installed torchcodec. Khazad does not need it. But transformers loads it when it is there, and that
+            # stops writing out a voice recording on a computer without the libraries of FFmpeg
             self._run_cmd(
                 [str(uv_exe), "pip", "uninstall", "--python", str(python_exe), "torchcodec"],
                 check=False,
@@ -1335,14 +1336,18 @@ class InstallerApp:
         """Install torch for the chosen graphics card, and then all other packages, in the versions that were tested."""
         # The downloaded project says which versions it needs. This program can be older than that
         versions = install_path / "installer" / "versions.py"
-        torch_arguments = subprocess.run(
+        answer = subprocess.run(
             [str(python_exe), str(versions), "--torch", str(choice)],
-            check=True, capture_output=True, text=True, creationflags=subprocess.CREATE_NO_WINDOW,
-        ).stdout.split()
+            capture_output=True, text=True, creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+        if answer.returncode != 0:
+            raise RuntimeError(f"The versions of the packages could not be read:\n{answer.stderr}")
 
         install = [str(uv_exe), "pip", "install", "--python", str(python_exe)]
-        self._run_cmd([*install, *torch_arguments])
+        self._run_cmd([*install, *answer.stdout.split()])
         self._log("PyTorch installed.", "ok")
+        if self._cancel:
+            return
         self._run_cmd([*install, "-r", str(install_path / "installer" / "requirements.txt")])
         self._log("Packages installed.", "ok")
 

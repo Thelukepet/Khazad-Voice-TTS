@@ -49,9 +49,10 @@ ENGINE_PACKAGES = {
     "cpu": {"spacy": "spacy", "kokoro": "kokoro"},
     "gpu": {"omnivoice": "omnivoice"},
 }
-# The packages above need these. Only the version is shown
+# The packages above use these, or stop working with a wrong version of them. Only the version is shown
 OTHER_PACKAGES = (
     "torchaudio", "openai-whisper", "en-core-web-sm", "transformers", "kernels", "accelerate", "librosa", "numba", "scipy",
+    "torchcodec",  # Version 3 installed it. Transcription can fail when it is still there
 )
 
 INSTALL_AGAIN = "Run the installer again. Your own settings and voices stay."

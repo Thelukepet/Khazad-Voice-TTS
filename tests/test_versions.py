@@ -1,13 +1,13 @@
 """The versions that an installation uses. See installer/versions.py."""
 
-import importlib.util
 import re
+import shutil
 import subprocess
 import sys
 
 import pytest
 
-from tests.driver import PROJECT_ROOT
+from tests.driver import PROJECT_ROOT, load_installer_module
 
 tomllib = pytest.importorskip("tomllib")  # Python 3.11 and newer
 
@@ -15,14 +15,7 @@ INSTALLER = PROJECT_ROOT / "installer"
 HOW_TO_RENEW = "run: python installer/versions.py --lock"
 
 
-def _load(name):
-    spec = importlib.util.spec_from_file_location(f"installer_{name}", INSTALLER / f"{name}.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-versions = _load("versions")
+versions = load_installer_module("versions")
 
 
 def _read_toml(name):
@@ -111,6 +104,12 @@ def test_the_list_for_installers_is_the_lock_file():
     assert _requirements() == {p for p in needed if p[0] != "khazad-voice-tts"}, HOW_TO_RENEW
 
 
+@pytest.mark.skipif(not shutil.which("uv"), reason="needs uv")
+def test_the_list_for_installers_is_what_uv_makes_of_it():
+    """Also compares for which systems a package is meant."""
+    assert versions.REQUIREMENTS.read_text(encoding="utf-8") == versions.locked_requirements(), HOW_TO_RENEW
+
+
 def test_packages_that_depend_on_the_graphics_card_are_only_in_the_table():
     names = {name for name, _ in _requirements()}
 
@@ -121,7 +120,7 @@ def test_packages_that_depend_on_the_graphics_card_are_only_in_the_table():
 def test_every_choice_in_the_menu_has_a_torch():
     pytest.importorskip("tkinter")
 
-    assert versions.TORCH.keys() == _load("setup").TORCH_LABELS.keys()
+    assert versions.TORCH.keys() == load_installer_module("setup").TORCH_LABELS.keys()
 
 
 def test_torch_comes_from_the_download_page_of_the_choice():
@@ -141,23 +140,49 @@ def test_installers_can_ask_for_the_torch_of_a_choice(choice):
     assert answer.split() == versions.torch_arguments(choice)
 
 
-def test_the_windows_program_installs_torch_and_then_the_list(monkeypatch):
+@pytest.fixture
+def windows_program(monkeypatch):
+    """The Windows program without its window, and the list of commands that it runs."""
     pytest.importorskip("tkinter")
-    setup = _load("setup")
+    setup = load_installer_module("setup")
     if not hasattr(subprocess, "CREATE_NO_WINDOW"):  # Only on Windows
         monkeypatch.setattr(subprocess, "CREATE_NO_WINDOW", 0, raising=False)
     commands = []
     monkeypatch.setattr(setup.InstallerApp, "_log", lambda *args: None)
     monkeypatch.setattr(setup.InstallerApp, "_run_cmd", lambda self, command, **options: commands.append(command))
 
-    installer = setup.InstallerApp.__new__(setup.InstallerApp)
-    installer._install_packages(PROJECT_ROOT, sys.executable, "uv", 2)
+    program = setup.InstallerApp.__new__(setup.InstallerApp)
+    program._cancel = False
+    return program, commands
+
+
+def test_the_windows_program_installs_torch_and_then_the_list(windows_program):
+    program, commands = windows_program
+
+    program._install_packages(PROJECT_ROOT, sys.executable, "uv", 2)
 
     install = ["uv", "pip", "install", "--python", sys.executable]
     assert commands == [
         [*install, *versions.torch_arguments(2)],
         [*install, "-r", str(versions.REQUIREMENTS)],
     ]
+
+
+def test_the_windows_program_stops_after_torch_when_the_player_cancels(windows_program):
+    program, commands = windows_program
+    program._cancel = True
+
+    program._install_packages(PROJECT_ROOT, sys.executable, "uv", 2)
+
+    assert len(commands) == 1
+
+
+def test_the_windows_program_says_why_it_cannot_read_the_versions(windows_program, tmp_path):
+    program, commands = windows_program
+
+    with pytest.raises(RuntimeError, match="versions.py"):
+        program._install_packages(tmp_path, sys.executable, "uv", 2)
+    assert commands == []
 
 
 @pytest.mark.parametrize("script", ["Linux/install.sh", "Windows/install.bat"])

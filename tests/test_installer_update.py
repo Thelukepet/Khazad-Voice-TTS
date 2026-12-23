@@ -1,11 +1,10 @@
 """What the Update button of the Windows installer keeps and replaces."""
 
-import importlib.util
 import zipfile
 
 import pytest
 
-from tests.driver import PROJECT_ROOT
+from tests.driver import load_installer_module
 
 pytest.importorskip("tkinter")
 
@@ -36,11 +35,7 @@ INSTALLED = {
 @pytest.fixture
 def updated(monkeypatch, tmp_path):
     """Install folder after the update. Returns a function that reads a file in it, or None."""
-    spec = importlib.util.spec_from_file_location(
-        "installer_setup", PROJECT_ROOT / "installer" / "setup.py"
-    )
-    setup = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(setup)
+    setup = load_installer_module("setup")
 
     def download(self, url, destination, label=""):
         with zipfile.ZipFile(destination, "w") as z:

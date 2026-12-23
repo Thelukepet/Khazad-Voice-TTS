@@ -95,6 +95,8 @@ read -p "Enter selection [1, 2, 3, or 4]: " choice
 case "$choice" in 1|2|3) ;; *) choice=4 ;; esac
 torch_arguments=$(python installer/versions.py --torch "$choice") || error_exit
 pip install $torch_arguments || error_exit
+# Version 3 installed this. Without the libraries of FFmpeg it stops writing out a voice recording
+pip uninstall -y torchcodec
 
 # --- 4. All other packages, in the versions that were tested ---
 echo ""

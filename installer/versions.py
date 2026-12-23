@@ -1,13 +1,13 @@
 """The versions that an installation uses. Needs only Python itself.
 
-The versions live in three places:
+Where the versions are:
 - `pyproject.toml`: the packages that Khazad uses itself.
 - `installer/requirements.txt`: the same packages plus everything that those need. Made from `uv.lock`, never by hand.
 - `TORCH` below: torch and what belongs to it, because that depends on the graphics card.
 
 Usage:
     python installer/versions.py --torch 2    # What to give to `pip install` for menu choice 2
-    python installer/versions.py --lock       # After a change in pyproject.toml: renew the two lists. Needs uv
+    python installer/versions.py --lock       # After a change in pyproject.toml: renew uv.lock and requirements.txt. Needs uv
 """
 
 import argparse
@@ -21,13 +21,14 @@ REQUIREMENTS = PROJECT_ROOT / "installer" / "requirements.txt"
 
 
 class TorchBuild(NamedTuple):
-    build: str  # Name of the folder on download.pytorch.org
+    folder: str  # On download.pytorch.org. Also the last part of the version number
     torch: str
     torchaudio: str
     triton: str  # Only for Linux. Each torch wants exactly one version
 
 
-# The keys are the choices in the menu of the installers. Every version exists for Windows and Linux with Python 3.12
+# The keys are the choices in the menu of the installers. Every version exists for Windows and Linux with Python 3.12.
+# There is no torchaudio 2.12: version 2.11 also works with newer versions of torch
 TORCH = {
     1: TorchBuild("cu121", torch="2.5.1", torchaudio="2.5.1", triton="3.1.0"),  # The last one for CUDA 12.1
     2: TorchBuild("cu126", torch="2.12.0", torchaudio="2.11.0", triton="3.7.0"),
@@ -41,17 +42,18 @@ TORCH_PACKAGES = ("torch", "torchaudio", "triton")
 HEADER = """\
 # Every package that Khazad needs, with the version that was tested. Made from uv.lock: do not change it by hand.
 # To renew it: python installer/versions.py --lock
-# torch, torchaudio and triton are missing on purpose. They are in installer/versions.py. Install those first.
+# torch, torchaudio and triton are missing on purpose, and so is what only torch needs (such as sympy).
+# Install torch first, with the versions in installer/versions.py.
 """
 
 
 def torch_arguments(choice: int, platform: str = sys.platform) -> list[str]:
     """What to give to `pip install` for a choice in the menu."""
     build = TORCH[choice]
-    packages = [f"torch=={build.torch}+{build.build}", f"torchaudio=={build.torchaudio}+{build.build}"]
+    packages = [f"torch=={build.torch}+{build.folder}", f"torchaudio=={build.torchaudio}+{build.folder}"]
     if platform == "linux":
         packages.append(f"triton=={build.triton}")
-    return [*packages, "--index-url", f"https://download.pytorch.org/whl/{build.build}"]
+    return [*packages, "--index-url", f"https://download.pytorch.org/whl/{build.folder}"]
 
 
 def locked_requirements() -> str:

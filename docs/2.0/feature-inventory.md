@@ -110,7 +110,7 @@ ticket #11 the first start copies the key in `quest_trigger_key` to `static_read
 | Plugin install (E7) | Always `~/Documents`, ignores the registry. Since #10 beside `Script.log` | same |
 | Tesseract | Three known folders | `tesseract` on the PATH |
 | Installer | `.exe` or `.bat` | `.sh` |
-| OmniVoice version | pinned `0.1.4` | `install.sh` takes the newest first |
+| OmniVoice version | pinned `0.1.4` | `install.sh` takes the newest first. Since #15 also `0.1.4` |
 
 ## 7. Tests to add before changing behaviour
 
