@@ -43,10 +43,12 @@ everything is installed but the check found a problem.
 - It needs no Python, Git or pip on the computer. uv gets Python 3.12.
 - It downloads Khazad from GitHub `main`, and then runs `steps.py` **of that version**. So an older `.exe` can install a newer
   Khazad. Keep these options of `steps.py` working: `--uv`, `--graphics`, `--no-questions`, `--fresh` and `--only-check`.
-- **Update** replaces the program files, keeps `venv` and the earlier graphics choice. **Full Reinstall** also makes `venv` again.
+- **Update** replaces the program files, and keeps `venv` and the earlier graphics choice. That choice is in `graphics-choice.txt`,
+  and is only replaced when it does not work on the card. **Full Reinstall** also makes `venv` again.
 - When a file cannot be replaced, the old version is put back.
-- The player's own files are in `%USERPROFILE%\.khazad-voice-tts`. The installer never touches them. It also keeps an old `data/`.
-- uv has a fixed version, and its checksum is in `bootstrap.py`. To use a newer one, change `UV_URL` and take `UV_SHA256` from the
+- The player's own files are in `%USERPROFILE%\.khazad-voice-tts`. The installer does not replace or remove them. It only
+  adds sentence data and the voice model. It also keeps an old `data/`.
+- uv has a fixed version, and its checksum is in `bootstrap.py`. To use a newer one, change `UV_VERSION` and take `UV_SHA256` from the
   same address with `.sha256` behind it.
 - When Python cannot download something, it tries `curl` of Windows, which knows more certificates.
 

@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import NamedTuple, Optional
 
 CPU = 4
+CHOICE_FILE = "graphics-choice.txt"  # In the install folder
 
 
 class Choice(NamedTuple):
@@ -78,8 +79,28 @@ def suggest(card: Optional[Card]) -> int:
     return 2 if driver and int(driver.group()) >= 560 else 1
 
 
-def installed_choice(folder: Path) -> Optional[int]:
-    """The choice of an earlier installation. The version of torch ends with it, such as ``torch-2.5.1+cu121``."""
+def fits(choice: int, card: Optional[Card]) -> bool:
+    """Whether torch for this choice works on this card. Version 3 suggested CUDA 12.8 for every new driver."""
+    if card is None or choice == CPU:
+        return True
+    if suggest(card) == 3:
+        return choice == 3
+    old = r"\bgtx (9|10)\d\d|titan (x|v)|quadro [mpg]"  # Maxwell, Pascal and Volta
+    return choice != 3 or not re.search(old, card.name, re.IGNORECASE)
+
+
+def remember_choice(folder: Path, choice: int) -> None:
+    """An installation that is cut off has no torch yet. The next one must still know what the player chose."""
+    (folder / CHOICE_FILE).write_text(str(choice), encoding="utf-8")
+
+
+def earlier_choice(folder: Path) -> Optional[int]:
+    """The choice of an earlier installation, also of version 3. Its torch says it, such as ``torch-2.5.1+cu121``."""
+    file = folder / CHOICE_FILE
+    if file.exists():
+        text = file.read_text(encoding="utf-8", errors="replace").strip()
+        if text in map(str, CHOICES):
+            return int(text)
     endings = {"cu121": 1, "cu126": 2, "cu128": 3, "cpu": CPU}
     for pattern in ("Lib/site-packages", "lib/python*/site-packages"):  # Windows, Linux
         for found in (folder / "venv").glob(f"{pattern}/torch-*.dist-info"):

@@ -33,6 +33,12 @@ LINUX_PACKAGES = {  # Tesseract, PortAudio and FFmpeg
     "dnf": ("sudo dnf install", "tesseract", "portaudio", "ffmpeg"),
     "pacman": ("sudo pacman -S", "tesseract tesseract-data-eng", "portaudio", "ffmpeg"),
 }
+WINDOWS_SHORTCUTS = [  # Name, arguments, description
+    ("Khazad Voice (Retail)", "main.py --mode retail", "Khazad Voice - Retail Mode"),
+    ("Khazad Voice (Echoes)", "main.py --mode echoes", "Khazad Voice - Echoes of Angmar"),
+    ("Khazad Voice (Static)", "main.py --mode static", "Khazad Voice - Static Quest Window"),
+    ("Khazad Voice Lab", "main.py --voice-lab", "Khazad Voice Lab"),
+]
 
 
 class InstallError(Exception):
@@ -104,6 +110,7 @@ class Installation:
     ):
         self.folder = folder
         self.choice = choice
+        self.device = "cpu" if choice == graphics.CPU else "gpu"
         self.uv = uv
         self.fresh = fresh
         self.sound = sound
@@ -142,7 +149,7 @@ class Installation:
             Step(
                 "Teaching the Runes (sentence data)",
                 self.fetch_sentence_data,
-                "Khazad tries again when it reads the first quest.",
+                "The sentence data was not downloaded. Khazad tries again when it reads the first quest.",
                 required=False,
             ),
             Step(
@@ -155,8 +162,7 @@ class Installation:
 
     def check(self) -> int:
         """Let Khazad test itself, with the voice engine that belongs to the graphics choice."""
-        device = "cpu" if self.choice == graphics.CPU else "gpu"
-        command = [self.python, "main.py", "--check", "--device", device, *([] if self.sound else ["--no-sound"])]
+        command = [self.python, "main.py", "--check", "--device", self.device, *([] if self.sound else ["--no-sound"])]
         return READY if self._run(*command) == 0 else NOT_READY
 
     def _run(self, *command) -> int:
@@ -231,14 +237,16 @@ class Installation:
 
     def fetch_sentence_data(self) -> None:
         self._must_run(
-            self.python, "-c", "from khazad.reading.sentences import split_sentences; split_sentences('One. Two.')"
+            self.python, "-c", "import sys; from khazad.reading.sentences import prepare; sys.exit(not prepare())"
         )
 
     def make_shortcuts(self) -> None:
         # The command `khazad`. With -e it runs the files in this folder, so an update needs no new installation
         command_failed = self._run(*self._pip("install", "--no-deps", "-e", self.folder)) != 0
         if self.windows:
-            self._must_run("powershell", "-NoProfile", "-Command", windows_shortcuts(self.folder, self.python))
+            shortcuts = windows_shortcuts(self.folder, self.python)
+            if self._run("powershell", "-NoProfile", "-Command", shortcuts) != 0:
+                write_batch_files(self.folder, windows_desktop())
         else:
             write_desktop_files(self.folder, Path.home() / ".local" / "share" / "applications")
         if command_failed:
@@ -268,26 +276,38 @@ def write_desktop_files(folder: Path, target: Path) -> None:
         (target / f"{name}.desktop").write_text(text, encoding="utf-8")
 
 
+def windows_desktop() -> Path:
+    """OneDrive can keep the desktop in its own folder."""
+    for home in (os.environ.get("OneDrive"), Path.home()):
+        if home and (Path(home) / "Desktop").is_dir():
+            return Path(home) / "Desktop"
+    raise InstallError("The desktop was not found, so there are no shortcuts.")
+
+
+def write_batch_files(folder: Path, desktop: Path) -> None:
+    """Shortcuts for a computer where PowerShell is not allowed."""
+    for name, arguments, _ in WINDOWS_SHORTCUTS:
+        text = f'@echo off\ntitle {name}\ncd /d "{folder}"\nvenv\\Scripts\\python.exe {arguments}\npause\n'
+        # In the letters that a command window uses. "mbcs" only exists on Windows
+        encoding = "mbcs" if sys.platform == "win32" else "utf-8"
+        with open(str(desktop / f"{name}.bat"), "w", encoding=encoding, newline="\r\n") as file:
+            file.write(text)
+
+
 def windows_shortcuts(folder: Path, python: Path) -> str:
     """The PowerShell commands that make the shortcuts on the desktop."""
 
     def quoted(text) -> str:
         return "'" + str(text).replace("'", "''") + "'"
 
-    shortcuts = [
-        ("Khazad Voice (Retail)", "main.py --mode retail", "Khazad Voice - Retail Mode"),
-        ("Khazad Voice (Echoes)", "main.py --mode echoes", "Khazad Voice - Echoes of Angmar"),
-        ("Khazad Voice (Static)", "main.py --mode static", "Khazad Voice - Static Quest Window"),
-        ("Khazad Voice Lab", "main.py --voice-lab", "Khazad Voice Lab"),
-    ]
     lines = [
         "$ErrorActionPreference = 'Stop'",
         "$shell = New-Object -ComObject WScript.Shell",
         # Asks Windows where the desktop is, because OneDrive can move it
         "$desktop = [Environment]::GetFolderPath('Desktop')",
     ]
-    icon = folder / "logo.ico"  # The Windows program puts it there
-    for name, arguments, description in shortcuts:
+    icon = folder / "logo.ico"
+    for name, arguments, description in WINDOWS_SHORTCUTS:
         lines += [
             f"$link = $shell.CreateShortcut((Join-Path $desktop {quoted(name + '.lnk')}))",
             f"$link.TargetPath = {quoted(python)}",
@@ -321,7 +341,17 @@ def ask_choice(suggestion: int, card: Optional[graphics.Card], ask: Callable[[st
         say(f"'{answer}' is not one of the choices.")
 
 
-def report(result: int, windows: bool = sys.platform == "win32") -> None:
+def pick_choice(folder: Path, card: Optional[graphics.Card], questions: bool) -> int:
+    """The earlier choice stays, unless it does not work on this card."""
+    choice = graphics.earlier_choice(folder)
+    if choice and not graphics.fits(choice, card):
+        say(f"[NOTE] Your earlier choice, {graphics.CHOICES[choice].title}, does not work on {card.name}.")
+        choice = None
+    choice = choice or graphics.suggest(card)
+    return ask_choice(choice, card) if questions else choice
+
+
+def report(result: int, device: str, windows: bool = sys.platform == "win32") -> None:
     """The last message, for a result other than FAILED. That one has been explained already."""
     line = "=" * 50
     if result == READY:
@@ -331,7 +361,7 @@ def report(result: int, windows: bool = sys.platform == "win32") -> None:
         check = r"Windows\check.bat" if windows else "./Linux/check.sh"
         say(f"\n{line}\n     INSTALLED, BUT NOT READY YET\n{line}")
         say("The check above found something that does not work. Do what it says after ->")
-        say(f"Then check again with {check}. You do not need to install again, unless the check says so.")
+        say(f"Then check again with {check} --device {device}. You do not need to install again, unless the check says so.")
 
 
 def main(arguments: Optional[List[str]] = None) -> int:
@@ -346,23 +376,25 @@ def main(arguments: Optional[List[str]] = None) -> int:
 
     try:
         check_python()
-        choice = options.graphics or graphics.installed_choice(PROJECT_ROOT)
-        if options.graphics is None and not options.only_check:
-            card = graphics.find_card()
-            choice = choice or graphics.suggest(card)
-            if not options.no_questions:
-                choice = ask_choice(choice, card)
+        if options.only_check:
+            choice = graphics.earlier_choice(PROJECT_ROOT) or graphics.CPU
+        else:
+            choice = options.graphics or pick_choice(PROJECT_ROOT, graphics.find_card(), not options.no_questions)
+            graphics.remember_choice(PROJECT_ROOT, choice)
         installation = Installation(
-            PROJECT_ROOT, choice or graphics.CPU, uv=options.uv, fresh=options.fresh, sound=not options.no_sound
+            PROJECT_ROOT, choice, uv=options.uv, fresh=options.fresh, sound=not options.no_sound
         )
         result = installation.check() if options.only_check else installation.install()
     except InstallError as error:
         say(f"\n[ERROR] {error}")
         return FAILED
+    except OSError as error:
+        say(f"\n[ERROR] {error}\nCheck that you may write in {PROJECT_ROOT}, and that the disk is not full.")
+        return FAILED
     except KeyboardInterrupt:
         say("\n[ERROR] The installation was stopped. Run the installer again to finish it.")
         return FAILED
-    report(result)
+    report(result, installation.device)
     return result
 
 

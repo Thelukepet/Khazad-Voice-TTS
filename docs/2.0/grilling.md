@@ -259,6 +259,7 @@ ask questions. Each step says whether it failed, and required steps stop the ins
 - For every driver from 570 the old `.exe` suggested CUDA 12.8. Torch for 12.8 no longer supports the GTX 10 series, the card
   of GitHub #37. Now 12.8 is only suggested for the RTX 50 series, and 12.6 for other cards with driver 560 or newer.
 - An update keeps the earlier graphics choice. It used to take the suggestion again, also for a player who chose the CPU.
+  Only a choice that does not work on the card is replaced, such as CUDA 12.8 on a GTX 1070.
 - A first installation refuses a folder with other files. It replaced folders with the same names, such as `docs`.
 - Git is no longer required, because nothing uses it.
 - The command `khazad` is now installed as a link to the folder (`pip install -e`). It used to be a copy that got old.

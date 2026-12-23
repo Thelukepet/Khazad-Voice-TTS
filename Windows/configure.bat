@@ -28,7 +28,7 @@ set /p "ANSWER=Install FFmpeg with winget? (y/n): "
 if /i not "%ANSWER%"=="y" goto :start
 
 winget install -e --id Gyan.FFmpeg
-if errorlevel 1 goto :ffmpeg_failed
+if not "%errorlevel%"=="0" goto :ffmpeg_failed
 echo.
 echo [IMPORTANT] FFmpeg is installed. Close this window and start configure.bat again.
 pause
@@ -41,4 +41,4 @@ echo [NOTE] That did not work. You can install FFmpeg yourself later.
 echo.
 echo [INFO] Starting Voice Lab...
 venv\Scripts\python.exe main.py --voice-lab
-if errorlevel 1 pause
+if not "%errorlevel%"=="0" pause

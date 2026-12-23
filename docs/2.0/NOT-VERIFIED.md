@@ -267,5 +267,7 @@ the `.bat` files did not run at all. Not checked:
     - Press Cancel during the PyTorch download: it stops within seconds. Look in Task Manager that no `uv.exe` is left.
     - Choose a folder with other files, such as Documents itself: it is refused with a message.
     - Press Update after an installation with CPU only: it stays CPU only.
-64. **A release.** After the next tag `v*`, look at the release on GitHub. Expected: `Khazad-Voice-Setup.exe.sha256` is there, and
+64. **Update a real 3.1.0 with the new `.exe`** (with the changed `SOURCE_URL` of step 63). Expected: your own voices and
+    calibration work, and the graphics choice is the one you had.
+65. **A release.** After the next tag `v*`, look at the release on GitHub. Expected: `Khazad-Voice-Setup.exe.sha256` is there, and
     `certutil -hashfile Khazad-Voice-Setup.exe SHA256` gives the same text.

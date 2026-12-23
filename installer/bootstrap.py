@@ -4,6 +4,7 @@ There is no window code here, so tests can run it. After this, steps.py of the d
 Windows program installs a new version in the way that the new version needs.
 """
 
+import contextlib
 import hashlib
 import http.client
 import os
@@ -19,16 +20,25 @@ from typing import Callable, Optional
 SOURCE_URL = "https://github.com/Thelukepet/Khazad-Voice-TTS/archive/refs/heads/main.zip"
 
 # A fixed version. Its makers publish this checksum next to the file, with .sha256 behind the name
-UV_URL = "https://github.com/astral-sh/uv/releases/download/0.14.0/uv-x86_64-pc-windows-msvc.zip"
+UV_VERSION = "0.14.0"
+UV_URL = f"https://github.com/astral-sh/uv/releases/download/{UV_VERSION}/uv-x86_64-pc-windows-msvc.zip"
 UV_SHA256 = "4599e5fcab7f4eb1c1524c2ead0a95f825971b5d32015cdc22477193b4b7e27f"
 
 # An update keeps these in the install folder. Version 3 kept the player's own voices in data
 KEPT = {"venv", "_uv", "data", "__pycache__", ".pytest_cache"}
-WORK_FOLDER = "_download"  # Removed afterwards
+WORK_FOLDER = "_download"  # Removed afterwards. In it, `old` has what the new version replaces
 
 
 class InstallError(Exception):
     """Something went wrong. The text is for the player."""
+
+
+class UpdateError(InstallError):
+    """The new files could not be put in place. ``complete`` tells whether all old files are back."""
+
+    def __init__(self, text: str, complete: bool):
+        super().__init__(text)
+        self.complete = complete
 
 
 class Cancelled(Exception):
@@ -93,9 +103,7 @@ class Runner:
             raise Cancelled
 
 
-def install(
-    folder: Path, runner: Runner, choice: Optional[int] = None, fresh: bool = False, icon: Optional[Path] = None
-) -> int:
+def install(folder: Path, runner: Runner, choice: Optional[int] = None, fresh: bool = False) -> int:
     """Install or update Khazad in this folder. Returns the exit code of steps.py.
 
     Without a choice for the graphics card, steps.py takes the earlier choice or finds one that fits.
@@ -106,8 +114,6 @@ def install(
     if runner.run([uv, "python", "install", "3.12"]) != 0:
         raise InstallError("Python 3.12 could not be installed. Check your internet connection and try again.")
     fetch_source(folder, runner)
-    if icon:
-        shutil.copyfile(icon, folder / "logo.ico")  # For the shortcuts
 
     command = [uv, "run", "--no-project", "--python", "3.12", folder / "installer" / "steps.py", "--uv", uv]
     command += ["--no-questions"] if choice is None else ["--graphics", choice]
@@ -120,8 +126,8 @@ def check_again(folder: Path, runner: Runner) -> int:
 
 
 def is_installed(folder: Path) -> bool:
-    """Whether this is a folder of Khazad. Version 3 had its code in src."""
-    return (folder / "main.py").exists() and any((folder / name).is_dir() for name in ("khazad", "src"))
+    """Whether this is a folder of Khazad, also when an update stopped halfway. Version 3 had its code in src."""
+    return sum((folder / name).exists() for name in ("main.py", "khazad", "src", "venv")) >= 2
 
 
 def check_folder(folder: Path) -> None:
@@ -142,10 +148,11 @@ def get_uv(folder: Path, runner: Runner) -> Path:
     present = shutil.which("uv")
     if present:
         return Path(present)
-    uv = folder / "_uv" / "uv.exe"
+    # Not directly in _uv: version 3 put a file there without checking it
+    uv = folder / "_uv" / UV_VERSION / "uv.exe"
     if not uv.exists():
         file = uv.with_name("uv.zip")
-        file.parent.mkdir(exist_ok=True)
+        file.parent.mkdir(parents=True, exist_ok=True)
         try:
             download(UV_URL, file, runner, sha256=UV_SHA256)
             unpack(file, uv.parent)
@@ -157,8 +164,13 @@ def get_uv(folder: Path, runner: Runner) -> Path:
 def fetch_source(folder: Path, runner: Runner) -> None:
     """Download Khazad and put it in the folder. The old version stays when something goes wrong."""
     work = folder / WORK_FOLDER
-    remove(work)
+    missing = put_back(work / "old", folder)  # When the last update was cut off
+    if missing:
+        raise InstallError(f"{', '.join(missing)} in {work / 'old'} cannot be moved. Close Khazad and try again.")
+    if work.exists():
+        shutil.rmtree(work)
     work.mkdir()
+    keep = False
     try:
         download(SOURCE_URL, work / "source.zip", runner)
         unpack(work / "source.zip", work / "new")
@@ -168,14 +180,30 @@ def fetch_source(folder: Path, runner: Runner) -> None:
             raise InstallError("The download does not contain Khazad. Try again later.")
         runner.stop_if_cancelled()
         replace_files(roots[0], folder, work / "old")
+    except UpdateError as error:
+        keep = not error.complete  # Then it has the only copy of some old files
+        raise
     finally:
-        shutil.rmtree(work, ignore_errors=True)
+        if not keep:
+            shutil.rmtree(work, ignore_errors=True)
+
+
+def put_back(old: Path, folder: Path) -> list:
+    """Move what is in `old` to the folder. What has a new version there stays in `old`.
+
+    Returns the names that are still missing in the folder.
+    """
+    for item in list(old.iterdir()) if old.exists() else ():
+        if not (folder / item.name).exists():
+            with contextlib.suppress(OSError):
+                item.rename(folder / item.name)
+    return sorted(item.name for item in old.iterdir() if not (folder / item.name).exists()) if old.exists() else []
 
 
 def replace_files(new: Path, folder: Path, old: Path) -> None:
     """Move the new files to the folder, and what they replace to `old`. When one fails, all old files are put back."""
     old.mkdir()
-    replaced, added = [], []
+    added = []
     try:
         for item in sorted(new.iterdir()):
             target = folder / item.name
@@ -183,17 +211,21 @@ def replace_files(new: Path, folder: Path, old: Path) -> None:
                 continue
             if target.exists():
                 target.rename(old / item.name)
-                replaced.append(item.name)
             item.rename(target)
             added.append(item.name)
     except OSError as error:
         for name in added:
-            (folder / name).rename(new / name)
-        for name in replaced:
-            (old / name).rename(folder / name)
-        raise InstallError(
+            with contextlib.suppress(OSError):  # The others must still be put back
+                (folder / name).rename(new / name)
+        put_back(old, folder)
+        left = sorted(path.name for path in old.iterdir())
+        result = "Your old version is still there."
+        if left:
+            result = f"Not everything could be put back ({', '.join(left)}). The next try does that first."
+        raise UpdateError(
             f"The files could not be replaced: {error}\nClose Khazad and every window that shows its folder. Then try "
-            "again. Your old version is still there."
+            f"again. {result}",
+            complete=not left,
         ) from error
 
 
@@ -225,8 +257,3 @@ def unpack(file: Path, target: Path) -> None:
             archive.extractall(target)
     except zipfile.BadZipFile as error:
         raise InstallError("The download is damaged. Try again.") from error
-
-
-def remove(folder: Path) -> None:
-    if folder.exists():
-        shutil.rmtree(folder)

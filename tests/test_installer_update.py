@@ -149,6 +149,41 @@ def test_a_file_that_is_in_use_puts_the_old_version_back(folder, source, runner,
     assert _files(folder) == INSTALLED
 
 
+def test_what_cannot_be_put_back_is_put_back_by_the_next_try(folder, source, runner, monkeypatch):
+    """A virus scanner holds a new file just when the old version is put back."""
+    rename = Path.rename
+
+    def locked(self, target):
+        if self == folder / "main.py" or (self == folder / "khazad" and "new" in Path(target).parts):
+            raise PermissionError("in use")
+        return rename(self, target)
+
+    monkeypatch.setattr(Path, "rename", locked)
+    with pytest.raises(bootstrap.InstallError, match=r"could be put back \(khazad\)"):
+        bootstrap.fetch_source(folder, runner)
+    assert (folder / bootstrap.WORK_FOLDER / "old" / "khazad" / "removed_module.py").read_text() == "old"
+
+    monkeypatch.undo()
+    monkeypatch.setattr(bootstrap, "SOURCE_URL", source.as_uri())
+    bootstrap.fetch_source(folder, runner)
+
+    assert (folder / "khazad" / "app" / "narrator.py").read_text() == "new"
+    assert not (folder / bootstrap.WORK_FOLDER).exists()
+
+
+def test_an_update_that_was_cut_off_is_undone_by_the_next_try(folder, source, runner):
+    old = folder / bootstrap.WORK_FOLDER / "old"
+    old.mkdir(parents=True)
+    (folder / "main.py").rename(old / "main.py")
+    source.write_bytes(b"no internet")
+
+    bootstrap.check_folder(folder)
+    with pytest.raises(bootstrap.InstallError):
+        bootstrap.fetch_source(folder, runner)
+
+    assert _files(folder) == INSTALLED
+
+
 def test_a_folder_with_other_files_is_refused(tmp_path, folder):
     bootstrap.check_folder(folder)
     bootstrap.check_folder(tmp_path / "new folder")
@@ -182,6 +217,14 @@ def test_uv_is_used_when_its_checksum_is_right(tmp_path, runner, no_uv, monkeypa
     assert [path.name for path in uv.parent.iterdir()] == ["uv.exe"]
 
 
+def test_the_unchecked_uv_of_version_3_is_not_used(folder, runner, no_uv, monkeypatch):
+    monkeypatch.setattr(bootstrap, "UV_URL", (folder / "nothing.zip").as_uri())
+    monkeypatch.setattr(bootstrap.shutil, "which", lambda name: None)
+
+    with pytest.raises(bootstrap.InstallError, match="download failed"):
+        bootstrap.get_uv(folder, runner)
+
+
 def test_uv_with_another_checksum_is_refused(tmp_path, runner, no_uv, monkeypatch):
     _zip(tmp_path / "uv.zip", {"uv.exe": "something else"}, root="")
     monkeypatch.setattr(bootstrap, "UV_URL", (tmp_path / "uv.zip").as_uri())
@@ -189,7 +232,7 @@ def test_uv_with_another_checksum_is_refused(tmp_path, runner, no_uv, monkeypatc
     with pytest.raises(bootstrap.InstallError, match="not the expected one"):
         bootstrap.get_uv(tmp_path, runner)
 
-    assert list((tmp_path / "_uv").iterdir()) == []
+    assert not [path for path in (tmp_path / "_uv").rglob("*") if path.is_file()]
 
 
 def test_curl_is_tried_when_python_cannot_download(tmp_path, runner, monkeypatch):
@@ -230,14 +273,12 @@ def imitated(runner, monkeypatch, source):
 
 def test_a_new_installation_runs_the_downloaded_steps(tmp_path, runner, imitated):
     folder = tmp_path / "new" / "Khazad"
-    icon = tmp_path / "logo.ico"
-    icon.write_text("icon")
 
-    assert bootstrap.install(folder, runner, choice=2, fresh=True, icon=icon) == 3
+    assert bootstrap.install(folder, runner, choice=2, fresh=True) == 3
 
     assert imitated[-1][-5:] == ["--uv", "uv", "--graphics", "2", "--fresh"]
     assert str(folder / "installer" / "steps.py") in imitated[-1]
-    assert (folder / "logo.ico").read_text() == "icon"
+    assert (folder / "main.py").read_text() == "new"
 
 
 def test_an_update_asks_nothing_and_keeps_the_environment(folder, runner, imitated):
@@ -353,6 +394,24 @@ def test_every_error_reaches_the_last_window(window, monkeypatch, error):
     window._start_install()
 
     assert _title(window) == "Installation Failed"
+
+
+def test_a_check_that_is_cancelled_can_be_done_again(window, monkeypatch):
+    def cancelled(*args):
+        raise bootstrap.Cancelled
+
+    monkeypatch.setattr(window.setup.bootstrap, "check_again", cancelled)
+
+    window._start_check()
+
+    assert _title(window) == "Installed, But Not Ready Yet"
+
+
+def test_closing_the_window_stops_the_installation(window):
+    window._close()
+
+    assert window._runner.cancelled
+    window.root.destroy.assert_called_once()
 
 
 def test_a_wrong_folder_is_refused_before_the_next_window(window, tmp_path):

@@ -55,7 +55,7 @@ def installation(commands, tmp_path, monkeypatch):
 def test_everything_goes_right(installation, commands):
     assert installation(choice=2).install() == steps.READY
 
-    order = ["-m venv", "torch==2.12.0+cu126", "requirements.txt", "split_sentences", "--check --device gpu"]
+    order = ["-m venv", "torch==2.12.0+cu126", "requirements.txt", "sentences import prepare", "--check --device gpu"]
     places = [commands.position(text) for text in order]
     assert None not in places and places == sorted(places)
 
@@ -71,7 +71,7 @@ def test_a_required_step_that_fails_stops_the_installation(installation, command
     assert re.search(r"\[ERROR\] The installation failed at step \d: .+\nThis command failed with code 1: .+\n.+", text)
 
 
-@pytest.mark.parametrize("command", ["uninstall", "split_sentences", "--no-deps -e", "install --upgrade pip"])
+@pytest.mark.parametrize("command", ["uninstall", "sentences import prepare", "--no-deps -e", "install --upgrade pip"])
 def test_a_step_that_khazad_can_do_without_does_not_stop_it(installation, commands, command):
     commands.failing = [command]
 
@@ -85,14 +85,15 @@ def test_the_check_decides_the_result(installation, commands):
 
 
 def test_complete_is_only_said_after_a_good_check(capsys):
-    steps.report(steps.READY)
+    steps.report(steps.READY, "cpu")
     assert "INSTALLATION COMPLETE" in capsys.readouterr().out
 
-    steps.report(steps.NOT_READY)
+    steps.report(steps.NOT_READY, "gpu")
     text = capsys.readouterr().out
     assert "COMPLETE" not in text and "NOT READY" in text
+    assert "--device gpu" in text  # Otherwise the next check can test the other voice engine
 
-    steps.report(steps.FAILED)
+    steps.report(steps.FAILED, "cpu")
     assert "COMPLETE" not in capsys.readouterr().out
 
 
@@ -188,16 +189,45 @@ def test_without_anybody_to_answer_the_suggestion_is_taken():
     assert steps.ask_choice(1, None, ask=nobody) == 1
 
 
-@pytest.mark.parametrize("earlier, expected", [(4, 4), (None, 2)])
-def test_an_update_keeps_the_earlier_choice(monkeypatch, earlier, expected):
-    """Also when there is a graphics card that fits something else."""
-    chosen = []
-    monkeypatch.setattr(steps.graphics, "installed_choice", lambda folder: earlier)
-    monkeypatch.setattr(steps.graphics, "find_card", lambda: graphics.Card("NVIDIA GeForce RTX 4070", "566.03"))
-    monkeypatch.setattr(steps.Installation, "install", lambda self: chosen.append(self.choice) or steps.READY)
+@pytest.mark.parametrize(
+    "card, earlier, expected",
+    [
+        ("RTX 4070", 4, 4),
+        ("RTX 4070", 3, 3),
+        ("RTX 4070", None, 2),
+        ("GTX 1070", 3, 2),  # What version 3 suggested. Its torch does not work on this card (issue 37)
+        ("RTX 5070", 1, 3),  # A new card
+        ("RTX 5070", 4, 4),
+    ],
+)
+def test_an_update_keeps_an_earlier_choice_that_works(tmp_path, card, earlier, expected):
+    if earlier:
+        graphics.remember_choice(tmp_path, earlier)
 
-    assert steps.main(["--no-questions"]) == steps.READY
-    assert chosen == [expected]
+    assert steps.pick_choice(tmp_path, graphics.Card(card, "576.02"), questions=False) == expected
+
+
+def test_without_a_card_the_earlier_choice_stays(tmp_path):
+    """The card is not always found, for example when nvidia-smi is missing."""
+    graphics.remember_choice(tmp_path, 3)
+
+    assert steps.pick_choice(tmp_path, None, questions=False) == 3
+
+
+@pytest.mark.parametrize("result", [steps.READY, steps.FAILED])
+def test_the_choice_is_remembered_when_the_installation_stops(tmp_path, monkeypatch, result):
+    monkeypatch.setattr(steps, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(steps, "check_python", lambda: None)
+    monkeypatch.setattr(steps.Installation, "install", lambda self: result)
+
+    assert steps.main(["--graphics", "4"]) == result
+    assert graphics.earlier_choice(tmp_path) == 4
+
+
+def test_a_damaged_choice_is_ignored(tmp_path):
+    (tmp_path / graphics.CHOICE_FILE).write_text("nine")
+
+    assert graphics.earlier_choice(tmp_path) is None
 
 
 @pytest.mark.parametrize(
@@ -237,7 +267,7 @@ def test_the_card_is_found_with_nvidia_smi_or_with_windows_itself(monkeypatch):
 def test_the_earlier_choice_is_read_from_torch(tmp_path, packages, version, choice):
     (tmp_path / "venv" / packages / f"torch-{version}.dist-info").mkdir(parents=True)
 
-    assert graphics.installed_choice(tmp_path) == choice
+    assert graphics.earlier_choice(tmp_path) == choice
 
 
 def test_every_choice_has_its_own_torch():
@@ -274,6 +304,19 @@ def test_the_windows_desktop_gets_four_shortcuts(tmp_path):
     assert steps.windows_shortcuts(folder, folder / "python.exe").count("IconLocation") == 4
 
 
+def test_without_powershell_the_desktop_gets_batch_files(installation, commands, monkeypatch, tmp_path):
+    desktop = tmp_path / "OneDrive" / "Desktop"
+    desktop.mkdir(parents=True)
+    monkeypatch.setenv("OneDrive", str(tmp_path / "OneDrive"))
+    commands.failing = ["powershell -NoProfile"]
+
+    assert installation(platform="win32").install() == steps.READY
+
+    assert len(list(desktop.glob("*.bat"))) == 4
+    text = (desktop / "Khazad Voice Lab.bat").read_text(encoding="utf-8")
+    assert f'cd /d "{tmp_path / "Khazad"}"' in text and "python.exe main.py --voice-lab" in text
+
+
 def test_windows_commands_use_the_windows_folders(installation, commands, monkeypatch):
     monkeypatch.setattr(steps.shutil, "which", lambda name: None)
 
@@ -308,6 +351,12 @@ def test_batch_files_have_no_loose_ampersand_in_the_title():
     for file in (PROJECT_ROOT / "Windows").glob("*.bat"):
         for line in file.read_text(encoding="utf-8").splitlines():
             assert not (line.lower().startswith("title") and "&" in line), file.name
+
+
+def test_batch_files_see_negative_exit_codes():
+    """winget and crashes give those, and `if errorlevel 1` misses them. `where` never does."""
+    for file in (PROJECT_ROOT / "Windows").glob("*.bat"):
+        assert not re.search(r"^if errorlevel", file.read_text(encoding="utf-8"), re.M), file.name
 
 
 def test_batch_files_only_jump_to_labels_that_exist():

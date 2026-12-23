@@ -10,4 +10,6 @@ exit /b 1
 
 :check
 venv\Scripts\python.exe main.py --check %*
+set "RESULT=%errorlevel%"
 pause
+exit /b %RESULT%

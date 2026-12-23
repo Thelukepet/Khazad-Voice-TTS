@@ -22,6 +22,8 @@ for %%v in (3.10 3.11 3.12) do (
 if defined PYTHON_CMD goto :install
 python --version >nul 2>&1 && set "PYTHON_CMD=python"
 if defined PYTHON_CMD goto :install
+py --version >nul 2>&1 && set "PYTHON_CMD=py"
+if defined PYTHON_CMD goto :install
 
 echo [ERROR] Python is not installed, or not in PATH.
 echo Install Python 3.12 and tick "Add to PATH":

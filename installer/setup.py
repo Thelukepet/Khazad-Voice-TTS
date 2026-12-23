@@ -82,6 +82,8 @@ class InstallerApp:
             except Exception:
                 pass
 
+        self.root.protocol("WM_DELETE_WINDOW", self._close)
+
         # Build UI
         self._build_ui()
         self._show_welcome()
@@ -181,7 +183,7 @@ class InstallerApp:
         f = self.content
 
         # Check for existing installation
-        existing_path = Path(self.install_dir.get())
+        existing_path = self._folder()
         has_existing = bootstrap.is_installed(existing_path)
 
         if has_existing:
@@ -494,25 +496,23 @@ class InstallerApp:
         folder, choice = self._folder(), self.gpu_choice.get()
         fresh = bootstrap.is_installed(folder)  # Full Reinstall
         self._is_update = False
-        self._show_progress(
-            "Installing...", lambda runner: bootstrap.install(folder, runner, choice, fresh, self._find_icon())
-        )
+        self._show_progress("Installing...", lambda runner: bootstrap.install(folder, runner, choice=choice, fresh=fresh))
 
     def _start_update(self):
         folder = self._folder()
         self._is_update = True
         # Without a choice, so that the earlier choice for the graphics card stays
-        self._show_progress("Updating...", lambda runner: bootstrap.install(folder, runner, icon=self._find_icon()))
+        self._show_progress("Updating...", lambda runner: bootstrap.install(folder, runner))
 
     def _start_check(self):
         folder = self._folder()
-        self._show_progress("Checking...", lambda runner: bootstrap.check_again(folder, runner))
+        self._show_progress("Checking...", lambda runner: bootstrap.check_again(folder, runner), installed=True)
 
     def _folder(self) -> Path:
         return Path(self.install_dir.get().strip())
 
-    def _show_progress(self, title: str, work: Callable[[bootstrap.Runner], int]):
-        """Show the log, and do the work in the background."""
+    def _show_progress(self, title: str, work: Callable[[bootstrap.Runner], int], installed: bool = False):
+        """Show the log, and do the work in the background. ``installed``: only the check is done again."""
         self.current_step = 3
         self._clear_content()
         self._show_back(False)
@@ -585,22 +585,22 @@ class InstallerApp:
 
         self._output = []
         self._runner = bootstrap.Runner(self._log)
-        threading.Thread(target=self._work, args=(work, self._runner), daemon=True).start()
+        threading.Thread(target=self._work, args=(work, self._runner, installed), daemon=True).start()
 
-    def _work(self, work: Callable[[bootstrap.Runner], int], runner: bootstrap.Runner):
+    def _work(self, work: Callable[[bootstrap.Runner], int], runner: bootstrap.Runner, installed: bool):
         """Runs in the background."""
         message = ""
         try:
             result = work(runner)
         except bootstrap.Cancelled:
-            result, message = None, "The installation was cancelled. Run it again to finish it."
+            result, message = None, "You cancelled it. Do it again to finish."
         except Exception as error:  # Whatever happens, the player must see it
             result, message = None, str(error) or type(error).__name__
-        self.root.after(0, lambda: self._show_complete(result, message))
+        self.root.after(0, lambda: self._show_complete(result, message, installed))
 
     # ─── Step 5 — Complete ────────────────────────────────────────────────
 
-    def _show_complete(self, result: Optional[int], message: str = ""):
+    def _show_complete(self, result: Optional[int], message: str = "", installed: bool = False):
         """The last screen. ``result`` is the exit code of steps.py, or None when that did not run."""
         success = result == READY
         self.current_step = 4
@@ -696,12 +696,12 @@ class InstallerApp:
                 tk.Button(
                     cal_btn_frame,
                     text="Calibrate Static (Fallback)",
-                    command=lambda: self._launch_app("calibrate_static"),
+                    command=lambda: self._launch_app("--calibrate", "static"),
                     **cal_btn_style,
                 ).pack(side=tk.LEFT, padx=(0, 8))
 
                 # Show install path for future re-calibration
-                install_path = Path(self.install_dir.get())
+                install_path = self._folder()
                 tk.Label(
                     cal_frame,
                     text=(
@@ -735,31 +735,31 @@ class InstallerApp:
             tk.Button(
                 btn_frame,
                 text="Launch Retail Mode",
-                command=lambda: self._launch_app("retail"),
+                command=lambda: self._launch_app("--mode", "retail"),
                 **launch_btn_style,
             ).pack(side=tk.LEFT, padx=8)
 
             tk.Button(
                 btn_frame,
                 text="Launch Echoes of Angmar",
-                command=lambda: self._launch_app("echoes"),
+                command=lambda: self._launch_app("--mode", "echoes"),
                 **launch_btn_style,
             ).pack(side=tk.LEFT, padx=8)
 
             tk.Button(
                 btn_frame,
                 text="Voice Lab",
-                command=lambda: self._launch_app("lab"),
+                command=lambda: self._launch_app("--voice-lab"),
                 **launch_btn_style,
             ).pack(side=tk.LEFT, padx=8)
 
             # Footer note
-            install_path = Path(self.install_dir.get())
+            install_path = self._folder()
             tk.Label(
                 f,
                 text=(
                     f"Installed to: {install_path}\n"
-                    "Desktop shortcuts created.\n"
+                    f"Start Khazad with a shortcut on your desktop, or in {install_path}\\Windows\n"
                     "Visit github.com/thelukepet/Khazad-Voice-TTS for help."
                 ),
                 font=("Consolas", 8),
@@ -768,13 +768,13 @@ class InstallerApp:
                 justify=tk.CENTER,
             ).pack(pady=(6, 0))
         else:
-            self._show_problem(result == NOT_READY, message)
+            self._show_problem(installed or result == NOT_READY, message)
 
     def _show_problem(self, installed: bool, message: str):
         """Say what is wrong, with the end of the log. When only the check failed, it can be done again."""
         title = "Installed, But Not Ready Yet" if installed else "Installation Failed"
         if installed:
-            message = "Something does not work yet. Do what the text says after ->, and then check again."
+            message = message or "Something does not work yet. Do what the text says after ->, and then check again."
         self.step_label.config(text=title)
         self.btn_next.config(text="Close", state=tk.NORMAL, bg=FG_RED)
 
@@ -829,6 +829,11 @@ class InstallerApp:
         elif self.current_step == 4:
             self.root.destroy()
 
+    def _close(self):
+        """Also stops the installation, which would otherwise go on without a window."""
+        self._runner.cancel()
+        self.root.destroy()
+
     def _check_location(self):
         """Go on when Khazad can be installed in this folder. Otherwise say why not."""
         try:
@@ -871,41 +876,16 @@ class InstallerApp:
             self.status_label.config(text=f"Step {number} of {count}: {name}")
             self.progress["value"] = 100 * int(number) / (int(count) + 1)
 
-    @staticmethod
-    def _find_icon() -> Optional[Path]:
-        """logo.ico, which is made when the .exe is built."""
-        icon = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "logo.ico"
-        return icon if icon.exists() else None
-
     # ─── App Launcher ─────────────────────────────────────────────────────
 
-    def _launch_app(self, mode: str):
-        """Launch the installed application in a new process."""
-        install_path = Path(self.install_dir.get())
-        python_exe = str(install_path / "venv" / "Scripts" / "python.exe")
-
-        if mode == "lab":
-            script = str(install_path / "main.py")
-            subprocess.Popen(
-                [python_exe, script, "--voice-lab"],
-                cwd=str(install_path),
-                creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0),
-            )
-        elif mode.startswith("calibrate_"):
-            cal_mode = mode.replace("calibrate_", "")
-            script = str(install_path / "main.py")
-            subprocess.Popen(
-                [python_exe, script, "--calibrate", cal_mode],
-                cwd=str(install_path),
-                creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0),
-            )
-        else:
-            script = str(install_path / "main.py")
-            subprocess.Popen(
-                [python_exe, script, "--mode", mode],
-                cwd=str(install_path),
-                creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0),
-            )
+    def _launch_app(self, *arguments: str):
+        """Start the installed Khazad in its own window."""
+        folder = self._folder()
+        subprocess.Popen(
+            [str(folder / "venv" / "Scripts" / "python.exe"), "main.py", *arguments],
+            cwd=str(folder),
+            creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0),
+        )
 
 
 # ─── Entry Point ──────────────────────────────────────────────────────────────
