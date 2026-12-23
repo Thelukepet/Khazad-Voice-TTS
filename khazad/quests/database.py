@@ -24,6 +24,9 @@ log = setup_logger("DATABASE")
 # at least 0.93 and a wrong one at most 0.43. On the Echoes screenshots a wrong one scores at most 0.52.
 MINIMUM_SCORE = 0.6
 
+# The game has a few texts where the name of the NPC was never filled in
+_NAME_MISSING = "I NEED A NAME"
+
 
 @dataclass(frozen=True)
 class Passage:
@@ -113,7 +116,9 @@ class NPCDatabaseSQLite:
             text = remove_markup(text)
             compare_texts = tuple(self._without_identity(version).lower() for version in all_versions(text))
             self._passages_by_title.setdefault(key, []).append(
-                Passage(quest_id, title, text_type, npc_name, text, compare_texts)
+                Passage(
+                    quest_id, title, text_type, None if npc_name == _NAME_MISSING else npc_name, text, compare_texts
+                )
             )
             passage_count += 1
 

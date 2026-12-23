@@ -1,6 +1,7 @@
 """Chooses a voice for an NPC, and keeps to that choice."""
 
 from pathlib import Path
+from typing import Optional
 
 from khazad.settings.logs import setup_logger
 from khazad.voices.library import is_library_complete
@@ -28,62 +29,27 @@ class VoiceChooser:
         self._prune_stale_voices()
         log.info(f"Loaded memory for mode: {mode} | Backend: {self.backend_id}")
 
-    def choose(self, npc_name: str) -> VoiceSelection:
+    def choose(self, npc_name: Optional[str]) -> VoiceSelection:
+        """The voice for an NPC: the remembered one, else a random one that fits its race and gender.
+
+        Without a name, or when the database does not know the NPC, it is the narrator voice. That is not remembered,
+        so the NPC gets its own voice once the database knows it.
         """
-        Determines the appropriate Voice ID for a given NPC.
+        if not npc_name:
+            return self._narrator()
 
-        Logic:
-        1. Check memory cache.
-        2. If new, look up Race/Gender in DB.
-        3. If unknown, use the narrator voice and do not remember it.
-        4. Select a random consistent voice based on tags.
-        5. Save to memory.
-
-        Parameters
-        ----------
-        npc_name : str
-            The name of the NPC.
-
-        Returns
-        -------
-        VoiceSelection
-            A VoiceSelection object containing voice_id, category, and metadata.
-        """
         key = npc_name.lower()
+        remembered = self._remembered(key, npc_name)
+        if remembered and not _is_narrator(remembered.category):
+            return remembered
 
-        if key in self.memory:
-            entry = self.memory[key]
-            # The voice stays the same, but its id changes when recordings are added or removed
-            current_id = self._current_voice_id(entry)
-            if current_id is None:
-                log.info(f"Voice for '{key}' no longer exists - re-assigning")
-            else:
-                if current_id != entry["voice_id"]:
-                    entry["voice_id"] = current_id
-                    self._save()
-                return VoiceSelection(
-                    voice_id=current_id,
-                    category=entry.get("category", ""),
-                    npc_name=entry.get("name", npc_name),
-                    race=entry.get("race", ""),
-                    gender=entry.get("gender", ""),
-                )
-
-        # New NPC - look up in database
         gender, race, matched_name = self.db.lookup(npc_name)
         if not gender or not race:
-            # Not remembered, so the NPC gets its own voice once the database knows it
-            voice_id, category = self.tts.pick_default_voice()
-            return VoiceSelection(
-                voice_id=voice_id,
-                category=category,
-                npc_name="Narrator",
-                race="Narrator",
-                gender="Narrator",
-                is_default=True,
-            )
+            return remembered or self._narrator()
 
         voice_id, category = self.tts.pick_voice(gender, race)
+        if remembered and _is_narrator(category):
+            return remembered
         entry = {
             "name": matched_name,
             "race": race,
@@ -112,6 +78,38 @@ class VoiceChooser:
             gender=gender,
         )
 
+    def _narrator(self) -> VoiceSelection:
+        voice_id, category = self.tts.pick_default_voice()
+        return VoiceSelection(
+            voice_id=voice_id,
+            category=category,
+            npc_name="Narrator",
+            race="Narrator",
+            gender="Narrator",
+            is_default=True,
+        )
+
+    def _remembered(self, key: str, npc_name: str) -> Optional[VoiceSelection]:
+        """The remembered voice. None when there is none, or when it no longer exists."""
+        entry = self.memory.get(key)
+        if entry is None:
+            return None
+        # The voice stays the same, but its id changes when recordings are added or removed
+        current_id = self._current_voice_id(entry)
+        if current_id is None:
+            log.info(f"Voice for '{key}' no longer exists - re-assigning")
+            return None
+        if current_id != entry["voice_id"]:
+            entry["voice_id"] = current_id
+            self._save()
+        return VoiceSelection(
+            voice_id=current_id,
+            category=entry.get("category") or current_id.partition("|")[0],
+            npc_name=entry.get("name", npc_name),
+            race=entry.get("race", ""),
+            gender=entry.get("gender", ""),
+        )
+
     def _save(self) -> None:
         save_voice_memory(self.memory, self.mode, self.backend_id)
 
@@ -130,8 +128,10 @@ class VoiceChooser:
         # Filename-based resolution: stable across library changes
         if library and entry.get("voice_file"):
             wanted = Path(entry["voice_file"]).name
-            for category, voices in library.items():
-                for sample in voices:
+            # Two groups can have a file with the same name. The group it was in goes first
+            group = voice_id.partition("|")[0]
+            for category in sorted(library, key=lambda category: category != group):
+                for sample in library[category]:
                     if Path(sample["audio"]).name == wanted:
                         return f"{category}|{sample['id']}"
             return None  # source file is gone - stale
@@ -177,3 +177,8 @@ class VoiceChooser:
             del self.memory[key]
         if stale:
             self._save()
+
+
+def _is_narrator(category: str) -> bool:
+    """The NPC has no voice of its own: "fallback" was used when there was no voice for it."""
+    return category in ("narrator", "fallback", "default")

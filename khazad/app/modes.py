@@ -5,11 +5,11 @@ import sys
 import threading
 import time
 from pathlib import Path
+from typing import Optional
 
 # > Local Dependencies
 from khazad.app.narrator import NarratorEngine
 from khazad.quests.database import NPCDatabaseSQLite
-from khazad.reading.reader import NOBODY_CLICKED
 from khazad.screen.grab import take_screenshot
 from khazad.screen.layout import static_box_is_drawn
 from khazad.settings.config import ConfigManager
@@ -84,7 +84,7 @@ class Session:
         self._waiting = None
         self._cancelled = False
 
-        self._last_clicked = (NOBODY_CLICKED, 0.0)  # The last NPC and when
+        self._last_clicked = (None, 0.0)  # The last NPC and when
         self._last_read = ("", 0.0)  # The NPC of the last automatic reading and when it ended
         self._window_seen = False
 
@@ -202,18 +202,19 @@ class Session:
                 self._keep_recent(name)
         print("Ready.")
 
-    def _recent_npc(self) -> str:
+    def _recent_npc(self) -> Optional[str]:
+        """The NPC that was clicked last. None after a while, because the window can be from someone else."""
         name, clicked = self._last_clicked
         age = time.time() - clicked
-        if name != NOBODY_CLICKED and age <= self._npc_name_max_age:
+        if name and age <= self._npc_name_max_age:
             log.info(f"Using tracked NPC: {name}")
             return name
         if clicked:
             log.info(f"NPC name stale ({age:.1f}s old), falling back to narrator")
-        return NOBODY_CLICKED
+        return None
 
-    def _keep_recent(self, name: str) -> None:
-        if name != NOBODY_CLICKED and name == self._last_clicked[0]:
+    def _keep_recent(self, name: Optional[str]) -> None:
+        if name and name == self._last_clicked[0]:
             self._last_clicked = (name, time.time())
 
     def _read_npc(self, name: str) -> None:

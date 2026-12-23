@@ -32,12 +32,13 @@ Line numbers are for `f7072a5`. Since ticket #2 most faults have a test that fai
 | B4 | `<rgb=#FFFF00>` is spoken for 227 text parts. The cleanup pattern misses markup that spans lines. Seen on the screenshot "Difficulty 1: Adventurous". Fixed in ticket #8 | Ran | |
 | B5 | OCR cleanup breaks good text: `'Tis` becomes `'Iis`, `'let` becomes `Iet`, `1 piece of Ore` becomes `I piece of Orc`. Fixed in ticket #8 | Ran | #21 |
 | B6 | 55 text parts contain `${PLAYER:she[f]\|he}` style choices that are never resolved. Fixed in ticket #8 | Ran (counts) | |
-| B7 | **35% of NPCs (2,216 of 6,373) get the narrator voice on GPU**, because races like `Men`, `Race of Man`, `Beorning` have no voice folder (`omnivoice.py:92`). Kokoro does map most of them | Ran (counts), not on a GPU | #23 |
+| B7 | **35% of NPCs (2,216 of 6,373) get the narrator voice on GPU**, because races like `Men`, `Race of Man`, `Beorning` have no voice folder (`omnivoice.py:92`). Kokoro does map most of them. Fixed in ticket #12: 121 are left, on purpose | Ran (counts), not on a GPU | #23 |
 | B8 | Kokoro voices are saved in the OmniVoice file (`engine.py:321,377,417`). They are forgotten at the next start, and they overwrite the OmniVoice voices. Fixed in ticket #4 | Ran | #5 |
 | B9 | One quest window is matched to one text part. **Earlier review overstated this:** all 23 matched retail screenshots showed one part, and only notes such as "This is a repeatable quest" were dropped | Ran | |
 | B10 | An unknown NPC is stored as Narrator for good, so later database fixes never reach it. Fixed in ticket #4 | Ran | |
-| B11 | **The narrator voice is not used when there is no NPC name.** The stand-in names are looked up as if they were NPCs, and the closest name wins: `[MANUAL]` (static mode) becomes Maendal, a Gondorian man, and `Unknown` (Echoes, nameplate not read) becomes Lunwen, a woman. Found in ticket #2 | Ran | |
-| B12 | The Echoes nameplate "Dori" is read as "Dor", which becomes Dior, a man instead of a dwarf. In 2 of the 12 screenshots with a visible nameplate. Found in ticket #2 | Ran | |
+| B11 | **The narrator voice is not used when there is no NPC name.** The stand-in names are looked up as if they were NPCs, and the closest name wins: `[MANUAL]` (static mode) becomes Maendal, a Gondorian man, and `Unknown` (Echoes, nameplate not read) becomes Lunwen, a woman. Found in ticket #2, fixed in ticket #12 | Ran | |
+| B12 | The Echoes nameplate "Dori" is read as "Dor", which becomes Dior, a man instead of a dwarf. In 2 of the 12 screenshots with a visible nameplate. Found in ticket #2, fixed in ticket #12 | Ran | |
+| B14 | **A speaker that the database does not have gets the voice of the most similar name.** 1,073 names in the quest texts, with 8,227 texts: "Aragorn" became Agorin, an elf woman. Ticket #12 corrects 10 well-known names and two task boards; the rest is left. See `decisions-for-luke.md` | Ran | |
 | B13 | The marks for the player's name, race and class were compared as letters, because they were removed after the text was made lowercase (`${PLAYER}` against `${player}`). Good matches scored lower: 86% instead of 99% on one screenshot. Found and fixed in ticket #7 | Ran | |
 
 ## C. Detection and triggers

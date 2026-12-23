@@ -36,7 +36,7 @@ class Install:
         self.folder = folder
         self.add("main.py", "3.x")
         self.add("templates/start_leaf.png", A_SHIPPED_TEMPLATE)
-        self.add("data/npc_manual.csv", (ASSETS / "database" / "npc_manual.csv").read_bytes())
+        self.add("data/npc_manual.csv", "# Manual NPC corrections\nForeman Otur,Male,Dwarf\n")
         shutil.copytree(ASSETS / "voices" / "narrator", folder / "data" / "reference_audio" / "narrator")
 
     def add(self, name: str, content: str | bytes) -> Path:

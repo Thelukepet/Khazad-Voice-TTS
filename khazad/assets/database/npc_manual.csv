@@ -1,3 +1,23 @@
 # Manual NPC corrections/additions — overrides all other lookups.
 # Format: Name,Gender,Race   (race: Dwarf|Elf|Hobbit|Man)
 Foreman Otur,Male,Dwarf
+# Not in the database under this name, so the most similar name was used: Aragorn became an elf, Merry a woman
+Aragorn,Male,Man
+Mithrandir,Male,Man
+Éowyn,Female,Man
+King Thranduil,Male,Elf
+Elrond,Male,Elf
+Prince Durin,Male,Dwarf
+Merry,Male,Hobbit
+Pippin,Male,Hobbit
+Frodo,Male,Hobbit
+Bilbo,Male,Hobbit
+# In the database with the wrong race, or without one
+Lord Elrond,Male,Elf
+Elrond Half-elven,Male,Elf
+Tom Bombadil,Male,Man
+Lhaereth the Stained,Female,Man
+Urudanî Stonemaiden,Female,Man
+# Things: read by the narrator
+Task Collection Box,None,Object
+Tasks Bulletin Board,None,Object
