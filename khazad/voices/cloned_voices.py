@@ -88,13 +88,3 @@ class ClonedVoices:
             self._narrator_fallback_warned = True
         sample = self.voice_library["narrator"][0]
         return f"narrator|{sample['id']}", "narrator"
-
-    def list_narrator_voices(self) -> List[str]:
-        """Return filenames of all available narrator reference voices.
-
-        Used by the Voice Lab to offer the user a choice of stable
-        narrator voices (e.g. the Khazad narrator samples).
-        """
-        if "narrator" not in self.voice_library:
-            return []
-        return [Path(e["audio"]).name for e in self.voice_library["narrator"]]

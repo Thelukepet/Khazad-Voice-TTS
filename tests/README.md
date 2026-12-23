@@ -25,10 +25,11 @@ speakers, the clock and the voice engine. The voice engine's voice IDs say whom 
 | `user_folder` | look at or prepare files in the user folder |
 | `restart` | read the settings from disk again, as a new start does |
 
-Screenshots of the game are in `experiments/`. Tests that read them need Tesseract and are skipped without it.
+Which test file belongs to which step is in `CONTRIBUTING.md`. Screenshots of the game are in `experiments/`. Tests that read them need Tesseract and are skipped without it.
 
 The installers have their own stand-ins, in `test_install_steps.py` (a command runner that only remembers the commands) and in
-`test_installer_update.py` (the windows, and files instead of downloads).
+`test_installer_update.py` (the windows, and files instead of downloads). `test_launchers.py` runs the Linux scripts with a Python that
+only writes down its arguments. The `.bat` files are only read.
 
 ## Known faults
 

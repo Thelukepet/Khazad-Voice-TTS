@@ -12,7 +12,6 @@ class TextSourceType(Enum):
     """Source of the text content."""
 
     OCR = auto()
-    HYBRID = auto()
     OFFLINE_DB = auto()
 
 
@@ -28,7 +27,7 @@ class QuestTextLine:
     line_number : int
         Sequential line number (0-indexed).
     source : TextSourceType
-        Where this text came from (OCR, Wiki, or Hybrid).
+        Where this text came from: OCR or the database.
     confidence : float, optional
         Confidence score for wiki matches (0-100).
     is_quoted : bool
@@ -97,47 +96,6 @@ class QuestText:
 
     def __iter__(self) -> Iterator[QuestTextLine]:
         return iter(self.lines)
-
-    def get_line(self, index: int) -> Optional[QuestTextLine]:
-        """
-        Retrieve a specific line by index.
-
-        Parameters
-        ----------
-        index : int
-            The line index (0-based).
-
-        Returns
-        -------
-        QuestTextLine or None
-            The line if found, None otherwise.
-        """
-        if 0 <= index < len(self.lines):
-            return self.lines[index]
-        return None
-
-    def get_full_text(self) -> str:
-        """
-        Return concatenated full text.
-
-        Returns
-        -------
-        str
-            All lines joined with spaces.
-        """
-        return " ".join(line.text for line in self.lines)
-
-    def get_quoted_lines(self) -> List[QuestTextLine]:
-        """
-        Return only lines marked as NPC dialogue (quoted).
-        """
-        return [line for line in self.lines if line.is_quoted]
-
-    def get_narrator_lines(self) -> List[QuestTextLine]:
-        """
-        Return only lines marked as narrator text (non-quoted).
-        """
-        return [line for line in self.lines if not line.is_quoted]
 
 
 def tag_quoted_lines(quest_text: QuestText) -> None:

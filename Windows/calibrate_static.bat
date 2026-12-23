@@ -1,7 +1,8 @@
 @echo off
-cd /d "%~dp0.."
+call "%~dp0_prepare.bat" "STATIC CALIBRATION"
+if not "%errorlevel%"=="0" exit /b 1
 
-title CALIBRATE - STATIC QUEST WINDOW
-call venv\Scripts\activate.bat
-python main.py --calibrate static
+venv\Scripts\python.exe main.py --calibrate static
+set "RESULT=%errorlevel%"
 pause
+exit /b %RESULT%

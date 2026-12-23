@@ -271,3 +271,21 @@ the `.bat` files did not run at all. Not checked:
     calibration work, and the graphics choice is the one you had.
 65. **A release.** After the next tag `v*`, look at the release on GitHub. Expected: `Khazad-Voice-Setup.exe.sha256` is there, and
     `certutil -hashfile Khazad-Voice-Setup.exe SHA256` gives the same text.
+
+## Ticket #17: a smaller download and a tidy repo
+
+Checked here: the Linux launchers, the zip that `git archive` makes, and Khazad started from that zip. The `.bat` files were only
+read by tests, because there is no Windows here. Not checked:
+
+66. **The start files on Windows.** Double-click `start_lotro.bat`, `start_eoa.bat`, `start_static.bat`, `calibrate_static.bat`,
+    `configure.bat` and `check.bat`.
+    - Expected: the three start files ask for `1` or `2`. With `2`, the log says that voice mix is on.
+    - Rename `venv` for a moment: each file says that the environment was not found, waits for a key and closes.
+    - Close Khazad with Ctrl+C: Windows may ask to end the batch file. That is normal.
+67. **The download from GitHub.** When 2.0 is on GitHub `main`, press Code, Download ZIP. Expected: about 130 MB instead of about
+    370 MB, without the folders `experiments` and `tests`. GitHub documents that it follows `.gitattributes`.
+68. **The tests on GitHub.** They now run on Windows and Linux for each push to `main` and each pull request into it. Look at
+    the first run. Expected: two green jobs, `Tests on windows-latest` and `Tests on ubuntu-latest`. The commands of the Linux job
+    worked here in a new environment, but this whole suite never ran on Windows.
+69. **The icon in the Linux menu.** After `./Linux/install.sh`, look for Khazad in the menu of your desktop. Expected: three entries
+    with the Khazad logo.

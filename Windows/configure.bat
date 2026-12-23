@@ -1,9 +1,8 @@
 @echo off
 setlocal
-cd /d "%~dp0.."
-
-title KHAZAD VOICE - CONFIGURATION AND LAB
 color 0B
+call "%~dp0_prepare.bat" "CONFIGURATION AND LAB"
+if not "%errorlevel%"=="0" exit /b 1
 
 echo ==========================================================
 echo              KHAZAD VOICE CONFIGURATION
@@ -11,12 +10,6 @@ echo    "Forge your settings. Config your settings for CPU or GPU."
 echo ==========================================================
 echo.
 
-if exist venv\Scripts\python.exe goto :ffmpeg
-echo [ERROR] The Python environment was not found. Run install.bat first.
-pause
-exit /b 1
-
-:ffmpeg
 where ffmpeg >nul 2>&1
 if not errorlevel 1 goto :start
 

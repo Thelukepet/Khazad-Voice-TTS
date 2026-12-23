@@ -268,7 +268,7 @@ def write_desktop_files(folder: Path, target: Path) -> None:
             f"Comment={comment}\n"
             f"Path={folder}\n"
             f'Exec="{folder}/Linux/{script}"\n'
-            f"Icon={folder}/installer/logo.jpg\n"
+            f"Icon={folder}/Linux/khazad.png\n"
             "Terminal=true\n"
             "Type=Application\n"
             "Categories=Game;\n"

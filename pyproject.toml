@@ -68,9 +68,6 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Minimal set for running the test suite without heavy TTS backends.
-# (torch, kokoro, omnivoice, transformers, gradio) are lazily imported
-# at runtime and not needed to collect and run unit tests.
 test = [
     "pytest>=8.0.0",
     "pytest-cov",
@@ -80,24 +77,22 @@ test = [
     "Pillow",
     "pytesseract",
     "sounddevice",
-    "jupyter",
-    "jupyterlab",
-    "matplotlib",
-    "ipywidgets",
+    "lupa",  # Runs the game plugin
 ]
 
 [project.scripts]
 khazad = "khazad.app.command_line:main"
 
 # ---------------------------------------------------------------------------
-# Setuptools – tells the build backend where packages live.
-# This project is an end-user application, not a library, so we use
-# automatic discovery to keep things simple.
+# Setuptools: what goes in the package
 # ---------------------------------------------------------------------------
+[tool.setuptools]
+package-dir = {"" = "."}  # With this, `pip install -e .` gives no long warning
+
 [tool.setuptools.packages.find]
 include = ["khazad*"]
 
-# Non-Python data folders that must be included in the install.
+# The pictures, voices, database and plugin
 [tool.setuptools.package-data]
 "*" = ["*"]
 
