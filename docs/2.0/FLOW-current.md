@@ -1,7 +1,7 @@
-# Current flow (baseline)
+# Old flow (version 3.1, the baseline)
 
-How Khazad works today, from start to sound. Red steps have a known fault; the ID points to [AUDIT.md](AUDIT.md).
-The new flow will be in `FLOW-new.md`.
+How Khazad worked before 2.0, from start to sound. Red steps have a known fault; the ID points to [AUDIT.md](AUDIT.md).
+The new flow is in [FLOW-new.md](FLOW-new.md).
 
 ## 1. Overview
 

@@ -29,6 +29,7 @@
 ## Table of Contents
 
 * [Key Features](#key-features)
+* [What Is New](#what-is-new)
 * [Prerequisites](#prerequisites)
 * [Installation](#installation)
    * [Windows (One-Click Installer)](#windows-one-click-installer)
@@ -59,6 +60,19 @@
     * Compatible with **Private Servers (Echoes of Angmar/Classic)** via manual selection.
 * **Cross-Platform:**
     * Runs natively on **Windows** and **Linux**.
+
+---
+
+## What Is New
+
+Compared with version 3.1:
+
+* **Finds the quest window on more screens**, such as ultrawide and 4K, usually without calibration.
+* **Reads the right quest** when several quests share a title. Echoes of Angmar speaks the words on your screen.
+* **Choose your own keys** to read and to stop, and turn automatic reading off if you like.
+* **More fitting voices**, and an NPC keeps its voice, also with the CPU engine.
+* **Says what is wrong.** Run `Windows/check.bat` or `./Linux/check.sh` when something does not work.
+* **Updates leave your own files alone.** Settings, calibration and voices of version 3 are taken over at the first start. Restart the game once after that, for the new plugin.
 
 ---
 
