@@ -7,15 +7,12 @@ B11 and B12 in test_starting_modes.py, D1 and D2 in test_installer_update.py.
 No test here:
 - A1 to A4 and A7: they happen while installing packages or in start scripts. Tickets #15 and #16.
 - B9: overstated. D5: fixed by conftest.py. E1 to E10: structure, not behaviour.
-- C7: its fix needs a new line format in the game plugin. Ticket #10.
 - The second half of C8, a follow-up quest in the same window. It will get a key instead. Ticket #11.
 """
 
-import os
 import re
 import sys
 import threading
-import time
 import types
 from pathlib import Path
 
@@ -162,59 +159,6 @@ def test_the_chosen_key_reads(app):
     app.start("--mode", "static")
     press_key(Key.f8)
     assert wait_until(lambda: app.screen.grabs, timeout=0.5)
-
-
-@pytest.fixture
-def watched(tmp_path, monkeypatch):
-    """A watched Script.log with three old names. ``names`` are the names the watcher reports."""
-    from khazad.triggers.script_log import watch_npc_file
-
-    log = tmp_path / "Script.log"
-    log.write_text("Bilbo\nBalin\nDwalin\n")
-    state = types.SimpleNamespace(log=log, names=[], looks=0)
-    done, ready = threading.Event(), threading.Event()
-    real_getsize = os.path.getsize
-
-    def getsize(path):
-        if str(path) == str(log):
-            if done.is_set():
-                raise SystemExit
-            state.looks += 1
-        return real_getsize(path)
-
-    monkeypatch.setattr(os.path, "getsize", getsize)
-    monkeypatch.setattr(
-        threading, "excepthook", lambda args: None
-    )  # SystemExit is how the watcher ends
-    thread = threading.Thread(
-        target=watch_npc_file, args=(state.names.append, str(log), ready), daemon=True
-    )
-    thread.start()
-    assert ready.wait(5)
-    yield state
-    done.set()
-    thread.join(5)
-    assert not thread.is_alive()
-
-
-def test_the_watcher_reports_new_names_only(watched):
-    with open(watched.log, "a", encoding="utf-8") as f:
-        f.write("Glóin\n\n  Óin  \n")
-    assert wait_until(lambda: len(watched.names) >= 2, timeout=5)
-    assert watched.names == ["Glóin", "Óin"]
-
-
-@fault("C5", "The Script.log watcher never rests and fills a CPU core")
-def test_the_watcher_rests_between_looks(watched):
-    watched.looks = 0
-    time.sleep(0.5)
-    assert watched.looks < 50
-
-
-@fault("C6", "Names are missed after Script.log became shorter")
-def test_the_watcher_follows_a_new_script_log(watched):
-    watched.log.write_text("Ori\n")
-    assert wait_until(lambda: watched.names, timeout=1)
 
 
 @needs_tesseract

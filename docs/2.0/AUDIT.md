@@ -48,9 +48,9 @@ Line numbers are for `f7072a5`. Since ticket #2 most faults have a test that fai
 | C2 | 4K without UI scaling: 0 of 8. 4K with the UI scaled up: 6 of 8. 1080p with the UI scaled down: 5 of 8. Fixed in ticket #9 | Ran, synthetic | #46, #1, #15 |
 | C3 | `--mode static` does not switch to the fixed box, and after static calibration `start_lotro` keeps using it. README says starting `start_lotro` switches back | Ran for retail after calibration, read for `--mode static` | #46 |
 | C4 | The trigger key you choose in static calibration is saved and never used | Ran | #46 |
-| C5 | The `Script.log` watcher uses 100% of a CPU core while idle (`utils.py:629`). It also slows down reading: on the 4-core test machine one Tesseract read took 0.7 to 10.7 s instead of 0.2 s. With `OMP_THREAD_LIMIT=1` it stayed 0.2 s | Ran | #43 possible |
-| C6 | If `Script.log` is cleared or replaced by a shorter file, new NPCs are missed | Ran | #7 possible |
-| C7 | Every line in `Script.log` counts as an NPC, and the plugin logs again when a target is lost, using the old name | Read | #12, #6 |
+| C5 | The `Script.log` watcher uses 100% of a CPU core while idle (`utils.py:629`). It also slows down reading: on the 4-core test machine one Tesseract read took 0.7 to 10.7 s instead of 0.2 s. With `OMP_THREAD_LIMIT=1` it stayed 0.2 s. Fixed in ticket #10 | Ran | #43 possible |
+| C6 | If `Script.log` is cleared or replaced by a shorter file, new NPCs are missed. Fixed in ticket #10 | Ran | #7 possible |
+| C7 | Every line in `Script.log` counts as an NPC, and the plugin logs again when a target is lost, using the old name. Fixed in ticket #10 | Read | #12, #6 |
 | C8 | A quest window that opens later than 3 s after the click, or a follow-up quest, never triggers | Ran for the late window, read for the follow-up | #31, #1 |
 | C9 | Echoes ignores the sensitivity slider (fixed 0.7). Fixed in ticket #9 | Ran | |
 

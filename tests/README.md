@@ -3,6 +3,7 @@
 ```bash
 uv run --with pytest pytest                        # everything
 uv run --with pytest pytest tests/test_voices.py   # one file
+uv run --with pytest --with lupa pytest            # also runs the game plugin, in a real Lua 5.1
 ```
 
 ## Your own settings are safe

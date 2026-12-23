@@ -116,6 +116,24 @@ class ConfigManager(metaclass=SingletonMeta):
         # Fallback if pyproject.toml was removed or we're in a weird environment
         return Path(__file__).resolve().parent.parent.parent
 
+    @property
+    def script_log_path(self) -> Path:
+        """The Script.log of the game: the one in the settings, or the found one when the setting is outdated.
+
+        The settings keep the path of the first start, and the Documents folder may have moved since. A game folder in
+        ``~/Documents`` proves nothing: 3.x made one there to put the plugin in, also when Documents is elsewhere.
+        """
+        saved = Path(self.get_str("DefaultRetailMode", "plugin_script_log_path"))
+        found = Path(self._detect_script_log_path())
+        if saved.exists() or not found.parent.is_dir():
+            return saved
+        outdated = saved == self._in_home_documents() or not saved.parent.is_dir()
+        return found if outdated else saved
+
+    @staticmethod
+    def _in_home_documents() -> Path:
+        return Path.home() / "Documents" / "The Lord of the Rings Online" / "Script.log"
+
     def _detect_script_log_path(self) -> str:
         """Resolve the LOTRO Script.log path for the current platform.
 
@@ -126,7 +144,7 @@ class ConfigManager(metaclass=SingletonMeta):
         lotro_rel = os.path.join("The Lord of the Rings Online", "Script.log")
 
         if sys.platform != "win32":
-            return os.path.join(os.path.expanduser("~"), "Documents", lotro_rel)
+            return str(self._in_home_documents())
 
         # Try to read the real Documents folder from the Windows registry.
         doc_dirs: list[str] = []
@@ -153,7 +171,7 @@ class ConfigManager(metaclass=SingletonMeta):
         if doc_dirs:
             return os.path.join(doc_dirs[0], lotro_rel)
 
-        return os.path.join(os.path.expanduser("~"), "Documents", lotro_rel)
+        return str(self._in_home_documents())
 
     def _load_memory_defaults(self):
         """

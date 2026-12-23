@@ -140,3 +140,20 @@ interface sizes by resizing. A real game draws its interface sharper than a resi
     weaker matches from now on.
     - With a low setting at an unusual size, the first quest takes some seconds. After a change of the interface size,
       calibrate again if you had calibrated: at a low setting the old templates can still seem to fit.
+
+## Ticket #10: Script.log and the game plugin
+
+Checked here: the watcher on real files, and the plugin in Lua 5.1 with a stand-in for the game. Not checked:
+
+34. **The new plugin in the game.** Start Retail once with the old plugin installed, then restart the game.
+    - Expected in Khazad: `The game plugin in ... was updated`, only the first time.
+    - Click an NPC, then click away. Expected in `Script.log`: one line, `KhazadNPC: <name>`, and nothing for the click away.
+35. **Between the update and the restart of the game.** The old plugin still runs then.
+    - Expected: quests are read as before.
+36. **Clearing `Script.log` under Windows while Khazad and the game run.** Empty it in Notepad, or delete it.
+    - Expected: the next NPC is read. If the game keeps the file locked, Windows refuses; that is fine.
+37. **A Documents folder in OneDrive or on another drive.** Use "Install LOTRO Plugin" in the menu.
+    - Expected: the path it shows is in the Documents folder that the game uses.
+38. **Processor use under Windows.** Look at Khazad in Task Manager while it waits. Expected: about 0%.
+39. **Going back to 3.x.** It does not know the mark and takes `KhazadNPC: Dori` for a name, so the voice can be wrong.
+    - Use "Install LOTRO Plugin" of 3.x after going back, and restart the game.

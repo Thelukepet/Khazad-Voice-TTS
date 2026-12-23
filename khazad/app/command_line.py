@@ -3,14 +3,13 @@
 # > Standard Library
 import argparse
 import os
-from pathlib import Path
 
 # > Local Dependencies
 from khazad.app.modes import EngineStartup
 from khazad.settings.config import ConfigManager
-from khazad.settings.folders import ASSETS
 from khazad.settings.logs import set_log_level
 from khazad.settings.migration import take_over_files_of_version_3
+from khazad.triggers import plugin
 
 
 def _prepare_settings() -> None:
@@ -47,28 +46,14 @@ def _run_voice_lab():
 
 
 def _run_install_plugin():
-    """Install the getNPCNames LOTRO plugin to the user's Documents folder."""
-    import shutil
-
-    src_plugin = ASSETS / "plugins" / "Dt192"
-    if not src_plugin.exists():
-        print(f"ERROR: Plugin source not found at {src_plugin}")
+    """Install the getNPCName plugin in the folder of the game."""
+    try:
+        folder = plugin.install()
+    except OSError as error:
+        print(f"ERROR: the plugin could not be installed: {error}")
         return
-
-    # Standard LOTRO plugin directory
-    lotro_plugins = (
-        Path.home() / "Documents" / "The Lord of the Rings Online" / "plugins"
-    )
-    dst_plugin = lotro_plugins / "Dt192"
-
-    if dst_plugin.exists():
-        print(f"Plugin already installed at {dst_plugin}")
-        print("Updating...")
-        shutil.rmtree(dst_plugin)
-
-    shutil.copytree(src_plugin, dst_plugin)
-    print(f"Plugin installed to {dst_plugin}")
-    print("You may need to reload plugins in-game with /plugins refresh")
+    print(f"Plugin installed to {folder}")
+    print("Restart the game, or type /plugins refresh in the chat when it was not installed before.")
 
 
 def _start_engine(mode: str, device: str, voice_mix: bool = False) -> None:

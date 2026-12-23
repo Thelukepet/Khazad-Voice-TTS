@@ -118,9 +118,10 @@ def test_the_first_start_with_a_mode_skips_the_wizard(started, monkeypatch, rest
 @pytest.mark.parametrize("how", ["argument", "menu"])
 def test_install_the_game_plugin(started, monkeypatch, how):
     plugins = Path.home() / "Documents" / "The Lord of the Rings Online" / "plugins"
-    old_file = plugins / "Dt192" / "old.lua"
-    old_file.parent.mkdir(parents=True, exist_ok=True)
-    old_file.write_text("old version")
+    # The maker of the plugin has more plugins, and they share this folder
+    other_file = plugins / "Dt192" / "Other.plugin"
+    other_file.parent.mkdir(parents=True, exist_ok=True)
+    other_file.write_text("another plugin")
     (plugins / "Other").mkdir(exist_ok=True)
 
     if how == "argument":
@@ -130,5 +131,5 @@ def test_install_the_game_plugin(started, monkeypatch, how):
 
     assert (plugins / "Dt192" / "getNPCName.plugin").exists()
     assert (plugins / "Dt192" / "getNPCName" / "Main.lua").exists()
-    assert not old_file.exists()
+    assert other_file.exists()
     assert (plugins / "Other").exists()

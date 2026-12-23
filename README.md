@@ -85,7 +85,9 @@ Required for converting screen captures into text.
 ### 2. getNPCNames Plugin (Retail Mode Only)
 Required for Retail mode to identify NPC metadata (Race/Gender) for accurate voice selection.
 * **Included:** The plugin is located in the `khazad/assets/plugins/Dt192` directory of this repository *(Credit: dt192)*.
-* **Installation:** Copy the `Dt192` folder from `khazad/assets/plugins/` into your LOTRO Plugins folder.
+* **Installation:** Start Khazad without arguments and choose "Install LOTRO Plugin", or run `main.py --install-retail-plugin`. You can also copy the `Dt192` folder from `khazad/assets/plugins/` into your LOTRO Plugins folder yourself.
+* **Updates:** Khazad updates an older plugin when you start Retail or Static mode. Restart the game after that. Other plugins are not touched.
+* **Another place:** the plugin goes in the folder that holds `Script.log`. With Wine or Proton, set `plugin_script_log_path` in `config.ini` to that file first.
 * **Guide:** [LotroInterface Plugin Installation Guide](https://www.lotrointerface.com/wiki/Install_plugins)
 
 ---
