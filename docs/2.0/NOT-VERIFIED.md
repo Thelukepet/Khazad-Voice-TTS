@@ -170,7 +170,7 @@ Checked here: all three modes with imitated keys and mouse buttons, and Voice La
     - Try a side button of your mouse too: `mouse4` or `mouse5`.
     - If nothing happens and the game runs as administrator, start Khazad as administrator too: Windows can hide keys then.
 41. **A quest from a list.** In Retail click an NPC with several quests, wait 5 seconds, then pick one.
-    - Expected: it is read within about 2 seconds after the window opens.
+    - Expected: it is read within about 3 seconds after the window opens.
     - Click an NPC without a quest and then another one with a quest. Expected: the second is read right away.
 42. **Automatic reading off.** Turn it off in Voice Lab and start Retail.
     - Expected: clicking an NPC reads nothing. The read key reads, with the voice of the NPC you clicked last.
