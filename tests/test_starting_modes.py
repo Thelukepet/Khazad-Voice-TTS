@@ -201,7 +201,7 @@ class TestEchoes:
         assert wait_until(
             lambda: printed.append(capsys.readouterr().out) or "Ready." in "".join(printed)
         )
-        assert "Capture failed. Check calibration." in "".join(printed)
+        assert "If it is open, check the calibration." in "".join(printed)
         assert app.speaker.heard == []
         assert app.running
 
@@ -448,12 +448,15 @@ def session(monkeypatch, tmp_path):
     monkeypatch.setattr(modes, "take_screenshot", lambda: "screenshot")
     log = tmp_path / "Script.log"
     log.write_text("")
-    state = types.SimpleNamespace(looks=[], found=False, on_look=lambda: None, stops=0)
+    state = types.SimpleNamespace(looks=[], spoken=[], found=False, on_look=lambda: None, stops=0)
 
-    def read_aloud(image, npc_name=None, search=True):
+    def read_aloud(image, npc_name=None, search=True, wanted=lambda: True):
         state.looks.append((npc_name, search))
         state.on_look()
-        return types.SimpleNamespace(window_found=state.found, text="text" if state.found else "")
+        spoken = state.found and wanted()
+        if spoken:
+            state.spoken.append(npc_name)
+        return types.SimpleNamespace(window_found=state.found, text="text" if state.found else "", spoken=spoken)
 
     def stop():
         state.stops += 1
@@ -513,6 +516,47 @@ class TestOneRoutine:
         assert wait_until(lambda: running.stops, timeout=5)
         assert not wait_until(lambda: len(running.looks) > 1, timeout=1.2)
 
+    def test_a_newer_npc_during_the_recognition_is_read_instead(self, session):
+        running = session()
+        running.found = True
+        running.on_look = lambda: running.session._npc_clicked("Dori") if len(running.looks) == 1 else None
+        running.session._npc_clicked("Negesúr")
+        assert wait_until(lambda: running.spoken, timeout=5)
+        assert running.spoken == ["Dori"]
+
+    def test_a_second_click_on_the_same_npc_during_the_recognition_is_not_lost(self, session):
+        running = session()
+        running.found = True
+        running.on_look = lambda: running.session._npc_clicked("Dori") if len(running.looks) == 1 else None
+        running.session._npc_clicked("Dori")
+        assert wait_until(lambda: running.spoken == ["Dori"], timeout=5)
+
+    @pytest.mark.parametrize("start", ["key", "npc"])
+    def test_the_stop_key_during_the_recognition_keeps_it_silent(self, session, start):
+        running = session()
+        running.found = True
+        running.on_look = lambda: press_key(Key.f12)
+        press_key(Key.f7) if start == "key" else running.session._npc_clicked("Dori")
+        assert wait_until(lambda: running.stops, timeout=5)
+        assert not wait_until(lambda: running.spoken or len(running.looks) > 1, timeout=1.2)
+
+    def test_the_read_key_works_right_after_the_stop_key(self, session):
+        running = session()
+        running.found = True
+        press_key(Key.f12)
+        press_key(Key.f7)
+        assert wait_until(lambda: running.spoken, timeout=5)
+
+    def test_the_same_npc_does_not_start_again_right_after_the_stop_key(self, session, caplog):
+        """A plugin before version 0.2 writes the name again when the player clicks away."""
+        running = session()
+        running.on_look = lambda: press_key(Key.f12)
+        running.session._npc_clicked("Dori")
+        assert wait_until(lambda: running.stops, timeout=5)
+        running.session._npc_clicked("Dori")
+        assert wait_until(lambda: "Skipping stale trigger" in caplog.text, timeout=5)
+        assert len(running.looks) == 1
+
     def test_one_slow_search_for_each_click(self, session, monkeypatch):
         monkeypatch.setattr(modes.Session, "_pause", lambda self, seconds: not self._interrupted())
         running = session()
@@ -551,3 +595,11 @@ class TestOneRoutine:
         silent.set()
         assert wait_until(lambda: len(running.looks) == 2, timeout=5)
         assert not wait_until(lambda: len(running.looks) > 2, timeout=0.6)
+
+
+@pytest.mark.parametrize("calibrated", [True, False])
+def test_static_without_a_box_tells_to_calibrate(app, capsys, calibrated):
+    if calibrated:
+        update_config(LHAN_GARAN_BOX)
+    app.start("--mode", "static")
+    assert ("You have not drawn a box yet" in capsys.readouterr().out) is not calibrated

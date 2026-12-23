@@ -1,4 +1,4 @@
-"""Making and playing speech: order, voices, volume and F12."""
+"""Making and playing speech: order, voices, volume and the stop key."""
 
 import threading
 
@@ -96,11 +96,28 @@ class TestStop:
         assert stopped.speaker.text == "One."
         assert stopped.speaker.stops >= 1
 
-    def test_nothing_starts_right_after_it(self, stopped):
-        stopped.read("Three.")
-        assert stopped.speaker.text == "One."
-
     def test_reading_works_again_after_that(self, stopped):
-        stopped.clock.advance(2.5)
         stopped.read("Three.")
         assert stopped.speaker.text == "One. Three."
+
+    def test_a_sentence_that_was_being_made_is_not_heard_in_the_next_speech(self, reader):
+        making, go_on = threading.Event(), threading.Event()
+
+        def slow(text):
+            if text == "Old.":
+                making.set()
+                go_on.wait(5)
+
+        reader.voice.before_generate = slow
+        first = threading.Thread(target=reader.read, args=("Old.", "Older."), daemon=True)
+        first.start()
+        assert making.wait(5)
+        reader.engine.stop()
+        first.join(5)
+
+        second = threading.Thread(target=reader.read, args=("New.",), daemon=True)
+        second.start()
+        go_on.set()
+        second.join(5)
+
+        assert reader.speaker.text == "New."

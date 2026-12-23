@@ -62,6 +62,8 @@ class Reading:
         What OCR made of the NPC name on the screen. None when the mode does not read it.
     npc_name : str, optional
         Who speaks: from the database, else the nameplate or the name given to the reader.
+    spoken : bool
+        The text was spoken, at least in part. Set by the narrator.
     """
 
     crops: Crops = field(default_factory=Crops)
@@ -75,6 +77,7 @@ class Reading:
     player_name: str = ""
     nameplate: Optional[str] = None
     npc_name: Optional[str] = None
+    spoken: bool = False
 
     @property
     def window_found(self) -> bool:

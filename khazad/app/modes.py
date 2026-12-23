@@ -11,6 +11,7 @@ from khazad.app.narrator import NarratorEngine
 from khazad.quests.database import NPCDatabaseSQLite
 from khazad.reading.reader import NOBODY_CLICKED
 from khazad.screen.grab import take_screenshot
+from khazad.screen.layout import static_box_is_drawn
 from khazad.settings.config import ConfigManager
 from khazad.settings.logs import setup_logger
 from khazad.speech.engines import get_tts_backend
@@ -30,6 +31,12 @@ DETECTION = {
     "retail": "Finds the quest window anywhere on the screen",
     "echoes": "Finds the quest window anywhere on the screen. The NPC name must stay where you calibrated it",
     "static": "Reads the box you drew. The quest window must not move",
+}
+
+NOT_FOUND = {
+    "retail": "Quest window not found. Is it open and fully visible?",
+    "echoes": "Quest window not found. If it is open, check the calibration.",
+    "static": "Nothing to read. Run the static calibration again.",
 }
 
 # The trigger of the read key. The other triggers are names of NPCs
@@ -77,8 +84,8 @@ class Session:
         self._waiting = None
         self._cancelled = False
 
-        self._clicked = (NOBODY_CLICKED, 0.0)  # The last NPC and when
-        self._read = ("", 0.0)  # The NPC of the last automatic reading and when it ended
+        self._last_clicked = (NOBODY_CLICKED, 0.0)  # The last NPC and when
+        self._last_read = ("", 0.0)  # The NPC of the last automatic reading and when it ended
         self._window_seen = False
 
     def run(self) -> None:
@@ -117,7 +124,6 @@ class Session:
         self._stop_reading()
 
     def _explain(self) -> None:
-        by_hand = f"Press {label(self.keys.read)} to read the open quest window."
         print(f"\n[{self.mode.upper()} MODE STARTED]")
         print(f"Detection : {DETECTION[self.mode]}")
         if self.keys.automatic:
@@ -129,15 +135,17 @@ class Session:
         if self.keys.automatic:
             print("- Click an NPC and open a quest. It is read aloud.")
         if self.keys.read:
-            print(f"- {by_hand}")
+            print(f"- Press {label(self.keys.read)} to read the open quest window.")
         print(f"- Press {label(self.keys.stop)} to stop the voice.")
         if self.mode == "retail" and ConfigManager().get_str("TTSSettings", "quest_window_mode") == "static":
             print("- Retail finds the quest window itself. To use the box you drew, start Static mode.")
+        if self.mode == "static" and not static_box_is_drawn():
+            print("- You have not drawn a box yet. Close Khazad and run the static calibration first.")
 
     # --- Called by the keys and by the thread that follows Script.log ---
 
     def _npc_clicked(self, name: str) -> None:
-        self._clicked = (name, time.time())
+        self._last_clicked = (name, time.time())
         log.info(f"NPC tracked from log: {name}")
         if self.keys.automatic:
             self._trigger(name)
@@ -161,6 +169,9 @@ class Session:
                 self._cancelled = False
         return trigger
 
+    def _still_wanted(self) -> bool:
+        return not self._interrupted()
+
     def _interrupted(self) -> bool:
         """There is something newer to do, or the user pressed the stop key."""
         return self._waiting is not None or self._cancelled or self._ended.is_set()
@@ -170,26 +181,29 @@ class Session:
             self._read_now()
         else:
             self._read_npc(trigger)
+            if self._cancelled:
+                # A plugin before version 0.2 writes the name again when the player clicks away
+                self._last_read = (trigger, time.time())
 
     def _read_now(self) -> None:
         """Read the window that is open now."""
-        print("Capturing...")
+        print("Reading the quest window...")
         time.sleep(0.25)
         screenshot = take_screenshot()
         if screenshot is not None:
             name = None if self.mode == "echoes" else self._recent_npc()
-            reading = self._narrator.read_aloud(screenshot, name)
+            reading = self._narrator.read_aloud(screenshot, name, wanted=self._still_wanted)
             if reading.window_found:
                 self._window_seen = True
             else:
-                print("Capture failed. Check calibration.")
-            if reading.text and self.mode == "retail":
+                print(NOT_FOUND[self.mode])
+            if reading.spoken and self.mode == "retail":
                 # A follow-up quest in the same window is from the same NPC, also after a long text
                 self._keep_recent(name)
         print("Ready.")
 
     def _recent_npc(self) -> str:
-        name, clicked = self._clicked
+        name, clicked = self._last_clicked
         age = time.time() - clicked
         if name != NOBODY_CLICKED and age <= self._npc_name_max_age:
             log.info(f"Using tracked NPC: {name}")
@@ -199,12 +213,12 @@ class Session:
         return NOBODY_CLICKED
 
     def _keep_recent(self, name: str) -> None:
-        if name != NOBODY_CLICKED and name == self._clicked[0]:
-            self._clicked = (name, time.time())
+        if name != NOBODY_CLICKED and name == self._last_clicked[0]:
+            self._last_clicked = (name, time.time())
 
     def _read_npc(self, name: str) -> None:
         """Read the window that opens after a click on this NPC."""
-        last_name, ended = self._read
+        last_name, ended = self._last_read
         since = time.time() - ended
         if name == last_name and since < 2.0:
             # A click during the reading. A plugin before version 0.2 also writes the name when the target is lost
@@ -212,7 +226,7 @@ class Session:
             return
 
         log.info(f"Auto-trigger: NPC '{name}' detected")
-        self._read = ("", 0.0)
+        self._last_read = ("", 0.0)
         for look, wait in enumerate(WAITS):
             if not self._pause(wait):
                 log.info(f"Stopped looking for the quest window of '{name}'")
@@ -222,11 +236,12 @@ class Session:
                 continue
             # Once a window was found its size is known, and an NPC without a quest does not cost a search
             search = look == SEARCHING_LOOK and not self._window_seen
-            reading = self._narrator.read_aloud(screenshot, name, search=search)
+            reading = self._narrator.read_aloud(screenshot, name, search, self._still_wanted)
             self._window_seen = self._window_seen or reading.window_found
-            if reading.text:
-                self._read = (name, time.time())
+            if reading.spoken:
+                self._last_read = (name, time.time())
                 self._keep_recent(name)
+            if reading.text:
                 return
         log.info("Auto mode: no quest text found on screen after retries — skipping")
         if self._window_seen:

@@ -46,12 +46,12 @@ Line numbers are for `f7072a5`. Since ticket #2 most faults have a test that fai
 |---|---|---|---|
 | C1 | **Ultrawide is not found**: 0 of 8 at 3440x1440. The scale comes from screen width, so templates grow 1.34 times while the game UI does not. README promises ultrawide. Fixed in ticket #9 | Ran, padded screenshots | #46, #1 |
 | C2 | 4K without UI scaling: 0 of 8. 4K with the UI scaled up: 6 of 8. 1080p with the UI scaled down: 5 of 8. Fixed in ticket #9 | Ran, synthetic | #46, #1, #15 |
-| C3 | `--mode static` does not switch to the fixed box, and after static calibration `start_lotro` keeps using it. README says starting `start_lotro` switches back | Ran for retail after calibration, read for `--mode static` | #46 |
-| C4 | The trigger key you choose in static calibration is saved and never used | Ran | #46 |
+| C3 | `--mode static` does not switch to the fixed box, and after static calibration `start_lotro` keeps using it. README says starting `start_lotro` switches back. Fixed in ticket #11 | Ran for retail after calibration, read for `--mode static` | #46 |
+| C4 | The trigger key you choose in static calibration is saved and never used. Fixed in ticket #11 | Ran | #46 |
 | C5 | The `Script.log` watcher uses 100% of a CPU core while idle (`utils.py:629`). It also slows down reading: on the 4-core test machine one Tesseract read took 0.7 to 10.7 s instead of 0.2 s. With `OMP_THREAD_LIMIT=1` it stayed 0.2 s. Fixed in ticket #10 | Ran | #43 possible |
 | C6 | If `Script.log` is cleared or replaced by a shorter file, new NPCs are missed. Fixed in ticket #10 | Ran | #7 possible |
 | C7 | Every line in `Script.log` counts as an NPC, and the plugin logs again when a target is lost, using the old name. Fixed in ticket #10 | Read | #12, #6 |
-| C8 | A quest window that opens later than 3 s after the click, or a follow-up quest, never triggers | Ran for the late window, read for the follow-up | #31, #1 |
+| C8 | A quest window that opens later than 3 s after the click, or a follow-up quest, never triggers. The late window is fixed in ticket #11, a follow-up needs the read key | Ran for the late window, read for the follow-up | #31, #1 |
 | C9 | Echoes ignores the sensitivity slider (fixed 0.7). Fixed in ticket #9 | Ran | |
 
 ## D. User data at risk
@@ -73,7 +73,7 @@ Line numbers are for `f7072a5`. Since ticket #2 most faults have a test that fai
 | E2 | `installer/setup.py` (1,707 lines) mixes windows and install steps, so no step can be tested |
 | E3 | The path from screenshot to text exists four times: retail and Echoes in `engine.py`, `voice_lab/screenshot_tester.py`, `eval/run_eval.py`. They already differ: the tester passes the first title reading, the engine the best one. Fixed in ticket #6 |
 | E4 | Importing `src.utils` creates folders and writes `config.ini`. Fixed in ticket #3 |
-| E5 | `EngineStartup.__init__` never returns, so it cannot be tested. The three modes repeat the listener code |
+| E5 | `EngineStartup.__init__` never returns, so it cannot be tested. The three modes repeat the listener code. Fixed in ticket #11 |
 | E6 | Unused: `text_splitter.py`, `_build_quest_from_db`, `NPC` model, `load_coords`, `save_coords`, `run_name_ocr`, `run_title_ocr`, `get_random_npcs`, `soundcard`, and the config keys in the inventory. Removed in ticket #3, except the package `soundcard` (ticket #15) |
 | E7 | `templates/` is in `.gitignore` although its files are tracked, so a new template is silently left out. Fixed in ticket #5 |
 | E8 | Four near-identical launchers per platform; the Linux desktop files point to a missing `installer/logo.ico` |

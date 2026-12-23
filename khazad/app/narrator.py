@@ -1,7 +1,7 @@
 """Runs the steps for one reading: read the screenshot, choose a voice, speak."""
 
 from datetime import datetime
-from typing import Optional
+from typing import Callable, Optional
 
 import numpy as np
 
@@ -40,18 +40,26 @@ class NarratorEngine:
         """Stop speaking at once."""
         self.speaker.stop()
 
-    def read_aloud(self, image: np.ndarray, npc_name: Optional[str] = None, search: bool = True) -> Reading:
+    def read_aloud(
+        self,
+        image: np.ndarray,
+        npc_name: Optional[str] = None,
+        search: bool = True,
+        wanted: Callable[[], bool] = lambda: True,
+    ) -> Reading:
         """Read a screenshot (BGR) and speak the quest text. Returns when the speech has ended.
 
         The reading that is returned says whether a window was found and what was spoken.
         ``npc_name`` is the NPC that was clicked, when the mode knows it.
         Without ``search`` only the interface sizes that are known to work are tried, which is fast.
+        ``wanted`` is asked just before the speech: recognizing takes time, and the user may have pressed the stop key.
         """
         reading = self.reader.read(image, npc_name, search)
         if not reading.window_found:
             log.info("Quest Window not found.")
         elif reading.text:
-            self.speaker.speak(_quest_text(reading), self.voices.choose(reading.npc_name or "Unknown"))
+            voice = self.voices.choose(reading.npc_name or "Unknown")
+            reading.spoken = self.speaker.speak(_quest_text(reading), voice, wanted)
         return reading
 
 

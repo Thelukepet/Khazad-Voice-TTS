@@ -5,13 +5,10 @@ from typing import Callable, Iterable
 
 from pynput import keyboard, mouse
 
-from khazad.settings.config import ConfigManager
+from khazad.settings.config import DEFAULT_READ_KEY, DEFAULT_STOP_KEY, ConfigManager
 from khazad.settings.logs import setup_logger
 
 log = setup_logger("KEYS")
-
-DEFAULT_READ_KEY = "middle_mouse"
-DEFAULT_STOP_KEY = "f12"
 
 # What pynput calls the mouse buttons: under Windows, and under Linux where that differs. The left button is not here:
 # it plays the game, so every click would do something.
@@ -72,11 +69,11 @@ def chosen_keys(mode: str) -> Keys:
     read = _chosen(f"{mode}_read_key", default)
     stop = _chosen("stop_key", DEFAULT_STOP_KEY)
     if read == stop:
+        reads = f"{label(default)} reads" if default else "only a click on an NPC reads"
         log.warning(
-            f"{label(stop)} cannot both read and stop. "
-            f"Now {label(DEFAULT_READ_KEY)} reads and {label(DEFAULT_STOP_KEY)} stops. {_WHERE}"
+            f"{label(stop)} cannot both read and stop. Now {reads} and {label(DEFAULT_STOP_KEY)} stops. {_WHERE}"
         )
-        read, stop = DEFAULT_READ_KEY, DEFAULT_STOP_KEY
+        read, stop = default, DEFAULT_STOP_KEY
     return Keys(read, stop, automatic)
 
 
@@ -103,6 +100,28 @@ def automatic_reading() -> bool:
     if typed and automatic is None:
         log.warning(f"automatic_reading is '{typed}', and must be True or False. Using True. {_WHERE}")
     return automatic is not False
+
+
+def ask_read_key(mode: str) -> str:
+    """Ask until the answer is a key that can be used."""
+    stop = chosen_keys(mode).stop
+    print("\n" + "=" * 60)
+    print("  READ KEY")
+    print("=" * 60)
+    print("\nWhich key or mouse button should read the quest text?")
+    print(f"\n  - Press Enter for the {label(DEFAULT_READ_KEY)} button (recommended)")
+    print("  - Or type a key, such as f8, insert, page up or t")
+    print("  - Or type a mouse button: middle, right, mouse4 or mouse5")
+    print("\nA letter also starts a reading when you type it in the chat.")
+    while True:
+        answer = input("\nRead key: ").strip()
+        name = key_name(answer) if answer else DEFAULT_READ_KEY
+        if name is None:
+            print(f"There is no key '{answer}' to choose. The left mouse button and keys like Ctrl cannot be used.")
+        elif name == stop:
+            print(f"{label(name)} already stops the voice. Choose another key.")
+        else:
+            return name
 
 
 class Listeners:

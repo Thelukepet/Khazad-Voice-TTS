@@ -140,3 +140,8 @@ def test_a_later_choice_wins_from_the_key_of_version_3(user_folder, restart):
     restart().change("Keys", {"static_read_key": "f6"})
     restart()
     assert keys.chosen_keys("static").read == "f6"
+
+
+def test_a_read_key_that_also_stops_does_not_add_the_middle_button_to_retail(choose):
+    choose(retail_read_key="f12")
+    assert keys.chosen_keys("retail") == keys.Keys(read="", stop="f12", automatic=True)

@@ -188,7 +188,8 @@ Use this if the quest window is not found with your UI skin, also after calibrat
 1. Open LOTRO with a quest window visible.
 2. Run the static calibration script.
 3. Draw a single box around the quest text body area (inside the main text area).
-4. Launch using `Windows/start_static.bat` (or `./Linux/start_static.sh`).
+4. Choose the key or mouse button that reads the text.
+5. Launch using `Windows/start_static.bat` (or `./Linux/start_static.sh`).
 
 The tool will save your calibration coordinates automatically.
 
@@ -207,11 +208,13 @@ To launch the application, run the file corresponding to your game version.
 
 **How it works:**
 1. Monitors the game's `Script.log` file to detect when an NPC interaction begins.
-2. Uses your **Calibration Data** to instantly locate the quest window.
+2. Looks for the quest window for 10 seconds, so you have time to pick a quest from a list first. It stops looking when you click another NPC.
 3. Captures and reads the text automatically.
 
+For a follow-up quest in the same window, choose a read key for Retail and press it.
+
 * **Note:** Because this uses the calibration data, you are free to move and resize the quest window in-game; the bot will adapt dynamically.
-* Press **F12** at any time to stop current playback.
+* Press **F12** at any time to stop current playback. You can [choose other keys](#keys).
 
 ### 2. Echoes of Angmar (Classic Mode)
 
@@ -224,7 +227,7 @@ To launch the application, run the file corresponding to your game version.
 3. The tool captures and reads the text based on your calibration and narrates it.
 
 * **Note:** You can freely move the quest window in-game, but the NPC name box (tooltip box) should remain at the same location.
-* Press **F12** at any time to stop current playback.
+* Press **F12** at any time to stop current playback. You can [choose other keys](#keys).
 
 ### 3. Static Mode (Retail Fallback)
 
@@ -236,8 +239,22 @@ To launch the application, run the file corresponding to your game version.
 2. Click the **Middle Mouse Button** to capture and narrate the quest text.
 3. The tool reads from the fixed screen coordinates you defined during calibration.
 
-* **Note:** The quest window must NOT be moved after calibration.
-* Press **F12** at any time to stop current playback.
+* **Note:** The quest window must NOT be moved after calibration. Only Static mode uses the box; Retail always finds the window itself.
+* Press **F12** at any time to stop current playback. You can [choose other keys](#keys).
+
+### Keys
+
+Choose them in the Configuration Suite (`Windows/configure.bat` or `./Linux/configure.sh`), tab Configuration, or in `config.ini` in your user folder. Restart Khazad after a change.
+
+| `config.ini`, section `[Keys]` | What it does | Standard |
+|---|---|---|
+| `automatic_reading` | Retail reads when you click an NPC. `False`: only the read key reads | `True` |
+| `retail_read_key` | Reads the open quest window in Retail | empty. `middle_mouse` when automatic reading is off |
+| `echoes_read_key` | The same in Echoes of Angmar | `middle_mouse` |
+| `static_read_key` | The same in Static mode. The static calibration asks for it too | `middle_mouse` |
+| `stop_key` | Stops the voice, in every mode | `f12` |
+
+You can use a letter or another single character, `f1` to `f20`, `insert`, `delete`, `home`, `end`, `page_up`, `page_down`, `pause`, `space`, `tab`, `enter`, `esc`, `up`, `down`, `left_arrow`, `right_arrow`, and the mouse buttons `middle_mouse`, `right_mouse`, `mouse4` and `mouse5`. A letter also counts when you type it in the chat of the game. With a key that does not exist, Khazad says so and uses the standard one.
 
 ---
 
@@ -303,7 +320,7 @@ Want to add a specific voice to the game? The **Configuration Suite** allows you
 * ☑️ **Narrator & NPC Voice Splitting**: Intelligent detection to distinguish between spoken dialogue (quoted text) and descriptive text (unquoted).
 * ☑️ **Configuration UI & TTS Tester (added in V1.3)**: A user-friendly interface to adjust reading speed, audio quality and testing new Voices
 * ☑️ **Windows One-Click Installer (added in V1.4)**: A standalone `.exe` that handles Python, dependencies, and setup automatically
-* **Media Hotkeys**: Global shortcuts to stop the current audio or re-play the previous line. --> **`Currently supports F12 key to stop current TTS`**
+* **Repeat key**: A key to play the previous line again. (Reading and stopping already have a [key you choose](#keys).)
 * **Quest History Plugin**: An in-game LOTRO plugin to display the last ~10 narrated quests.
 
 ---

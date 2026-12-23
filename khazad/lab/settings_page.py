@@ -98,7 +98,10 @@ def _check_keys(values: Settings) -> Tuple[Settings, List[str]]:
         else:
             checked[name] = key
     stop = checked.get("stop_key")
-    if stop and any(checked.get(name) == stop for name in _KEYS if name != "stop_key"):
+    readers = [checked.get(name) for name in _KEYS if name != "stop_key"]
+    if checked.get("automatic_reading") is False and not checked.get("retail_read_key"):
+        readers.append(DEFAULT_READ_KEY)  # What an empty field means then
+    if stop and stop in readers:
         problems.append(f"⚠️ {label(stop)} cannot both read and stop. No key was saved.")
         checked = {name: value for name, value in checked.items() if name not in _KEYS}
     return checked, problems

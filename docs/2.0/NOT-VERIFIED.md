@@ -22,7 +22,7 @@ today's version that are worth doing once, to compare with later tickets.
 
 6. **Real mouse, keyboard, sound and voices.** Tests use stand-ins for all of them, also for Kokoro and OmniVoice.
    - Start Echoes, middle click with a quest open, and press F12 while it speaks.
-   - Expected: it reads, and the sound stops at once. Within 2 seconds nothing new starts.
+   - Expected: it reads, and the sound stops at once. The same NPC does not start again within 2 seconds.
 7. **Drawing the box in static calibration.** Tests give the box directly.
    - Run `Windows\calibrate_static.bat`, draw a box and press SPACE.
    - Expected: full screen picture, then the question for a read key.
@@ -159,3 +159,24 @@ Checked here: the watcher on real files, and the plugin in Lua 5.1 with a stand-
 38. **Processor use under Windows.** Look at Khazad in Task Manager while it waits. Expected: about 0%.
 39. **Going back to 3.x.** It does not know the mark and takes `KhazadNPC: Dori` for a name, so the voice can be wrong.
     - Use "Install LOTRO Plugin" of 3.x after going back, and restart the game.
+
+## Ticket #11: your own keys, and the late window
+
+Checked here: all three modes with imitated keys and mouse buttons, and Voice Lab in a browser. Not checked:
+
+40. **Your keys while the game has the focus.** In Voice Lab, tab Configuration, choose `f7` to read in Retail and `f8` to
+    stop, and restart Khazad.
+    - Open a quest in the game and press F7. Expected: it reads. F8 stops it.
+    - Try a side button of your mouse too: `mouse4` or `mouse5`.
+    - If nothing happens and the game runs as administrator, start Khazad as administrator too: Windows can hide keys then.
+41. **A quest from a list.** In Retail click an NPC with several quests, wait 5 seconds, then pick one.
+    - Expected: it is read within about 2 seconds after the window opens.
+    - Click an NPC without a quest and then another one with a quest. Expected: the second is read right away.
+42. **Automatic reading off.** Turn it off in Voice Lab and start Retail.
+    - Expected: clicking an NPC reads nothing. The read key reads, with the voice of the NPC you clicked last.
+43. **After an old static calibration.** With settings from 3.x where you calibrated static mode, start Retail.
+    - Expected: it finds the window by itself, and says that Static mode uses the box.
+    - Start Static. Expected: the box is read with the key you chose at that calibration.
+44. **Stop and read again quickly.** Press the stop key during a long quest, and the read key right after it.
+    - Expected: the sound stops, and the quest starts again from the top. Try it with OmniVoice too: it may first finish
+      the sentence it is making, so a short wait is normal.

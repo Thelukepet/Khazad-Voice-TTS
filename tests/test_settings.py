@@ -124,12 +124,12 @@ def voice_lab():
 
 def test_saving_one_page_keeps_what_the_other_page_saved(voice_lab, restart):
     guided, configuration, shown = voice_lab
-    page = [0.4, 0.9, 1.4, 12, "tesseract", 0, 0.7, "narrator_1.flac", "", *KEYS]
+    page = [0.4, 0.9, 1.4, 12, "tesseract", 0, 0.7, "narrator_1.flac", ""]
 
-    *_, shown = configuration(*page, shown)  # OmniVoice volume, speed and steps
+    *_, shown = configuration(*page, shown, *KEYS)  # OmniVoice volume, speed and steps
     _, shown = guided(0.3, 1.1, shown)  # Volume. Still shows the old speed
     page[3] = 10
-    *_, shown = configuration(*page, shown)  # Steps. Still shows the old volume
+    *_, shown = configuration(*page, shown, *KEYS)  # Steps. Still shows the old volume
 
     restart()
     settings = get_current_settings()
@@ -160,7 +160,7 @@ def test_an_outdated_page_says_so_and_can_still_be_saved(voice_lab):
 def test_saving_does_not_pin_the_tesseract_that_was_found(voice_lab, user_folder):
     _, configuration, shown = voice_lab
     found = shown["configuration"]["tesseract"]
-    configuration(0.5, 0.5, 1.1, 16, found, 0, 0.7, "narrator_1.flac", "", *KEYS, shown)
+    configuration(0.5, 0.5, 1.1, 16, found, 0, 0.7, "narrator_1.flac", "", shown, *KEYS)
     assert on_disk(user_folder)["OCRSettings"]["tesseract_cmd"] == "auto"
 
 
@@ -180,9 +180,9 @@ def test_saving_keeps_what_another_window_saved(user_folder, restart):
 def test_voice_lab_saves_the_gender(voice_lab, restart):
     _, configuration, shown = voice_lab
     page = [0.4, 0.5, 1.1, 16, shown["configuration"]["tesseract"], 0, 0.7, "narrator_1.flac"]
-    *_, shown = configuration(*page, "Female", *KEYS, shown)
+    *_, shown = configuration(*page, "Female", shown, *KEYS)
     assert restart().get_str("PlayerIdentity", "character_gender") == "Female"
-    configuration(*page, "", *KEYS, shown)
+    configuration(*page, "", shown, *KEYS)
     assert restart().get_str("PlayerIdentity", "character_gender") == ""
 
 
@@ -193,7 +193,7 @@ def save_keys(voice_lab):
 
     def save(*keys):
         page = [0.4, 0.5, 1.1, 16, shown["configuration"]["tesseract"], 0, 0.7, "narrator_1.flac", ""]
-        return configuration(*page, *keys, shown)[0]
+        return configuration(*page, shown, *keys)[0]
 
     return save
 
@@ -233,3 +233,10 @@ def test_voice_lab_tells_which_key_reads_without_automatic_reading(save_keys):
 def test_a_wrong_key_in_the_file_is_shown(restart):
     restart().change("Keys", {"stop_key": "f99"})
     assert get_current_settings()["stop_key"] == "f99"
+
+
+def test_the_standard_key_of_retail_cannot_be_the_stop_key(save_keys):
+    """Without automatic reading an empty field means the middle mouse button."""
+    assert "cannot both read and stop" in save_keys(False, "", "mouse4", "mouse4", "middle_mouse")
+    assert key_settings() == [False, *KEYS[1:]]
+    assert "cannot both" not in save_keys(True, "", "mouse4", "mouse4", "middle_mouse")

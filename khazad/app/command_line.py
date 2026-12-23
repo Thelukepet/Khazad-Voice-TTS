@@ -120,12 +120,13 @@ def get_args():
 
 def _select_device() -> str:
     """Ask which voice engine to use. Enter takes the last choice."""
-    last = wizard.last_engine() or "cpu"
-    marks = {last: " [Default]"} if wizard.last_engine() is None else {last: " [Last choice]"}
+    chosen = wizard.last_engine()
+    last = chosen or "cpu"
+    mark = " [Last choice]" if chosen else " [Default]"
     print("\n[SELECT AUDIO ENGINE]")
-    print(f"1. CPU (Kokoro){marks.get('cpu', '')}")
+    print(f"1. CPU (Kokoro){mark if last == 'cpu' else ''}")
     print("   -> Fast, Reliable. Works on all PCs.")
-    print(f"2. GPU (OmniVoice){marks.get('gpu', '')}")
+    print(f"2. GPU (OmniVoice){mark if last == 'gpu' else ''}")
     print("   -> Higher Quality. REQUIRES NVIDIA GPU.")
     answer = input(f"\nEnter choice (1 or 2), or press Enter for {last.upper()}: ").strip()
     device = {"1": "cpu", "2": "gpu"}.get(answer, last)

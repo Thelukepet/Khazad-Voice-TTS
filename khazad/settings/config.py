@@ -11,6 +11,9 @@ from pathlib import Path
 from khazad.settings.files import read_text, save_file, set_aside
 from khazad.settings.folders import SHIPPED, install_folder_of
 
+DEFAULT_READ_KEY = "middle_mouse"  # In Echoes and Static. In Retail a clicked NPC starts the reading
+DEFAULT_STOP_KEY = "f12"
+
 
 # Singleton Metaclass
 class SingletonMeta(type):
@@ -220,12 +223,12 @@ class ConfigManager(metaclass=SingletonMeta):
             "Keys": {
                 "automatic_reading": "True",  # Only in retail
                 "retail_read_key": "",
-                "echoes_read_key": "middle_mouse",
+                "echoes_read_key": DEFAULT_READ_KEY,
                 # Version 3 saved the key from static calibration under another name, and never used it
                 "static_read_key": self.config.get(
-                    "TTSSettings", "quest_trigger_key", fallback="middle_mouse", raw=True
+                    "TTSSettings", "quest_trigger_key", fallback=DEFAULT_READ_KEY, raw=True
                 ),
-                "stop_key": "f12",
+                "stop_key": DEFAULT_STOP_KEY,
             },
             # Player identity - used to resolve ${PLAYER}/${RACE}/${CLASS}
             # placeholders in database quest text when OCR extraction fails.

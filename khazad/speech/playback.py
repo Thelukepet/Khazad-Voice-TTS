@@ -76,7 +76,7 @@ def play_audio(
         # 5. Smart Sleep Loop (Interruptible)
         start_time = time.time()
         while time.time() - start_time < duration:
-            # Check if F12 was pressed
+            # Check if the stop key was pressed
             if stop_event is not None and stop_event.is_set():
                 sd.stop()  # Kill hardware stream immediately
                 return

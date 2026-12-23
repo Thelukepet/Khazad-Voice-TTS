@@ -8,8 +8,8 @@ import cv2
 import numpy as np
 from PIL import ImageGrab
 
-from khazad.settings.config import ConfigManager
-from khazad.triggers.keys import DEFAULT_READ_KEY, chosen_keys, key_name, label
+from khazad.settings.config import DEFAULT_READ_KEY, ConfigManager
+from khazad.triggers.keys import ask_read_key, chosen_keys, label
 
 
 def draw_instructions(img: np.ndarray, text: str) -> None:
@@ -98,28 +98,6 @@ def update_config(box: tuple, read_key: str = DEFAULT_READ_KEY):
     cfg.change("Keys", {"static_read_key": read_key})
 
 
-def _ask_read_key() -> str:
-    """Ask until the answer is a key that can be used."""
-    stop = chosen_keys("static").stop
-    print("\n" + "=" * 60)
-    print("  READ KEY")
-    print("=" * 60)
-    print("\nWhich key or mouse button should read the quest text?")
-    print(f"\n  - Press Enter for the {label(DEFAULT_READ_KEY)} button (recommended)")
-    print("  - Or type a key, such as f8, insert, page up or t")
-    print("  - Or type a mouse button: middle, right, mouse4 or mouse5")
-    print("\nA letter also starts a reading when you type it in the chat.")
-    while True:
-        answer = input("\nRead key: ").strip()
-        name = key_name(answer) if answer else DEFAULT_READ_KEY
-        if name is None:
-            print(f"There is no key '{answer}' to choose. The left mouse button and keys like Ctrl cannot be used.")
-        elif name == stop:
-            print(f"{label(name)} already stops the voice. Choose another key.")
-        else:
-            return name
-
-
 def main():
     print("=================================================")
     print("   Khazad-Voice: Static Quest Window Calibration")
@@ -162,7 +140,7 @@ def main():
     x, y, w, h = box
     print(f"\n✅ Selected box: x={x}, y={y}, w={w}, h={h}")
 
-    read_key = _ask_read_key()
+    read_key = ask_read_key("static")
     update_config(box, read_key)
 
     print("\n=================================================")

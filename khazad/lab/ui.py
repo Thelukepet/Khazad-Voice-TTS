@@ -8,6 +8,7 @@ from khazad.lab import library as lib
 from khazad.lab import preview
 from khazad.lab import settings_page as cfg
 from khazad.quests.word_choices import GENDERS
+from khazad.settings.config import DEFAULT_READ_KEY, DEFAULT_STOP_KEY
 from khazad.triggers.keys import OFFERED
 
 
@@ -313,13 +314,17 @@ def create_ui() -> gr.Blocks:
                     def key_field(name, label, info):
                         return gr.Textbox(value=defaults[name], label=label, info=info, max_lines=1)
 
+                    standard = f"Standard: {DEFAULT_READ_KEY}"
                     with gr.Row():
-                        retail_key = key_field(
-                            "retail_read_key", "Read key in Retail", "Empty: only a click on an NPC reads"
-                        )
-                        echoes_key = key_field("echoes_read_key", "Read key in Echoes", "Standard: middle_mouse")
-                        static_key = key_field("static_read_key", "Read key in Static", "Standard: middle_mouse")
-                        stop_key = key_field("stop_key", "Stop key", "Stops the voice in every mode. Standard: f12")
+                        key_fields = {
+                            name: key_field(name, label, info)
+                            for name, label, info in [
+                                ("retail_read_key", "Read key in Retail", "Empty: only a click on an NPC reads"),
+                                ("echoes_read_key", "Read key in Echoes", standard),
+                                ("static_read_key", "Read key in Static", standard),
+                                ("stop_key", "Stop key", f"Stops the voice in every mode. Standard: {DEFAULT_STOP_KEY}"),
+                            ]
+                        }
 
                 save_btn = gr.Button("💾 Save Configuration", variant="primary")
                 save_output = gr.Textbox(label="Status", interactive=False)
@@ -444,7 +449,9 @@ def create_ui() -> gr.Blocks:
                 # --- EVENTS & LOGIC ---
 
                 # 1. Save Configuration
-                def save_wrapper(vol, omnivoice_vol, spd, stp, tess, chk_idx, thresh, narrator_file, gender, automatic, retail, echoes, static, stop, shown):
+                def save_wrapper(
+                    vol, omnivoice_vol, spd, stp, tess, chk_idx, thresh, narrator_file, gender, shown, automatic, *keys
+                ):
                     values = {
                         "volume": vol,
                         "omnivoice_volume": omnivoice_vol,
@@ -456,10 +463,7 @@ def create_ui() -> gr.Blocks:
                         "narrator_voice_file": (narrator_file or "").strip(),
                         "gender": gender or "",
                         "automatic_reading": automatic,
-                        "retail_read_key": retail,
-                        "echoes_read_key": echoes,
-                        "static_read_key": static,
-                        "stop_key": stop,
+                        **dict(zip(key_fields, keys)),
                     }
                     msg, shown["configuration"] = cfg.save_changes(values, shown["configuration"])
                     return msg + "\n\n🚀 Switch tabs to test.", spd, stp, shown
@@ -476,12 +480,9 @@ def create_ui() -> gr.Blocks:
                         thresh_slider,
                         narrator_dropdown,
                         gender_radio,
-                        automatic_box,
-                        retail_key,
-                        echoes_key,
-                        static_key,
-                        stop_key,
                         shown,
+                        automatic_box,
+                        *key_fields.values(),
                     ],
                     outputs=[save_output, lab_speed, lab_steps, shown],
                 )
