@@ -76,20 +76,11 @@ echo "[2/6] Stoking the Fires (Activating Environment)..."
 source venv/bin/activate
 
 echo "[3/6] Sharpening the Axe (Updating Setup Tools)..."
-$PYTHON_CMD -m pip install --upgrade pip setuptools wheel
-# Install NLTK immediately to ensure it is present regardless of later conflicts
-$PYTHON_CMD -m pip install nltk
+python -m pip install --upgrade pip setuptools wheel
 
-# --- 3. OmniVoice Setup (BEFORE PyTorch to prevent torch overwrite) ---
+# --- 3. PyTorch Setup. The versions are in installer/versions.py ---
 echo ""
-echo "[4/6] Summoning the Voice (Installing OmniVoice TTS)..."
-
-echo "Installing OmniVoice package..."
-pip install omnivoice
-if [ $? -ne 0 ]; then error_exit; fi
-
-# --- 4. PyTorch Setup (AFTER OmniVoice so CUDA version wins) ---
-echo ""
+echo "[4/6] Summoning the Voice (Installing PyTorch)..."
 echo "=================================================="
 echo "           SELECT YOUR GPU DRIVER VERSION"
 echo "=================================================="
@@ -101,31 +92,22 @@ echo "[4] CPU Only  (Slow - OmniVoice voice cloning will NOT be available)"
 echo ""
 read -p "Enter selection [1, 2, 3, or 4]: " choice
 
-if [ "$choice" == "1" ]; then
-  pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu121
-elif [ "$choice" == "2" ]; then
-  pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu126
-elif [ "$choice" == "3" ]; then
-  pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu128
-else
-  pip install torch torchaudio
-fi
+case "$choice" in 1|2|3) ;; *) choice=4 ;; esac
+torch_arguments=$(python installer/versions.py --torch "$choice") || error_exit
+pip install $torch_arguments || error_exit
+# Version 3 installed this. Without the libraries of FFmpeg it stops writing out a voice recording
+pip uninstall -y torchcodec
 
-if [ $? -ne 0 ]; then error_exit; fi
-
-# --- 5. Main Requirements ---
+# --- 4. All other packages, in the versions that were tested ---
 echo ""
 echo "[5/6] Finalizing the Craft (Installing Main Requirements)..."
-pip install .
-if [ $? -ne 0 ]; then
-  echo -e "${YELLOW}[WARNING] Main requirements reported an error.${NC}"
-  echo "This is usually a version conflict. NLTK was pre-installed to ensure safety."
-fi
+pip install -r installer/requirements.txt || error_exit
+pip install --no-deps . || error_exit
 
-# --- 6. NLTK Data Download ---
+# --- 5. NLTK Data Download ---
 echo ""
 echo "[6/6] Teaching the Runes (Downloading NLTK Data)..."
-$PYTHON_CMD -c "import nltk; nltk.download('punkt'); nltk.download('punkt_tab'); nltk.download('averaged_perceptron_tagger')"
+python -c "import nltk; nltk.download('punkt'); nltk.download('punkt_tab'); nltk.download('averaged_perceptron_tagger')"
 
 cat >~/.local/share/applications/Khazad\ Voice\ TTS\ \(LOTRO\).desktop <<EOL
 [Desktop Entry]

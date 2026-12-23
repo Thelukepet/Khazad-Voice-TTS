@@ -225,3 +225,23 @@ sound device here, so playing was only imitated. Not checked:
       the same.
 55. **Tesseract somewhere else.** With Tesseract on the PATH but not in `Program Files`, and `tesseract_cmd = auto`.
     - Expected: the check finds it.
+
+## Ticket #15: fixed versions
+
+Checked here, on Linux without a graphics card: new environments with the commands of the 3.x installer (torch 2.16) and with
+the fixed list (torch 2.12, 2.11 and 2.5.1) speak a sentence with Kokoro. For all four graphics choices the list fits together
+on Windows and Linux, but the CUDA versions were not installed. Not checked:
+
+56. **A new installation on Windows with your graphics card.** Take the 2.0 folder and run `Windows\install.bat` with choice 2.
+    - Expected: it ends without `[ERROR]`. After that `venv\Scripts\python.exe main.py --check --device gpu` says `OK` for
+      Packages and Speech, and you hear OmniVoice.
+    - The same with choice 3 (CUDA 12.8), and with choice 1 if you know someone with an old driver.
+57. **Update with the released 3.x installer.** Only possible when 2.0 is on GitHub `main`, because that installer downloads it
+    from there. Press Update in an installed 3.1.0.
+    - Expected: Khazad starts and speaks. This installer takes the newest torch: 2.14.1 for CUDA 12.6 today. OmniVoice with
+      that version was not tried.
+58. **The new Windows program.** Build it with `python installer/build_installer.py` and install to an empty folder. It
+    downloads GitHub `main` too, so this also has to wait until 2.0 is there.
+    - Expected: the steps count to 7, and a failed package now stops the installation with a message.
+59. **Transcribe in Voice Lab with OmniVoice.** Add a voice recording without text and make a preview.
+    - Expected: OmniVoice writes out the recording itself, also without FFmpeg.

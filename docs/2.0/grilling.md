@@ -240,6 +240,15 @@ The direct packages get exact versions in `pyproject.toml`, including the spaCy 
 **Q34. Which torch per graphics choice?**
 2.5.1 for CUDA 12.1, 2.12.0 for 12.6, 2.11.0 for 12.8, 2.12.0 for CPU. The first and third are what users get today.
 
+**Update, ticket #15.** What the work showed:
+- `torchcodec` is not in the table but gone. No Windows version fits torch 2.5.1. Khazad does not use it, and where the
+  libraries of FFmpeg are missing it stops transcription. Without it, transcription works.
+- `kernels` is fixed as well. The 3.x installer first takes the newest packages for OmniVoice. Its newer `kernels` stayed
+  behind, and then Kokoro could not start. `pip check` does not see this.
+- `triton` is in the table, because on Linux each torch wants its own version.
+- The 3.x installer still puts the newest torch on top. We cannot change that from here. Kokoro speaks with it (2.16).
+- Python must be older than 3.13, because Kokoro 0.9.4 does not support newer versions.
+
 **Q35. Three installers or one?**
 One list of install steps in Python, used by the `.exe`, `install.bat` and `install.sh`. They only differ in how they
 ask questions. Each step says whether it failed, and required steps stop the install.
