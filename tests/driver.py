@@ -18,6 +18,8 @@ import numpy as np
 import pytest
 from PIL import Image
 
+from khazad.triggers.script_log import MARK
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 RETAIL_SHOTS = PROJECT_ROOT / "experiments" / "test_screenshots"
 ECHOES_SHOTS = PROJECT_ROOT / "experiments" / "eoa_screenshots"
@@ -310,14 +312,15 @@ class App:
 
     def click_npc(self, name: str) -> None:
         """The game plugin writes the name of the clicked NPC to Script.log."""
+        self.write_log(f"{MARK} {name}")
+
+    def write_log(self, line: str) -> None:
         with open(self.script_log, "a", encoding="utf-8") as f:
-            f.write(name + "\n")
+            f.write(line + "\n")
 
     def close(self) -> None:
         self.clock.closed = True
         press_key(Key.f12)
-        # The watcher only waits, and so only ends, when the file is gone
-        self.script_log.unlink(missing_ok=True)
         for thread in set(threading.enumerate()) - self._threads_before:
             thread.join(10)
             if thread.is_alive():

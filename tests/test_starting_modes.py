@@ -59,6 +59,29 @@ class TestRetail:
         assert app.speaker.text == LHAN_GARAN_TEXT
         assert app.speaker.voices == {"Male Man"}
 
+    def test_a_plugin_that_does_not_mark_its_lines_works_too(self, app, caplog):
+        app.screen.show(LHAN_GARAN)
+        app.start("--mode", "retail")
+
+        app.write_log("Negesúr")
+
+        assert speech_ended(app, caplog)
+        assert app.speaker.text == LHAN_GARAN_TEXT
+
+    def test_other_lines_do_not_start_a_reading(self, app, caplog):
+        app.screen.show(LHAN_GARAN)
+        app.start("--mode", "retail")
+        app.click_npc("Negesúr")
+        assert speech_ended(app, caplog)
+        app.clock.advance(3)
+
+        app.write_log("[Trade] Bifur: selling a sword")
+        assert not wait_until(lambda: caplog.text.count("New NPC detected") > 1, timeout=0.5)
+
+        app.click_npc("Negesúr")
+        assert speech_ended(app, caplog, times=2)
+        assert app.screen.grabs == 2
+
     def test_waits_for_a_window_that_opens_late(self, app, caplog):
         app.screen.show_later(LHAN_GARAN, after_grabs=2)
         app.start("--mode", "retail")

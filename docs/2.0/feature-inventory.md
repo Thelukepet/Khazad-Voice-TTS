@@ -15,7 +15,7 @@ Step D checks the final product against this list. Baseline: branch `main` at `f
 | E4 | `--voice-mix` | Two voices: NPC for quoted text, narrator for the rest (experimental) | partly |
 | E5 | `--calibrate static` | 10 second countdown, screenshot, draw one box, choose a trigger key | no |
 | E6 | `--voice-lab` | Opens the Gradio configuration suite in the browser | no |
-| E7 | `--install-retail-plugin` | Copies `khazad/assets/plugins/Dt192` to `~/Documents/The Lord of the Rings Online/plugins` | no |
+| E7 | `--install-retail-plugin` | Copies `khazad/assets/plugins/Dt192` to `~/Documents/The Lord of the Rings Online/plugins`. Since #10 to the folder with `Script.log`, and only its own two files. An older plugin is also updated at the start of Retail and Static | no |
 | E8 | `--setup` | Runs the wizard again | yes |
 | E9 | `Windows/start_lotro.bat`, `start_eoa.bat`, `start_static.bat` | Asks normal or voice mix, then E2 | no |
 | E10 | `Windows/configure.bat`, `calibrate_static.bat`, `install.bat` | Voice Lab, static calibration, manual install | no |
@@ -32,7 +32,7 @@ flags, and that dependency list are contracts, and new code must start with an o
 
 | ID | Feature | Retail | Echoes of Angmar | Static | Protected |
 |---|---|---|---|---|---|
-| M1 | Trigger | New line in `Script.log` (plugin) | Middle click | Middle click | copied logic only |
+| M1 | Trigger | New line in `Script.log` (plugin). Since #10 only marked lines, once one was seen | Middle click | Middle click | copied logic only |
 | M2 | Finding the window | 5 templates, multi-scale fallback, corner fallback. Since #9 at any interface size | 4 templates. Since #9 at any interface size, with the sensitivity setting | Fixed box from `config.ini` | partly |
 | M3 | Window may move or resize | yes | yes | no | partly |
 | M4 | NPC name | From `Script.log` | OCR of a fixed nameplate box | From `Script.log`, at most 60 s old | partly |
@@ -105,7 +105,7 @@ calibration still saves the chosen key in `quest_trigger_key`, for ticket #11.
 | Topic | Windows | Linux |
 |---|---|---|
 | `Script.log` | Real Documents folder from the registry | `~/Documents/...` only; Wine or Proton paths need a manual edit |
-| Plugin install (E7) | Always `~/Documents`, ignores the registry | same |
+| Plugin install (E7) | Always `~/Documents`, ignores the registry. Since #10 beside `Script.log` | same |
 | Tesseract | Three known folders | `tesseract` on the PATH |
 | Installer | `.exe` or `.bat` | `.sh` |
 | OmniVoice version | pinned `0.1.4` | `install.sh` takes the newest first |

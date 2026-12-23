@@ -14,6 +14,7 @@ from khazad.screen.grab import take_screenshot
 from khazad.settings.config import ConfigManager
 from khazad.settings.logs import setup_logger
 from khazad.speech.engines import get_tts_backend
+from khazad.triggers import plugin
 from khazad.triggers.keys import on_read_key, on_stop_key
 from khazad.triggers.script_log import watch_npc_file
 
@@ -38,7 +39,7 @@ class EngineStartup:
         self.npc_name_max_age = cfg.get_int(
             "TTSSettings", "npc_name_max_age", fallback=60
         )
-        self.script_log = cfg.get_str("DefaultRetailMode", "plugin_script_log_path")
+        self.script_log = cfg.script_log_path
 
         try:
             db = NPCDatabaseSQLite()
@@ -66,7 +67,7 @@ class EngineStartup:
 
         Quest window is found via template matching at any screen position.
         TTS triggers automatically when the log watcher detects a new NPC
-        in Script.log (requires getNPCNames plugin installed in LOTRO).
+        in Script.log (requires getNPCName plugin installed in LOTRO).
 
         Returns
         -------
@@ -78,9 +79,10 @@ class EngineStartup:
         print("Trigger   : Automatic (NPC appears in Script.log)")
         print(f"Watching  : {self.script_log}")
         print()
-        print("1. Ensure 'getNPCNames' plugin is installed.")
+        print("1. Ensure 'getNPCName' plugin is installed.")
         print("2. Open a quest dialog with any NPC.")
         print("3. Press F12 to STOP current playback.")
+        plugin.update()
 
         # Track last played NPC to skip stale log entries that
         # accumulated in Script.log during a previous playback.
@@ -90,8 +92,8 @@ class EngineStartup:
         def npc_found_callback(npc_name):
             nonlocal window_seen
             # Skip stale duplicate: same NPC played within the last 2 seconds.
-            # The LOTRO plugin can write the same name multiple times per
-            # interaction; these pile up while we're blocked in playback.
+            # Clicking the NPC again during playback writes its name again, and a
+            # plugin before version 0.2 also does when the target is lost.
             now = time.time()
             if (
                 npc_name == _last_played["name"]
@@ -220,6 +222,7 @@ class EngineStartup:
         print()
         print("1. Press MIDDLE MOUSE to read quest text.")
         print("2. Press F12 to STOP current playback.")
+        plugin.update()
 
         listener = on_read_key(retail_capture_trigger.set)
 
