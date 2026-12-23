@@ -190,8 +190,8 @@ def main():
         r["resolved"] = reading.title or ""
 
         if expected:
-            exp_id, exp_title = db._resolve_quest_id(expected)
-            if exp_id is None:
+            exp_title = db.find_title([expected])
+            if exp_title is None:
                 r["verdict"] = "BAD GT"
             elif reading.title is None:
                 r["verdict"] = "NO MATCH"

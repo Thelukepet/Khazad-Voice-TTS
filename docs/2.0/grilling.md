@@ -110,6 +110,12 @@ player clicked.
 Retail from 60%, Echoes from 85%. Retail has a wide gap between 43 and 93, so 60 loses nothing. Echoes has its own
 wording: a passage at 69% is the right one but reads differently from the screen. There the OCR text is spoken.
 
+Settled while building Q14 and Q15 (ticket #7):
+- An Echoes text between 60% and 85% still tells who speaks, when the nameplate could not be read.
+- With equal texts, a nameplate that is misread a little ("Dor" for "Dori") still counts as the clicked NPC.
+- With equal texts of several NPCs, when none of them was clicked, the clicked NPC speaks and not a random one of them.
+- Titles that differ only in punctuation are compared together too, because OCR loses punctuation.
+
 **Q16. Echoes junk such as `1h ia,`?**
 Remove a short run of junk before the first quote mark, and objective text after the last one. Only for Echoes, checked
 against all 14 screenshots.

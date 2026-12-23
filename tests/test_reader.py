@@ -87,6 +87,36 @@ def test_text_that_is_not_in_the_database_is_the_ocr_text(read):
     assert reading.text == reading.ocr_text != ""
 
 
+@needs_tesseract
+def test_retail_speaks_the_text_for_the_right_class(read):
+    """Two quests have this title. The other one explains the skills of a Mariner."""
+    reading = read(RETAIL_SHOTS / "Screenshot 2026-10-11 195319.png")
+
+    assert reading.source is TextSourceType.OFFLINE_DB
+    assert "a Rune-keeper may use the skill Fiery Ridicule" in reading.text
+
+
+@needs_tesseract
+def test_echoes_speaks_what_is_on_the_screen(read):
+    """The database has another passage for this quest, that fits for 52 percent."""
+    reading = read(ECHOES_SHOTS / "lotroclient 2026-10-15 19-57-02.png", "echoes")
+
+    assert "between you and me, I'm glad for your help" in reading.text
+    assert reading.source is TextSourceType.OCR
+
+
+@needs_tesseract
+@pytest.mark.parametrize("nameplate, speaker", [("", "Bolli"), ("Dori", "Dori")])
+def test_echoes_text_in_other_words_still_tells_who_speaks(read, monkeypatch, nameplate, speaker):
+    """This passage fits for 69 percent."""
+    monkeypatch.setattr("khazad.reading.reader.run_nameplate_ocr", lambda image: nameplate)
+    reading = read(ECHOES_SHOTS / "lotroclient 2026-10-15 20-04-54.png", "echoes")
+
+    assert "all the tribute they've been holding on to" in reading.text
+    assert reading.source is TextSourceType.OCR
+    assert reading.npc_name == speaker
+
+
 @pytest.mark.parametrize("mode", ["retail", "echoes"])
 def test_a_picture_without_a_quest_window(read, mode):
     reading = read(np.zeros((1440, 2560, 3), dtype=np.uint8), mode)
@@ -131,7 +161,7 @@ def test_echoes_reads_a_title_in_every_colour(read, monkeypatch, colour):
 @needs_tesseract
 @pytest.mark.parametrize("file, title", RETAIL_TITLES, ids=[file[-10:-4] for file, _ in RETAIL_TITLES])
 def test_the_title_of_every_retail_screenshot(read, database, file, title):
-    assert read(RETAIL_SHOTS / file).title == database.resolve_quest_id_best([title])[1]
+    assert read(RETAIL_SHOTS / file).title == database.find_title([title])
 
 
 @needs_tesseract

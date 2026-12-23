@@ -38,8 +38,6 @@ class MockTTS:
 class MockDB:
     """Mock database for testing."""
 
-    quest_titles = []
-
     def lookup(self, name):
         if name == "Thranduil":
             return "Male", "Elf", "Thranduil"
@@ -47,10 +45,10 @@ class MockDB:
             return None, None, name
         return "Male", "Man", name
 
-    def resolve_quest_title(self, ocr_title):
+    def find_title(self, candidates):
         return None
 
-    def match_quest_text(self, ocr_title, ocr_body):
+    def match_quest_text(self, title, ocr_body, npc_name=None):
         return None
 
 

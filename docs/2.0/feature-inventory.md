@@ -37,7 +37,7 @@ flags, and that dependency list are contracts, and new code must start with an o
 | M3 | Window may move or resize | yes | yes | no | partly |
 | M4 | NPC name | From `Script.log` | OCR of a fixed nameplate box | From `Script.log`, at most 60 s old | partly |
 | M5 | Quest title | OCR, 4 colour passes | OCR, 1 pass, then body as fallback | none | partly |
-| M6 | Quest text | OCR, replaced by database text when it matches at 50% or more | same | OCR only, no title so no database | partly |
+| M6 | Quest text | OCR, replaced by database text when it matches at 60% or more (50% in 3.x) | same, at 85% or more | OCR only, no title so no database | partly |
 | M7 | Retries while the window opens | 3 captures (0.5, 1.0, 1.5 s) | none | none | no |
 | M8 | Same NPC within 2 s is skipped | yes | no | no | no |
 | M9 | F12 stops speech, 2 s pause before a new start | yes | yes | yes | partly |

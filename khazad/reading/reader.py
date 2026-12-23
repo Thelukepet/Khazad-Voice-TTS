@@ -7,6 +7,7 @@ import numpy as np
 from PIL import Image
 from rapidfuzz import fuzz
 
+from khazad.quests.database import MINIMUM_SCORE
 from khazad.reading.ocr import run_nameplate_ocr, run_ocr, run_title_ocr_candidates
 from khazad.reading.quest_text import TextSourceType
 from khazad.screen.echoes import extract_echoes_areas
@@ -14,6 +15,10 @@ from khazad.screen.retail import extract_quest_areas
 from khazad.settings.logs import setup_logger
 
 log = setup_logger("READER")
+
+# How well database text must fit the OCR text to be spoken instead of it. Echoes has its own wording for
+# many quests: at 0.69 it was the right passage, with other sentences than on the screen.
+SPOKEN_FROM = {"retail": MINIMUM_SCORE, "static": MINIMUM_SCORE, "echoes": 0.85}
 
 
 @dataclass
@@ -119,7 +124,7 @@ class Reader:
             log.info(f"NPC Name: '{reading.nameplate}'")
 
         reading.title_candidates = self._read_title(crops)
-        _, reading.title = self.db.resolve_quest_id_best(reading.title_candidates)
+        reading.title = self.db.find_title(reading.title_candidates)
         log.info(f"Quest Title candidates: {reading.title_candidates}")
 
         reading.ocr_text = reading.text = " ".join(run_ocr(crops.text))
@@ -127,14 +132,21 @@ class Reader:
             log.warning("Quest body OCR empty.")
             return reading
 
-        match = self.db.match_quest_text(reading.title, reading.ocr_text) if reading.title else None
+        match = reading.title and self.db.match_quest_text(
+            reading.title, reading.ocr_text, reading.npc_name
+        )
         if match:
-            reading.text = match["text"]
-            reading.source = TextSourceType.OFFLINE_DB
-            reading.score = match["score"]
-            reading.text_type = match["text_type"]
-            reading.player_name = match["player_name"]
-            reading.npc_name = match["npc_name"] or reading.npc_name
+            reading.title = match["title"]
+            if match["score"] >= SPOKEN_FROM[self.mode]:
+                reading.text = match["text"]
+                reading.source = TextSourceType.OFFLINE_DB
+                reading.score = match["score"]
+                reading.text_type = match["text_type"]
+                reading.player_name = match["player_name"]
+                reading.npc_name = match["npc_name"] or reading.npc_name
+            else:
+                # The right passage in other words: only who says it is useful
+                reading.npc_name = reading.npc_name or match["npc_name"]
         log.info(f"Source: {reading.source_label}")
         return reading
 
