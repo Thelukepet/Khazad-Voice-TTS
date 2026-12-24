@@ -1,7 +1,6 @@
 # From 3.x to 2.0
 
-"2.0" is the name of this project. You still have to choose the number for the release, see
-[decisions-for-luke.md](decisions-for-luke.md), number 2.
+"2.0" is the name of this project. The release is **v4.0.0**, see [decisions-for-luke.md](decisions-for-luke.md), number 2.
 
 ## For players
 
@@ -41,10 +40,10 @@ The files of 3.x are still there, so it works again. Three things to know:
 The installers download GitHub `main`. So pushing 2.0 there **is** the release for everyone who presses Update.
 
 1. Review the pull request, and do the steps under "Test first" below on your own PC.
-2. Answer the questions about the licence and the version number (decisions 1 and 2).
+2. The licence is Apache 2.0 and the version is 4.0.0 (decisions 1 and 2). `pyproject.toml` has both.
 3. Put 2.0 on GitHub `main`.
 4. Test Update with an installed 3.1.0 (step 57).
-5. Only then set a tag `v*`. That makes the new `.exe` and its checksum. The new `.exe` cannot install a version without
+5. Only then set the tag `v4.0.0`. That makes the new `.exe` and its checksum. The new `.exe` cannot install a version without
    `installer/steps.py`, so never release it before step 3.
 6. Post the replies in [github-replies.md](github-replies.md).
 
