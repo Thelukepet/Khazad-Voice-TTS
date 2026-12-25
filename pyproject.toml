@@ -11,10 +11,10 @@ build-backend = "setuptools.build_meta"
 # ---------------------------------------------------------------------------
 [project]
 name = "khazad-voice-tts"
-version = "2.2.0"
+version = "4.0.0"
 description = "Immersive AI Narrator for The Lord of the Rings Online"
 readme = "README.md"
-license = "MIT"
+license = "Apache-2.0"
 requires-python = ">=3.10,<3.13"  # Kokoro does not support newer versions
 authors = [{ name = "Thelukepet" }]
 keywords = ["tts", "lotro", "ocr", "ai", "narration"]

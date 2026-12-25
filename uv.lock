@@ -902,7 +902,7 @@ wheels = [
 
 [[package]]
 name = "khazad-voice-tts"
-version = "2.2.0"
+version = "4.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "accelerate" },
