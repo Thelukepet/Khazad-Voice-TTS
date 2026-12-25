@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Ticket #15: fixed versions</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:960px;margin:2rem auto;padding:0 1rem;color:#222}table{border-collapse:collapse;width:100%;margin:1rem 0}td,th{border:1px solid #ccc;padding:.45rem .6rem;text-align:left;vertical-align:top}th{background:#f3f3f3}.flow{display:flex;flex-wrap:wrap;gap:.5rem}.flow div{border:1px solid #999;padding:.6rem;flex:1 1 130px}.flow .new{background:#fff3d0;border-color:#e0b040}.bad{background:#fde4e0}.ok{background:#e4f5e4}img{max-width:100%;border:1px solid #ccc}code{font-size:.9em}</style><style>pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:.7rem;font-size:.85em}table code{overflow-wrap:anywhere}</style>
+<h1>Ticket #15: fixed versions that work together</h1>
+<p>Repo Khazad-Voice-TTS-2.0, branch <code>ticket/15-fixed-versions</code>. Inputs: six new installations on Linux without a graphics card, one sentence for Kokoro, and one shipped voice recording. 23 December 2026.</p>
+<h2>Where the versions come from</h2>
+<div class="flow"><div class="new"><code>pyproject.toml</code>: exact versions</div><div><code>uv.lock</code></div><div class="new"><code>installer/requirements.txt</code>: every package. A test compares it with <code>uv.lock</code></div><div class="new"><code>installer/versions.py</code>: torch for each graphics card</div><div>The three installers</div><div>Khazad speaks</div></div>
+<h2>New installations</h2>
+<p>Kokoro spoke "Well met, traveller. The road to Bree is long." Look at the first row: this was found by trying it.</p>
+<table><tr><th>Installed with</th><th>torch</th><th>Result</th></tr>
+<tr class=bad><td>Commands of the 3.x installer, first version of this ticket</td><td>2.16.0</td><td>Kokoro does not start: <code>ValueError: Either a revision or a version must be specified.</code><br>Cause: <code>kernels</code> 0.19.3 stayed behind</td></tr>
+<tr class=ok><td>The same, with <code>kernels</code> 0.12.3 in the list</td><td>2.16.0</td><td>3.1 seconds of sound</td></tr>
+<tr class=ok><td>The failed installation of row 1, with the new list installed over it</td><td>2.16.0</td><td>3.1 seconds of sound</td></tr>
+<tr class=ok><td>Fixed list, versions for CPU and CUDA 12.6</td><td>2.12.0</td><td>3.1 seconds of sound</td></tr>
+<tr class=ok><td>Fixed list, versions for CUDA 12.8</td><td>2.11.0</td><td>3.1 seconds of sound</td></tr>
+<tr class=ok><td>Fixed list, versions for CUDA 12.1</td><td>2.5.1</td><td>3.1 seconds of sound</td></tr>
+<tr class=ok><td><code>Linux/install.sh</code>, choice 4</td><td>2.12.0</td><td>3.1 seconds of sound</td></tr></table>
+<p>The torch versions were the CPU builds of the same number.</p>
+<h2>Does the list fit every graphics choice?</h2>
+<p>The package manager worked out the whole set for Python 3.12. Nothing of CUDA was installed.</p>
+<table><tr><th>Choice</th><th>torch</th><th>torchaudio</th><th>Windows</th><th>Linux</th></tr>
+<tr><td>1. CUDA 12.1</td><td>2.5.1</td><td>2.5.1</td><td class=ok>fits</td><td class=ok>fits</td></tr><tr><td>2. CUDA 12.6</td><td>2.12.0</td><td>2.11.0</td><td class=ok>fits</td><td class=ok>fits</td></tr><tr><td>3. CUDA 12.8</td><td>2.11.0</td><td>2.11.0</td><td class=ok>fits</td><td class=ok>fits</td></tr><tr><td>4. CPU</td><td>2.12.0</td><td>2.11.0</td><td class=ok>fits</td><td class=ok>fits</td></tr></table>
+<h2>Writing out a voice recording</h2>
+<p>One shipped narrator recording, with the same transformers code that OmniVoice uses and a small Whisper model. This computer has no FFmpeg.</p>
+<table><tr><th>With torchcodec (before)</th><th>After running <code>install.sh</code> over it</th></tr><tr><td class=bad><code>RuntimeError: Could not load libtorchcodec. Likely causes: 1. FFmpeg is not properly installed</code></td><td class=ok>"The watch upon Weathertop has long been abandoned, and the ring of ancient stones stand silent under the wind. ..."</td></tr></table>
+<h2>The claims of the ticket</h2>
+<table><tr><th>Claim</th><th>Verdict</th><th>Shown by</th></tr>
+<tr class=ok><td>Direct packages have exact versions, also Whisper and the language model</td><td>shown</td><td>A test reads <code>pyproject.toml</code></td></tr>
+<tr class=ok><td>The list is made from <code>uv.lock</code>, and a test fails when they differ</td><td>shown</td><td>One version changed on purpose: two tests failed</td></tr>
+<tr class=ok><td>One table with torch per graphics choice, for Windows and Linux</td><td>shown, without torchcodec</td><td>Second table, and every file is on the download page. torchcodec is gone on purpose</td></tr>
+<tr class=ok><td>The commands of the 3.x installer give an environment that speaks</td><td>shown</td><td>First table, row 2</td></tr>
+<tr class=ok><td>The fixed list gives an environment that speaks</td><td>shown</td><td>First table, rows 4 to 7</td></tr>
+<tr class=bad><td>Windows, CUDA, OmniVoice</td><td>not covered</td><td>Steps 56 to 59 in NOT-VERIFIED.md</td></tr></table>
+<h2>What surprised</h2>
+<ul><li>Exact versions of the direct packages were not enough for the 3.x installer. It first takes the newest packages for OmniVoice, and one of them stayed behind. The check of the package manager says "all compatible" then.</li>
+<li>On Linux, <code>--python-bin</code> made the installer put NLTK in the wrong Python. Fixed.</li>
+<li>Left as it is: an update with the released 3.x installer keeps torchcodec, and takes the newest torch.</li></ul></html>

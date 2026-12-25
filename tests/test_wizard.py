@@ -1,28 +1,25 @@
 """Tests for the first-run wizard."""
 
-import io
 import sys
 import types
-from pathlib import Path
+import pytest
 from unittest.mock import MagicMock, patch
 
-import pytest
-
-# Stub heavy deps so imports work without torch installed
-if "torch" not in sys.modules:
-    torch_stub = types.ModuleType("torch")
-    torch_stub.cuda = MagicMock()
-    torch_stub.cuda.is_available = lambda: False
-    sys.modules["torch"] = torch_stub
-
-from src.config.ConfigManager import ConfigManager  # noqa: E402
-from src.wizard import (  # noqa: E402
+from khazad.app.wizard import (
     _ask,
     _device_choice,
     _game_mode_choice,
     _identity_choice,
     ensure_player_identity,
 )
+from khazad.settings.config import ConfigManager
+
+
+@pytest.fixture(autouse=True)
+def no_graphics_card(monkeypatch):
+    """The wizard asks torch for a graphics card. Loading the real one takes seconds."""
+    torch = types.SimpleNamespace(cuda=types.SimpleNamespace(is_available=lambda: False))
+    monkeypatch.setitem(sys.modules, "torch", torch)
 
 
 class TestAskHelper:
@@ -46,22 +43,35 @@ class TestAskHelper:
 
 class TestDeviceChoice:
     def test_gpu_detected_defaults_gpu(self):
-        with patch("src.wizard._detect_gpu", return_value=True), patch(
+        with patch("khazad.app.wizard._detect_gpu", return_value=True), patch(
             "builtins.input", return_value=""
         ):
             assert _device_choice() == "gpu"
 
     def test_no_gpu_forces_cpu(self):
-        with patch("src.wizard._detect_gpu", return_value=False), patch(
+        with patch("khazad.app.wizard._detect_gpu", return_value=False), patch(
             "builtins.input", return_value=""
         ):
             assert _device_choice() == "cpu"
 
     def test_gpu_user_declines_cpu(self):
-        with patch("src.wizard._detect_gpu", return_value=True), patch(
+        with patch("khazad.app.wizard._detect_gpu", return_value=True), patch(
             "builtins.input", return_value="n"
         ):
             assert _device_choice() == "cpu"
+
+    def test_suggests_the_last_choice(self):
+        with patch("khazad.app.wizard._detect_gpu", return_value=True):
+            for answer, device in [("n", "cpu"), ("", "cpu"), ("y", "gpu"), ("", "gpu")]:
+                with patch("builtins.input", return_value=answer):
+                    assert _device_choice() == device
+
+    def test_a_card_that_was_not_found_is_not_a_choice(self):
+        with patch("builtins.input", return_value=""):
+            with patch("khazad.app.wizard._detect_gpu", return_value=False):
+                assert _device_choice() == "cpu"
+            with patch("khazad.app.wizard._detect_gpu", return_value=True):
+                assert _device_choice() == "gpu"
 
 
 class TestGameModeChoice:
@@ -75,69 +85,53 @@ class TestGameModeChoice:
 
 
 class TestWizardFlow:
-    def test_maybe_run_wizard_first_run(self, tmp_path):
+    def test_maybe_run_wizard_first_run(self):
         """No stored game mode -> wizard launches."""
-        from src import wizard as wz
+        from khazad.app import wizard as wz
 
         cfg = MagicMock()
         cfg.config = MagicMock()
         cfg.config.get.return_value = None  # no stored mode
 
-        with patch("src.wizard.ConfigManager", return_value=cfg), patch(
-            "src.wizard.run_wizard"
+        with patch("khazad.app.wizard.ConfigManager", return_value=cfg), patch(
+            "khazad.app.wizard.run_wizard"
         ) as rw, patch("sys.argv", ["khazad"]):
             assert wz.maybe_run_wizard() is True
             rw.assert_called_once()
 
     def test_maybe_run_wizard_skips_when_configured(self):
         """Stored game mode and no --setup -> wizard skipped."""
-        from src import wizard as wz
+        from khazad.app import wizard as wz
 
         cfg = MagicMock()
         cfg.config = MagicMock()
         cfg.config.get.return_value = "retail"
 
-        with patch("src.wizard.ConfigManager", return_value=cfg), patch(
+        with patch("khazad.app.wizard.ConfigManager", return_value=cfg), patch(
             "sys.argv", ["khazad"]
         ):
             assert wz.maybe_run_wizard() is False
 
     def test_setup_flag_forces_wizard(self):
-        from src import wizard as wz
+        from khazad.app import wizard as wz
 
         cfg = MagicMock()
         cfg.config = MagicMock()
         cfg.config.get.return_value = "retail"
 
-        with patch("src.wizard.ConfigManager", return_value=cfg), patch(
-            "src.wizard.run_wizard"
+        with patch("khazad.app.wizard.ConfigManager", return_value=cfg), patch(
+            "khazad.app.wizard.run_wizard"
         ) as rw, patch("sys.argv", ["khazad", "--setup"]):
             assert wz.maybe_run_wizard() is True
             rw.assert_called_once()
 
 
-class _FakeConfig:
-    """Minimal ConfigManager stand-in backed by a real INI file."""
-
-    def __init__(self, path):
-        import configparser
-
-        self.config = configparser.ConfigParser()
-        self.config_path = str(path)
-
-    def get_str(self, section, key, fallback=""):
-        try:
-            return self.config.get(section, key, fallback=fallback)
-        except Exception:
-            return fallback
-
-
 class TestIdentityChoice:
-    def test_prompts_and_stores(self, tmp_path):
-        cfg = _FakeConfig(tmp_path / "config.ini")
-        answers = iter(["Luke", "2", "3"])  # name, Elf, Hunter
+    def test_prompts_and_stores(self):
+        cfg = ConfigManager()
+        answers = iter(["Luke", "2", "3", "2"])  # name, Elf, Hunter, Female
 
-        with patch("src.wizard.ConfigManager", return_value=cfg), patch(
+        with patch(
             "builtins.input", side_effect=lambda _: next(answers)
         ):
             _identity_choice()
@@ -145,16 +139,26 @@ class TestIdentityChoice:
         assert cfg.get_str("PlayerIdentity", "character_name") == "Luke"
         assert cfg.get_str("PlayerIdentity", "character_race") == "Elf"
         assert cfg.get_str("PlayerIdentity", "character_class") == "Hunter"
+        assert cfg.get_str("PlayerIdentity", "character_gender") == "Female"
 
-    def test_existing_values_are_defaults(self, tmp_path):
+    @pytest.mark.parametrize("answer, gender", [("", "Female"), ("1", "Male"), ("3", "")])
+    def test_gender_is_optional_and_can_be_changed(self, answer, gender):
+        cfg = ConfigManager()
+        cfg.change("PlayerIdentity", {"character_name": "Luke", "character_gender": "Female"})
+        answers = iter(["", "", "", answer])
+        with patch("builtins.input", side_effect=lambda _: next(answers)):
+            _identity_choice()
+        assert cfg.get_str("PlayerIdentity", "character_gender") == gender
+
+    def test_existing_values_are_defaults(self):
         """Re-running the wizard keeps stored values on Enter."""
-        cfg = _FakeConfig(tmp_path / "config.ini")
-        cfg.config.add_section("PlayerIdentity")
-        cfg.config.set("PlayerIdentity", "character_name", "Luke")
-        cfg.config.set("PlayerIdentity", "character_race", "Elf")
-        cfg.config.set("PlayerIdentity", "character_class", "Hunter")
+        cfg = ConfigManager()
+        cfg.change(
+            "PlayerIdentity",
+            {"character_name": "Luke", "character_race": "Elf", "character_class": "Hunter"},
+        )
 
-        with patch("src.wizard.ConfigManager", return_value=cfg), patch(
+        with patch(
             "builtins.input", side_effect=lambda _: ""
         ):
             _identity_choice()
@@ -163,11 +167,11 @@ class TestIdentityChoice:
         assert cfg.get_str("PlayerIdentity", "character_race") == "Elf"
         assert cfg.get_str("PlayerIdentity", "character_class") == "Hunter"
 
-    def test_empty_name_reasks(self, tmp_path):
-        cfg = _FakeConfig(tmp_path / "config.ini")
-        answers = iter(["", "Luke", "1", "1"])
+    def test_empty_name_reasks(self):
+        cfg = ConfigManager()
+        answers = iter(["", "Luke", "1", "1", ""])
 
-        with patch("src.wizard.ConfigManager", return_value=cfg), patch(
+        with patch(
             "builtins.input", side_effect=lambda _: next(answers)
         ):
             _identity_choice()
@@ -176,28 +180,25 @@ class TestIdentityChoice:
 
 
 class TestEnsurePlayerIdentity:
-    def test_skips_when_name_configured(self, tmp_path):
-        cfg = _FakeConfig(tmp_path / "config.ini")
-        cfg.config.add_section("PlayerIdentity")
-        cfg.config.set("PlayerIdentity", "character_name", "Luke")
+    def test_skips_when_name_configured(self):
+        cfg = ConfigManager()
+        cfg.change("PlayerIdentity", {"character_name": "Luke"})
 
-        with patch("src.wizard.ConfigManager", return_value=cfg), patch(
-            "src.wizard._identity_choice"
+        with patch(
+            "khazad.app.wizard._identity_choice"
         ) as ic:
             ensure_player_identity()
             ic.assert_not_called()
 
-    def test_prompts_when_name_missing(self, tmp_path):
-        cfg = _FakeConfig(tmp_path / "config.ini")
-
-        with patch("src.wizard.ConfigManager", return_value=cfg), patch(
-            "src.wizard._identity_choice"
+    def test_prompts_when_name_missing(self):
+        with patch(
+            "khazad.app.wizard._identity_choice"
         ) as ic:
             ensure_player_identity()
             ic.assert_called_once()
 
     def test_never_raises_on_config_error(self):
         with patch(
-            "src.wizard.ConfigManager", side_effect=RuntimeError("boom")
+            "khazad.app.wizard.ConfigManager", side_effect=RuntimeError("boom")
         ):
             ensure_player_identity()  # must not raise
