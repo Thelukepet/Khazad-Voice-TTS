@@ -25,6 +25,10 @@ os.environ["NLTK_DATA"] = os.pathsep.join(
 
 import nltk  # noqa: E402  Before any test replaces torch, which nltk loads when it is there
 
+from tests import audio  # noqa: E402
+
+audio.install()  # Before test modules import khazad.speech.playback
+
 from tests import driver  # noqa: E402
 
 driver.install_fake_input()
