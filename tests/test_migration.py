@@ -219,7 +219,10 @@ class TestRememberedVoices:
             f"[TTSSettings]\nnarrator_voice_file = {Path(self.OLD).name}\n"
         )
         start(install.folder)
-        assert names(user_folder) == {f"voices/{self.OLD}", f"voices/{Path(self.OLD).with_suffix('.txt')}"}
+        assert names(user_folder) == {
+            f"voices/{self.OLD}",
+            f"voices/{Path(self.OLD).with_suffix('.txt').as_posix()}",
+        }
 
 
 class TestPaths:
