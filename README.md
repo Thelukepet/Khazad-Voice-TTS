@@ -370,8 +370,6 @@ Want to add a specific voice to the game? The **Configuration Suite** allows you
 * **Voice Reference (Dr John Hall):** "[Voice of Dr John Hall](https://commons.wikimedia.org/wiki/File:Dr_John_Hall_voice.ogg)" by VocalEyes, via Wikimedia Commons. Used under Creative Commons Attribution (CC BY) license. Modified for use as a voice cloning reference.
 
 ## Contributions
-Want to change something yourself? [CONTRIBUTING.md](CONTRIBUTING.md) shows where each step lives and how to test it.
-
 * **Linux Port:** Thanks to [Marco Di Fresco](https://github.com/marcodifresco) for porting the application to Linux (Bash scripts and cross-platform compatibility).
 * **GPU Driver & CUDA Improvements:** Thanks to [cyberox](https://github.com/cyberox) for adding CUDA 12.6 support, improving GPU auto-detection, and modernizing the installer's driver selection across all platforms.
 * **Linux Fixes & Improvements:** Thanks to [Jonas-Schoenbach](https://github.com/Jonas-Schoenbach) for desktop file integration, `--python-bin` and `--device` CLI arguments, Tesseract Linux support, and various Linux usability fixes.

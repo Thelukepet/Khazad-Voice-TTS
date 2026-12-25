@@ -114,7 +114,7 @@ def download():
 
 
 def test_the_download_has_nothing_that_only_developers_need(download):
-    unwanted = ("experiments/", "tests/", "eval/", "docs/2.0/", "docs/review/", "docs/agents/", ".github/")
+    unwanted = ("experiments/", "tests/", "eval/", ".github/")
     assert [name for name in download if name.startswith(unwanted) or name.endswith(".ipynb")] == []
 
 
@@ -147,12 +147,3 @@ def test_git_ignores_no_shipped_file():
         cwd=PROJECT_ROOT, capture_output=True, text=True,
     )
     assert [name for name in result.stdout.splitlines() if "__pycache__" not in name] == []
-
-
-def test_the_guide_names_every_folder():
-    text = (PROJECT_ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
-    for folder in (PROJECT_ROOT / "khazad").iterdir():
-        if folder.is_dir() and folder.name != "__pycache__":
-            assert f"`khazad/{folder.name}/`" in text, folder.name
-    for name in re.findall(r"`((?:khazad|tests|installer|eval|docs|experiments|Linux|Windows)/[\w./-]*)`", text):
-        assert (PROJECT_ROOT / name).exists(), name

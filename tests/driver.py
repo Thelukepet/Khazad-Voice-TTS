@@ -42,13 +42,13 @@ needs_tesseract = pytest.mark.skipif(
 )
 
 
-def fault(audit_id: str, what: str, raises=AssertionError):
+def fault(code: str, what: str, raises=AssertionError):
     """Mark a test that states the right behaviour while the program still does it wrong.
 
-    The ID is the one in docs/2.0/AUDIT.md. The test must fail with ``raises``. Once the fault is
+    The code is a short name for the fault, such as an issue number. The test must fail with ``raises``. Once the fault is
     fixed the run fails with "XPASS(strict)": remove the mark then.
     """
-    return pytest.mark.xfail(strict=True, raises=raises, reason=f"{audit_id}: {what}")
+    return pytest.mark.xfail(strict=True, raises=raises, reason=f"{code}: {what}")
 
 
 def wait_until(condition, timeout: float = 20.0) -> bool:
