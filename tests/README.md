@@ -25,7 +25,7 @@ speakers, the clock and the voice engine. The voice engine's voice IDs say whom 
 | `user_folder` | look at or prepare files in the user folder |
 | `restart` | read the settings from disk again, as a new start does |
 
-Which test file belongs to which step is in `CONTRIBUTING.md`. Screenshots of the game are in `experiments/`. Tests that read them need Tesseract and are skipped without it.
+Screenshots of the game are in `experiments/`. Tests that read them need Tesseract and are skipped without it.
 
 The installers have their own stand-ins, in `test_install_steps.py` (a command runner that only remembers the commands) and in
 `test_installer_update.py` (the windows, and files instead of downloads). `test_launchers.py` runs the Linux scripts with a Python that
@@ -33,6 +33,6 @@ only writes down its arguments. The `.bat` files are only read.
 
 ## Known faults
 
-`fault("B5", "...")` marks a test that states the right behaviour while the program still does it wrong. The ID is from
-`docs/2.0/AUDIT.md`. Such a test is expected to fail. When you fix the fault, the run reports `XPASS(strict)`: remove the
-mark, and move the test out of `test_known_faults.py`.
+`fault("B5", "...")` marks a test that states the right behaviour while the program still does it wrong. "B5" is a
+short code for the fault, such as an issue number. Such a test is expected to fail. When you fix the fault, the run
+reports `XPASS(strict)`: remove the mark, and move the test out of `test_known_faults.py`.
