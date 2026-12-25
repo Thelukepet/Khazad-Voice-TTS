@@ -25,9 +25,11 @@ import importlib, sys, types
 from unittest.mock import MagicMock
 import nltk  # Before torch is replaced, because nltk looks at it
 
-# Needs a desktop, a graphics card or a large download
+# Needs a desktop, a graphics card, an audio server or a large download
 for name in ("pynput", "kokoro", "omnivoice", "torch"):
     sys.modules[name] = MagicMock()
+from tests.audio import install
+install()
 for name in sys.argv[1:]:
     importlib.import_module(name)
 """
