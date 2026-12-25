@@ -1,198 +1,69 @@
-# Khazad Voice TTS — Windows Installer (Experimental)
+# The installers
 
-> A one-click setup wizard that downloads Python, installs all dependencies via **uv**, and gets Khazad Voice TTS running with zero manual configuration.
+There are three ways to install Khazad, and one list of steps: `steps.py`.
 
-## What This Is
+```mermaid
+flowchart LR
+    exe["Khazad-Voice-Setup.exe<br/>setup.py: windows"] --> boot["bootstrap.py<br/>gets uv, Python 3.12<br/>and Khazad"]
+    boot --> steps["steps.py<br/>the list of steps"]
+    bat["Windows/install.bat<br/>looks for Python"] --> steps
+    sh["Linux/install.sh<br/>looks for Python"] --> steps
+    steps --> check["main.py --check"]
+    check --> ok["complete"]
+    check --> no["not ready yet,<br/>and what to do"]
+```
 
-An experimental `.exe` bootstrapper that replaces the manual `install.bat` / `install.sh` process. End users download a single ~15 MB file, pick their GPU version, and everything else is automatic.
+| File | What it does |
+|---|---|
+| `steps.py` | Makes the Python environment, installs the packages, makes shortcuts and runs the check |
+| `graphics.py` | The menu of graphics choices, and which one fits this computer |
+| `versions.py`, `requirements.txt` | The versions of torch and of all other packages |
+| `bootstrap.py` | Only for the `.exe`: downloads uv and Khazad, and replaces an older version |
+| `setup.py` | Only for the `.exe`: the windows |
+| `build_installer.py` | Makes the `.exe` |
 
-### What it does
+## The steps
 
-1. **Downloads [uv](https://github.com/astral-sh/uv)** — the ultra-fast Python package manager (10–100× faster than pip).
-2. **Installs Python 3.12** via `uv python install` — no need for the user to have Python pre-installed.
-3. **Downloads the project source** from GitHub (zip archive, no git required).
-4. **Creates a virtual environment** via `uv venv`.
-5. **Installs PyTorch** with the user's chosen CUDA/CPU version.
-6. **Installs OmniVoice** (GPU users only) via pip.
-7. **Installs all Python dependencies** via `uv pip install`.
-8. **Downloads NLTK data** (punkt, punkt_tab, averaged_perceptron_tagger).
-9. **Checks for FFmpeg and Tesseract** — auto-installs FFmpeg via winget if missing.
-10. **Creates desktop shortcuts** (`.bat` launchers).
+1. Look for Tesseract and FFmpeg. On Windows, install FFmpeg with winget.
+2. Make the Python environment in `venv`. One that works is kept.
+3. Install torch for the graphics card.
+4. Install all other packages.
+5. Download the sentence data.
+6. Make the shortcuts and the command `khazad`.
+7. Check every part and make one spoken sentence.
 
----
+When step 2, 3 or 4 fails, the installation stops and says what to do. Khazad also works without 1, 5 and 6, so those only
+give a note. Only the check decides whether it says "complete".
 
-## Building the .exe (For Developers)
+`python installer/steps.py --help` shows the options. The exit code is 0 when Khazad works, 1 when a step failed, and 3 when
+everything is installed but the check found a problem.
 
-### Prerequisites
+## The Windows program
 
-- Python 3.10+ with `tkinter` (included in standard Python on Windows)
-- PyInstaller: `pip install pyinstaller`
+- It needs no Python, Git or pip on the computer. uv gets Python 3.12.
+- It downloads Khazad from GitHub `main`, and then runs `steps.py` **of that version**. So an older `.exe` can install a newer
+  Khazad. Keep these options of `steps.py` working: `--uv`, `--graphics`, `--no-questions`, `--fresh` and `--only-check`.
+- **Update** replaces the program files, and keeps `venv` and the earlier graphics choice. That choice is in `graphics-choice.txt`,
+  and is only replaced when it does not work on the card. **Full Reinstall** also makes `venv` again.
+- When a file cannot be replaced, the old version is put back.
+- The player's own files are in `%USERPROFILE%\.khazad-voice-tts`. The installer does not replace or remove them. It only
+  adds sentence data and the voice model. It also keeps an old `data/`.
+- uv has a fixed version, and its checksum is in `bootstrap.py`. To use a newer one, change `UV_VERSION` and take `UV_SHA256` from the
+  same address with `.sha256` behind it.
+- When Python cannot download something, it tries `curl` of Windows, which knows more certificates.
 
-### Build
+### Build it
 
 ```bash
-# From the installer/ directory:
-python build_installer.py
-
-# Or with a clean build (removes old artifacts first):
-python build_installer.py --clean
+pip install pyinstaller Pillow
+python installer/build_installer.py --clean    # makes installer/dist/Khazad-Voice-Setup.exe
 ```
 
-### Output
+GitHub does this for every tag `v*`, and puts the checksum of the `.exe` next to it in the release.
 
-The built `.exe` will be at:
+## Known limits
 
-```
-installer/dist/Khazad-Voice-Setup.exe
-```
-
-Typical size: **~12–18 MB** (only bundles `tkinter` — everything else is downloaded at runtime).
-
-### Distribute
-
-Upload `Khazad-Voice-Setup.exe` to your GitHub Releases page. End users download and run it — that's it.
-
----
-
-## End User Experience
-
-### Step 1 — Welcome
-
-The wizard opens with a dark-themed GUI showing GPU auto-detection results.
-
-- ✅ NVIDIA GPU detected → GPU mode (OmniVoice) will be recommended.
-- ⚠ No NVIDIA GPU → CPU mode (Kokoro) will be recommended.
-
-### Step 2 — Install Location
-
-Default: `C:\Khazad-Voice-TTS`. The user can browse to change it.
-
-Disk space estimates are shown:
-- CPU (Kokoro): ~3.0 GB
-- GPU CUDA 12.1: ~8.0 GB
-- GPU CUDA 12.6: ~8.0 GB
-- GPU CUDA 12.8: ~8.0 GB
-
-### Step 3 — GPU Driver Selection
-
-The same four options from `install.bat`:
-
-| Option | Description | Min Driver | PyTorch Index |
-|--------|-------------|------------|---------------|
-| CUDA 12.1 | Legacy — RTX 20/30/40 series, older drivers | 527+ | `whl/cu121` |
-| CUDA 12.6 | Standard — RTX 20/30/40 series, recommended | 560+ | `whl/cu126` |
-| CUDA 12.8 | Latest — required for RTX 50-series (Blackwell) | 570+ | `whl/cu128` |
-| CPU Only | Kokoro TTS, no GPU needed | — | `whl/cpu` |
-
-If no NVIDIA GPU was detected, CPU mode is pre-selected with a warning.
-
-### Step 4 — Installation
-
-A live log shows every step with a progress bar. The user can cancel at any time.
-
-Steps run:
-1. Acquire `uv` (download if not on PATH)
-2. Install Python 3.12 via `uv`
-3. Download project source from GitHub
-4. Create virtual environment
-5. Install PyTorch (selected version)
-6. Install OmniVoice (GPU only)
-7. Install application requirements
-8. Download NLTK data + check FFmpeg/Tesseract
-9. Create desktop shortcuts
-
-### Step 5 — Complete
-
-The user sees launch buttons for:
-- **Retail Mode** — `python main.py --mode retail`
-- **Echoes of Angmar** — `python main.py --mode echoes`
-- **Voice Lab** — `python main.py --voice-lab`
-
-Desktop `.bat` shortcuts are also created.
-
----
-
-## Architecture
-
-```
-installer/
-├── setup.py              # Main wizard application (tkinter GUI)
-├── build_installer.py    # Compiles setup.py → Khazad-Voice-Setup.exe
-├── README.md             # This file
-├── dist/                 # Build output (created by build_installer.py)
-│   └── Khazad-Voice-Setup.exe
-└── build/                # PyInstaller temp files
-```
-
-### Why this approach (not a PyInstaller monolith)
-
-The installer is a **bootstrapper**, not a bundled application. Reasons:
-
-1. **Size**: Bundling PyTorch + CUDA would make a 4–5 GB `.exe`. The bootstrapper is ~15 MB and downloads only what's needed.
-2. **GPU/CPU split**: Users pick ONE PyTorch build. A monolith would need to bundle all three.
-3. **Updatability**: The bootstrapper always downloads the latest source from GitHub. No rebuild needed for code changes.
-4. **Maintainability**: The installer code is simple Python/tkinter — no hidden import hacks or PyInstaller hooks needed.
-
-### Why uv instead of pip
-
-- **10–100× faster** dependency resolution and installation.
-- **Manages Python itself**: `uv python install 3.12` removes the need for users to install Python manually.
-- **Compatible**: `uv pip install` accepts the same arguments as pip (including `--index-url` for PyTorch wheels).
-
----
-
-## Requirements for End Users
-
-| Requirement | Needed Before Running? | Auto-Installed? |
-|-------------|----------------------|-----------------|
-| Python | ❌ No | ✅ via `uv python install` |
-| pip / venv | ❌ No | ✅ via `uv` |
-| Git | ❌ No | ❌ (not needed — uses zip downloads) |
-| Internet | ✅ **Yes** | — |
-| FFmpeg | ❌ No | ✅ via `winget` (if missing) |
-| Tesseract OCR | ❌ No | ⚠ Manual (warned if missing) |
-| NVIDIA GPU | For GPU mode only | Auto-detected |
-
----
-
-## Known Limitations
-
-1. **No offline support** — everything is downloaded at install time. An offline installer would require bundling PyTorch (multi-GB).
-
-2. **Tesseract is not auto-installed** — the user must install it manually from [UB-Mannheim](https://github.com/UB-Mannheim/tesseract/wiki). The wizard warns if it's missing. Auto-install could be added in a future version.
-
-3. **Windows only** — this installer targets Windows 10/11. Linux users should continue using `Linux/install.sh`.
-
-4. **FFmpeg auto-install requires winget** — if `winget` is not available (rare on Windows 10), FFmpeg must be installed manually.
-
-5. **No automatic updates** — the installer downloads the latest `main` branch. If the user re-runs it, it will overwrite source files but preserve `venv/`, `data/`, and `templates/`.
-
-6. **Shortcuts are .bat files** — not `.lnk` shortcuts. They open a console window behind the app. This is intentional for simplicity and debuggability.
-
----
-
-## Troubleshooting
-
-### "uv download failed"
-Check internet connection. The uv binary is downloaded from `github.com/astral-sh/uv/releases`. Corporate firewalls may block this — the user can pre-install uv and add it to PATH.
-
-### "PyTorch installation failed"
-Usually a network issue downloading from `download.pytorch.org`. Re-run the installer. If it persists, try a different CUDA version or CPU mode.
-
-### "OmniVoice import failed" (GPU mode)
-OmniVoice is installed via `pip install omnivoice`. If the install fails, the user falls back to CPU mode automatically at runtime (handled in `src/tts/__init__.py`).
-
-### "Tesseract not found"
-Install Tesseract OCR from https://github.com/UB-Mannheim/tesseract/wiki and ensure it's at `C:\Program Files\Tesseract-OCR\tesseract.exe`.
-
----
-
-## Future Improvements
-
-- [ ] Auto-download and install Tesseract OCR
-- [ ] Create proper `.lnk` shortcuts with icons
-- [ ] Add a "Repair" option for re-running the installer over an existing install
-- [ ] Add an "Uninstall" option
-- [ ] Bundle a portable Tesseract binary (~30 MB) in the installer
-- [ ] Support offline mode with pre-cached wheels
-- [ ] Add version checking — only download if a new version is available
+- Everything is downloaded, so there is no installation without internet.
+- Tesseract is not installed for you. The check says where to get it.
+- The `.exe` is not signed, so Windows Defender can warn about it.
+- There is no uninstaller. Remove the install folder, the shortcuts and `.khazad-voice-tts` in your user folder.

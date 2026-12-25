@@ -1,8 +1,8 @@
 @echo off
-cd /d "%~dp0.."
-
-title KHAZAD VOICE - CONFIGURATION & LAB
+setlocal
 color 0B
+call "%~dp0_prepare.bat" "CONFIGURATION AND LAB"
+if not "%errorlevel%"=="0" exit /b 1
 
 echo ==========================================================
 echo              KHAZAD VOICE CONFIGURATION
@@ -10,52 +10,28 @@ echo    "Forge your settings. Config your settings for CPU or GPU."
 echo ==========================================================
 echo.
 
-if not exist venv (
-    echo [ERROR] Virtual environment not found. Run install.bat first.
-    pause
-    exit
-)
-
-:: --- 1. CHECK FFMPEG (Required for Whisper/Audio Processing) ---
-echo [INFO] Checking for FFmpeg...
 where ffmpeg >nul 2>&1
-if %errorlevel% neq 0 (
-    echo.
-    echo [CRITICAL] FFmpeg is missing!
-    echo The Voice Lab requires FFmpeg to process audio files.
-    echo.
-    set /p install_choice="Install FFmpeg automatically via Winget? (y/n): "
-    if /i "!install_choice!"=="y" (
-        winget install -e --id Gyan.FFmpeg
-        if %errorlevel% neq 0 (
-            echo [ERROR] Install failed. Please install FFmpeg manually.
-            pause
-            exit
-        )
-        echo.
-        echo [IMPORTANT] FFmpeg installed. Please RESTART this script.
-        pause
-        exit
-    ) else (
-        echo Please install FFmpeg manually.
-        pause
-        exit
-    )
-)
+if not errorlevel 1 goto :start
 
-echo [OK] FFmpeg found.
-
-:: --- 2. LAUNCH APP ---
-echo [INFO] Activating environment...
-call venv\Scripts\activate
-
+echo [NOTE] FFmpeg was not found. Voice Lab needs it to add your own voice recordings.
+echo        Everything else works without it.
 echo.
-echo [INFO] Ensuring Lab Dependencies are installed...
-:: We install gradio here to ensure the config UI works even if they skipped it before
-pip install gradio openai-whisper soundfile -q
+set "ANSWER="
+set /p "ANSWER=Install FFmpeg with winget? (y/n): "
+if /i not "%ANSWER%"=="y" goto :start
 
+winget install -e --id Gyan.FFmpeg
+if not "%errorlevel%"=="0" goto :ffmpeg_failed
 echo.
-echo [INFO] Starting Configuration Suite...
-python main.py --voice-lab
+echo [IMPORTANT] FFmpeg is installed. Close this window and start configure.bat again.
+pause
+exit /b 0
 
-if %errorlevel% neq 0 pause
+:ffmpeg_failed
+echo [NOTE] That did not work. You can install FFmpeg yourself later.
+
+:start
+echo.
+echo [INFO] Starting Voice Lab...
+venv\Scripts\python.exe main.py --voice-lab
+if not "%errorlevel%"=="0" pause

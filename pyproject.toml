@@ -11,11 +11,11 @@ build-backend = "setuptools.build_meta"
 # ---------------------------------------------------------------------------
 [project]
 name = "khazad-voice-tts"
-version = "2.2.0"
+version = "4.0.0"
 description = "Immersive AI Narrator for The Lord of the Rings Online"
 readme = "README.md"
-license = "MIT"
-requires-python = ">=3.10"
+license = "Apache-2.0"
+requires-python = ">=3.10,<3.13"  # Kokoro does not support newer versions
 authors = [{ name = "Thelukepet" }]
 keywords = ["tts", "lotro", "ocr", "ai", "narration"]
 classifiers = [
@@ -29,41 +29,45 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
 ]
 
-# --- Core Math & Data ---
+# Exact versions, so that every player gets what was tested. The installer of version 3 reads this list too.
+# After a change: run `python installer/versions.py --lock`, and test a new environment.
+# torch and torchaudio are not in the list: they depend on the graphics card. See installer/versions.py.
 dependencies = [
-    "numpy>=1.26.0,<2.0.0",
-    "scipy>=1.11.0",
+    # --- Core Math & Data ---
+    "numpy==1.26.4",
+    "scipy==1.15.3",
 
     # --- Audio & Processing ---
-    "soundcard",
-    "sounddevice",
-    "soundfile",
-    "librosa>=0.10.0",
-    "numba>=0.60.0",
+    "sounddevice==0.5.5",
+    "soundfile==0.13.1",
+    "librosa==0.11.0",
+    "numba==0.65.1",
 
     # --- AI & ML ---
-    "transformers",
-    "accelerate",
-    "kokoro>=0.3.4",
+    "transformers==5.8.1",
+    # Transformers works without this package, but not with a newer one. The installer of version 3 first installs the
+    # newest packages for OmniVoice, and this one among them. With the version here, it is put back
+    "kernels==0.12.3",
+    "accelerate==1.13.0",
+    "kokoro==0.9.4",
     "omnivoice==0.1.4",
-    "torchcodec",
-    "spacy<3.8.12",
+    "openai-whisper==20250625",
+    "spacy==3.8.11",
+    # The English language model that Kokoro needs. khazad/speech/kokoro.py has the same link
+    "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl",
 
     # --- Vision & OCR ---
-    "opencv-python",
-    "pytesseract",
+    "opencv-python==4.11.0.86",
+    "pytesseract==0.3.13",
 
     # --- Utils & UI ---
-    "nltk",
-    "pynput",
-    "gradio>=4.0.0",
-    "rapidfuzz>=3.14.5",
+    "nltk==3.9.4",
+    "pynput==1.8.2",
+    "gradio==6.14.0",
+    "rapidfuzz==3.14.5",
 ]
 
 [project.optional-dependencies]
-# Minimal set for running the test suite without heavy TTS backends.
-# (torch, kokoro, omnivoice, transformers, gradio) are lazily imported
-# at runtime and not needed to collect and run unit tests.
 test = [
     "pytest>=8.0.0",
     "pytest-cov",
@@ -73,24 +77,22 @@ test = [
     "Pillow",
     "pytesseract",
     "sounddevice",
-    "jupyter",
-    "jupyterlab",
-    "matplotlib",
-    "ipywidgets",
+    "lupa",  # Runs the game plugin
 ]
 
 [project.scripts]
-khazad = "main:main"
+khazad = "khazad.app.command_line:main"
 
 # ---------------------------------------------------------------------------
-# Setuptools – tells the build backend where packages live.
-# This project is an end-user application, not a library, so we use
-# automatic discovery to keep things simple.
+# Setuptools: what goes in the package
 # ---------------------------------------------------------------------------
+[tool.setuptools]
+package-dir = {"" = "."}  # With this, `pip install -e .` gives no long warning
+
 [tool.setuptools.packages.find]
-include = ["src*"]
+include = ["khazad*"]
 
-# Non-Python data folders that must be included in the install.
+# The pictures, voices, database and plugin
 [tool.setuptools.package-data]
 "*" = ["*"]
 

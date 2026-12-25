@@ -1,0 +1,11 @@
+# Windows can miss a `goto` or `call` in a .bat file with Linux line endings. Also in the zip that GitHub makes
+*.bat text eol=crlf
+*.sh text eol=lf
+
+# Left out of the zip that players download. Only developers need these, and the screenshots are 237 MB
+/.github export-ignore
+/.gitattributes export-ignore
+/.gitignore export-ignore
+/eval export-ignore
+/experiments export-ignore
+/tests export-ignore

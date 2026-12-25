@@ -1,56 +1,13 @@
 """
-Tests for the models module (dataclasses).
+Tests for the quest text and voice selection (dataclasses).
 
-Tests NPC, QuestText, QuestTextLine, VoiceSelection, and TextSourceType.
+Tests QuestText, QuestTextLine, VoiceSelection, and TextSourceType.
 """
 
 from datetime import datetime
 
-import pytest
-
-from src.models import NPC, QuestText, QuestTextLine, TextSourceType, VoiceSelection
-
-
-class TestNPC:
-    """Tests for NPC dataclass."""
-
-    def test_npc_creation(self):
-        """Test creating an NPC with all attributes."""
-        npc = NPC(
-            name="Thranduil",
-            race="Elf",
-            gender="Male",
-            voice_id="en_us_elf_male",
-            voice_category="elf_male",
-            last_seen=datetime.now(),
-            matched_name="Thranduil",
-        )
-
-        assert npc.name == "Thranduil"
-        assert npc.race == "Elf"
-        assert npc.gender == "Male"
-        assert npc.voice_id == "en_us_elf_male"
-        assert npc.voice_category == "elf_male"
-        assert npc.is_unknown() is False
-        assert npc.has_voice() is True
-
-    def test_npc_unknown(self):
-        """Test NPC with unknown race/gender defaults to narrator."""
-        npc = NPC(name="UnknownNPC")
-
-        assert npc.race is None
-        assert npc.gender is None
-        assert npc.is_unknown() is True
-        assert npc.has_voice() is False
-
-    def test_npc_repr(self):
-        """Test NPC string representation."""
-        npc = NPC(name="Test", race="Man", gender="Male", voice_id="test_voice")
-        repr_str = repr(npc)
-
-        assert "Test" in repr_str
-        assert "Man" in repr_str
-        assert "Male" in repr_str
+from khazad.reading.quest_text import QuestText, QuestTextLine, TextSourceType
+from khazad.voices.selection import VoiceSelection
 
 
 class TestQuestTextLine:
@@ -118,74 +75,6 @@ class TestQuestText:
         assert quest.quest_title == "The Elf Quest"
         assert len(quest.lines) == 2
         assert quest.source_label == "OCR"
-
-    def test_quest_text_get_line(self):
-        """Test QuestText.get_line() method."""
-        quest = QuestText(
-            timestamp=datetime.now(),
-            raw_ocr_text="Test text",
-            lines=[
-                QuestTextLine(text="Line 0", line_number=0),
-                QuestTextLine(text="Line 1", line_number=1),
-                QuestTextLine(text="Line 2", line_number=2),
-            ],
-        )
-
-        assert quest.get_line(0).text == "Line 0"
-        assert quest.get_line(1).text == "Line 1"
-        assert quest.get_line(2).text == "Line 2"
-        assert quest.get_line(5) is None  # Out of bounds
-        assert quest.get_line(-1) is None  # Negative index
-
-    def test_quest_text_get_full_text(self):
-        """Test QuestText.get_full_text() method."""
-        quest = QuestText(
-            timestamp=datetime.now(),
-            raw_ocr_text="Test",
-            lines=[
-                QuestTextLine(text="Hello", line_number=0),
-                QuestTextLine(text="World", line_number=1),
-                QuestTextLine(text="!", line_number=2),
-            ],
-        )
-
-        full_text = quest.get_full_text()
-        assert full_text == "Hello World !"
-
-    def test_quest_text_get_quoted_lines(self):
-        """Test QuestText.get_quoted_lines() method (future feature)."""
-        quest = QuestText(
-            timestamp=datetime.now(),
-            raw_ocr_text="Test",
-            lines=[
-                QuestTextLine(text="Narrator text", line_number=0, is_quoted=False),
-                QuestTextLine(text='"NPC dialogue"', line_number=1, is_quoted=True),
-                QuestTextLine(text="More narrator", line_number=2, is_quoted=False),
-                QuestTextLine(text='"More dialogue"', line_number=3, is_quoted=True),
-            ],
-        )
-
-        quoted = quest.get_quoted_lines()
-        assert len(quoted) == 2
-        assert quoted[0].text == '"NPC dialogue"'
-        assert quoted[1].text == '"More dialogue"'
-
-    def test_quest_text_get_narrator_lines(self):
-        """Test QuestText.get_narrator_lines() method (future feature)."""
-        quest = QuestText(
-            timestamp=datetime.now(),
-            raw_ocr_text="Test",
-            lines=[
-                QuestTextLine(text="Narrator text", line_number=0, is_quoted=False),
-                QuestTextLine(text='"NPC dialogue"', line_number=1, is_quoted=True),
-                QuestTextLine(text="More narrator", line_number=2, is_quoted=False),
-            ],
-        )
-
-        narrator = quest.get_narrator_lines()
-        assert len(narrator) == 2
-        assert narrator[0].text == "Narrator text"
-        assert narrator[1].text == "More narrator"
 
     def test_quest_text_repr(self):
         """Test QuestText string representation."""
@@ -261,7 +150,6 @@ class TestTextSourceType:
         """Test TextSourceType enum has correct values."""
         assert TextSourceType.OCR is not None
         assert TextSourceType.OFFLINE_DB is not None
-        assert TextSourceType.HYBRID is not None
 
     def test_enum_comparison(self):
         """Test TextSourceType comparison."""
