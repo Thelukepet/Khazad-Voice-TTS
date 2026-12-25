@@ -25,10 +25,10 @@ jobs:
         with:
           python-version: "3.12"
 
-      # Without Tesseract, the tests that read screenshots are skipped
-      - name: Install Tesseract and PortAudio
+      # OpenCV needs libGL when it is imported, even though the tests do not open a window
+      - name: Install Tesseract, PortAudio and OpenGL
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y tesseract-ocr libportaudio2
+        run: sudo apt-get update && sudo apt-get install -y tesseract-ocr libportaudio2 libgl1
 
       # The same versions as players get, with the small torch for the CPU
       - name: Install Khazad and the test packages
